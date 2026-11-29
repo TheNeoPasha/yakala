@@ -9,7 +9,7 @@ You own: `src/main/engine/http/**`, `src/main/core/limiter.ts`, `src/main/core/s
 The yt-dlp engine/facade (`createEngine`) is written in parallel by another agent — the manager
 only depends on the `Engine` interface; test it with a **fake engine** you write in your tests.
 
-## 1. HTTP file engine — `createHttpEngine({log, tempDir})` (IDM-class)
+## 1. HTTP file engine — `createHttpEngine({log, tempDir})`
 
 Use `undici` (`request()` / `Agent`, `ProxyAgent` when `settings.proxy` is set; SOCKS proxies
 may be reported as unsupported for files). No electron imports.
@@ -36,7 +36,7 @@ may be reported as unsupported for files). No electron imports.
   segments:[{start,end,pos}] }`) about every 2 s and on pause. If `engineState` exists and the
   `.part` file is there, resume: send `If-Range` (ETag or Last-Modified); if the server answers
   200 instead of 206 the file changed → restart from zero.
-* **Multi-connection with dynamic segmentation** (the IDM trick): if resumable and size ≥ 2 MB,
+* **Multi-connection with dynamic segmentation**: if resumable and size ≥ 2 MB,
   start `min(settings.connections, ceil(size / 1 MB))` connections over equal segments. When a
   connection finishes its segment it takes over **half of the largest remaining segment**
   (if that remainder ≥ 2 × 512 KB), so all connections stay busy to the end. Each connection

@@ -1,16 +1,16 @@
 # Yakala — architecture & rules for every module
 
-Yakala ("catch it!") is a Windows desktop download manager in the spirit of IDM, built to be
-**better than IDM**: download (almost) every video you see on the web, at the **original
-quality with zero re-encoding**, through a **beautiful, dead-simple UI** in Turkish (English
-second), plus a browser extension that puts a download button on every video.
+Yakala ("catch it!") is a Windows desktop download manager built to download (almost) every
+video you see on the web, at the **original quality with zero re-encoding**, through a
+**beautiful, dead-simple UI** in Turkish (English second), plus a browser extension that puts a
+download button on every video.
 
 Yakala is for people on Windows who want to save videos to watch, keep or share them, often on
 phones and TVs; few of them edit videos. So the most compatible option ("En uyumlu", H.264 + AAC
 in MP4) must open everywhere: on phones, TVs, messaging apps and players, with editing programs
-as one place among many. Things that annoy users about IDM: dated UI, fiddly, quality problems
-(lower resolutions, video and audio not merged, YouTube breaking), paid nag screens, weak site
-support.
+as one place among many. What people commonly dislike in download managers, and Yakala must
+avoid: a dated UI, fiddly settings, quality problems (lower resolutions, video and audio not
+merged, YouTube breaking), paid nag screens, weak site support.
 
 ## Product principles (apply to every module)
 
@@ -21,8 +21,8 @@ support.
    quality (the best one is pre-selected) → done. Sensible defaults, no jargon in the main path.
 3. **Honest.** Show the real resolution, codec, container and size before downloading.
    Clear Turkish error messages (e.g. DRM → "Bu video DRM korumalı; indirilemez").
-4. **Fast.** Parallel fragments for HLS/DASH, multi-connection (IDM-style dynamic
-   segmentation) for direct files, resumable everything.
+4. **Fast.** Parallel fragments for HLS/DASH, multi-connection (dynamic segmentation) for
+   direct files, resumable everything.
 5. **Robust.** Pause/resume survives app restarts. yt-dlp auto-updates (sites change weekly).
 6. **No DRM circumvention.** Widevine/PlayReady/FairPlay content (Netflix, Disney+, Spotify,
    BluTV, Exxen …) is detected and reported, never decrypted. Standard HLS AES-128 is fine.

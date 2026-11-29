@@ -9,7 +9,7 @@ through `window.yakala: YakalaAPI`. When `window.yakala` is missing (browser pre
 `npm run web`) install a realistic **mock** (`src/renderer/src/mock/`, dynamic import so it
 is a separate chunk) before rendering.
 
-**This UI is the main reason the user wants this app.** IDM looks like 2005. Make it look and
+**This UI is the main reason the user wants this app.** Make it look and
 feel like a premium 2026 desktop app (think Linear, Raycast, Arc, Apple TV): calm, fast, clear,
 beautiful, joyful in small details — and dead simple for a non-technical person. Turkish is the
 primary language (natural, friendly, short Turkish copy), English second.

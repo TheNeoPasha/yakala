@@ -1,5 +1,5 @@
 /**
- * One HTTP file download (a DownloadTask): IDM-style multi-connection transfer with dynamic
+ * One HTTP file download (a DownloadTask): multi-connection transfer with dynamic
  * segmentation, resume via engineState + If-Range, per-connection retries, positional writes
  * into a preallocated `<final>.part`, progress / speed / ETA, pause and cancel.
  */

@@ -1,6 +1,6 @@
 /**
  * Measured speeds: one vs eight connections against a server that throttles each connection
- * (what IDM-style multi-connection is for), plus raw local throughput of the write path.
+ * (what multi-connection downloading is for), plus raw local throughput of the write path.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdir } from 'node:fs/promises'

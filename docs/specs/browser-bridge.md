@@ -15,7 +15,7 @@ same files as a Mozilla-signed `.xpi` with a generated manifest (§2.7) and pair
 
 Goal: the user browses normally; on **every video** a small, elegant "İndir" button appears on
 hover; one click shows the real qualities (from the app) right on the page; another click
-starts the download in the app. Better and less intrusive than IDM's floating panel.
+starts the download in the app, with no panel floating over the page.
 
 ## 1. Local API server — `startApiServer(deps): Promise<ApiServer>`
 

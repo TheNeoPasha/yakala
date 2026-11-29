@@ -1,5 +1,5 @@
 /**
- * HTTP file engine — IDM-class multi-connection downloader for direct files.
+ * HTTP file engine — multi-connection downloader for direct files.
  *
  *   probe()   GET Range: bytes=0-0 → file / HTML / HLS-DASH manifest, size, name, ranges
  *   start()   multi-connection with dynamic segmentation, resumable through engineState

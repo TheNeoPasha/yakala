@@ -49,7 +49,7 @@ export function isComplete(s: Segment): boolean {
 /**
  * Work for an idle connection: first any free unfinished segment; otherwise take over the
  * upper half of the largest segment someone else is downloading, if that remainder is at
- * least `2 × minPiece` (the IDM trick that keeps every connection busy to the end).
+ * least `2 × minPiece` (dynamic segmentation: it keeps every connection busy to the end).
  * Mutates `segments` (assigns owner, shrinks the victim, appends the new segment).
  */
 export function takeWork(segments: Segment[], worker: number, minPiece: number, align = 4 * KiB): Segment | undefined {

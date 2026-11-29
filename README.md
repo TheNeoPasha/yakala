@@ -2,7 +2,7 @@
 
 **Gördüğün her videoyu orijinal kalitesinde, tek tıkla indir.**
 
-Yakala, Windows için bir video ve dosya indiricidir. IDM'nin yaptığını yapar (çoklu bağlantıyla hızlı indirme, duraklat/devam et, tarayıcıdan yakalama) ama şu farklarla:
+Yakala, Windows için bir video ve dosya indiricidir: çoklu bağlantıyla hızlı indirir, indirmeleri duraklatıp kaldığı yerden sürdürür, tarayıcıdaki videoları yakalar. Öne çıkanlar:
 
 - **Kayıpsız:** Videolar sitenin sunduğu orijinal akışlarla indirilir. Görüntü ve ses yeniden kodlanmaz, sadece birleştirilir. Tek istisna, adı üstünde "dönüştürülür" yazan MP3 seçeneğidir.
 - **Binlerce site:** YouTube, Instagram, X, TikTok, Facebook, Vimeo, Dailymotion, Twitch, SoundCloud, Reddit ve yt-dlp'nin desteklediği 1800'den fazla site. Desteklenmeyen sayfalarda eklenti, sayfanın oynattığı videoyu (MP4, HLS, DASH) ağdan yakalar.
