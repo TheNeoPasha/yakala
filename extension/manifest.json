@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "short_name": "Yakala",
+  "version": "1.1.0",
+  "description": "__MSG_extDescription__",
+  "default_locale": "tr",
+  "minimum_chrome_version": "116",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyyVC/jIBmd+70mgPUAG5U5nZ7yRqcWEdvar54phYWInV8/VfIiAZ9fFvlxcKd0mdTpCjizeKPz+Id88BwMhTksuB+UgVwHR4qavwh25zC+zvZ2Uck0qLwulp5NiGBVTDwkFaROoqFtDM3TTiJciy83Xbm17hQ6SPeY5MswTfOydSKHMZOw16THUHXDfXA9SSKoFnJKSpADEszo2ULD6JmDoczKK2ZPcHSeCMN1GkfmVtIO2e6coVKNtIaAIxU4VXS4jN8QGeGnz+CZqx3NioEn3/kctQ7ZyialYXOqHKAZSlCBeyVRUhmdjNhP+TtWfJilVCobpDP4kwreHK8voKLQIDAQAB",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Yakala",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": ["storage", "contextMenus", "webRequest", "webNavigation", "cookies", "scripting", "activeTab"],
+  "optional_permissions": ["downloads"],
+  "host_permissions": ["<all_urls>"],
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content/main-world.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["lib/i18n.js", "lib/util.js", "lib/menu-view.js", "content/sites.js", "content/ui.js", "content/content.js"],
+      "run_at": "document_idle",
+      "all_frames": true,
+      "match_origin_as_fallback": true
+    }
+  ],
+  "commands": {
+    "download-main-video": {
+      "suggested_key": { "default": "Alt+Shift+Y" },
+      "description": "__MSG_cmdDownload__"
+    }
+  }
+}

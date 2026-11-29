@@ -1,0 +1,45 @@
+# Katkıda bulunmak / Contributing
+
+## Türkçe
+
+Katkın için teşekkürler. Yakala, GNU Genel Kamu Lisansı'nın 3. sürümü ya da (dilersen) daha sonraki herhangi bir sürümü (GPL-3.0-or-later) altında dağıtılır.
+
+- **Lisans:** Gönderdiğin her katkı (kod, belge, çeviri, test) projenin geri kalanıyla aynı lisansla, GPL-3.0-or-later ile kabul edilir (gelen katkı, giden lisansla aynıdır: *inbound = outbound*). Bir pull request açtığında bunu kabul etmiş ve katkıyı bu lisansla verme hakkın olduğunu söylemiş olursun. Telif hakkı senin kalır; ayrıca bir sözleşme (CLA) imzalaman gerekmez. Telif satırındaki "The Yakala Authors", katkıda bulunan herkesi anlatır.
+- **Başka bir projeden kod:** Kaynağını ve lisansını yaz. Lisansı GPL-3.0-or-later ile uyumlu olmalı.
+- **Kişisel veri yok:** Kodda, testlerde ve belgelerde gerçek kişi adı, e-posta adresi, Windows kullanıcı adı ya da kendi klasör yolların olmasın; `C:\Users\Kullanici` ya da `D:\Videolar` gibi örnekler kullan.
+- **Güvenlik açıkları** için herkese açık bir issue açma; [SECURITY.md](SECURITY.md)'deki yolu izle.
+
+### Testler
+
+Geliştirme ortamının kurulumu [GELISTIRME.md](GELISTIRME.md) dosyasında (Windows 10/11 x64, Node.js 24.18, npm 11.16). Sonra proje klasöründe:
+
+```
+npm ci
+npm run fetch-bin
+npm run typecheck
+npm test
+```
+
+`npm run fetch-bin` çalışmadıysa video motorlarına ihtiyaç duyan testler, `npx playwright install chromium` çalışmadıysa arayüz ve eklenti testleri hata vermeden atlanır. Pull request açmadan önce `npm run typecheck` ve `npm test` temiz geçmeli. Arayüz metinleri Türkçe (`src/renderer/src/i18n/tr.ts`) ve İngilizce (`src/renderer/src/i18n/en.ts`) birlikte değişir.
+
+## English
+
+Thank you for contributing. Yakala is distributed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later).
+
+- **Licence:** every contribution you submit (code, documentation, translations, tests) is accepted under the same licence as the rest of the project, GPL-3.0-or-later (*inbound = outbound*). By opening a pull request you agree to this and confirm that you have the right to contribute it under that licence. You keep your copyright; no contributor licence agreement (CLA) is needed. "The Yakala Authors" in the copyright line means everyone who contributed.
+- **Code from another project:** say where it comes from and under which licence. The licence must be compatible with GPL-3.0-or-later.
+- **No personal data:** no real people's names, e-mail addresses, Windows user names or your own folder paths in code, tests or documentation; use examples such as `C:\Users\Kullanici` or `D:\Videolar`.
+- **Security problems:** do not open a public issue; follow [SECURITY.md](SECURITY.md).
+
+### Tests
+
+Set up the development environment as described in [GELISTIRME.md](GELISTIRME.md) (Windows 10/11 x64, Node.js 24.18, npm 11.16). Then, in the project folder:
+
+```
+npm ci
+npm run fetch-bin
+npm run typecheck
+npm test
+```
+
+Without `npm run fetch-bin`, the tests that need the video engines are skipped; without `npx playwright install chromium`, the UI and extension tests are skipped. Before opening a pull request, `npm run typecheck` and `npm test` should pass. UI texts change in Turkish (`src/renderer/src/i18n/tr.ts`) and English (`src/renderer/src/i18n/en.ts`) together.

@@ -1,0 +1,19 @@
+out YKF {"id": "WO2b03Zdu4Q", "title": "2021 LG OLED l  Ink Art 4K HDR 60fps", "format_id": "698+251", "ext": "mkv", "filesize_approx": 17365929, "tbr": 3057.892, "duration": 45, "vcodec": "av01.0.08M.10.0.110.09.16.09.0", "acodec": "opus", "width": 1280, "height": 720, "fps": 60, "is_live": false, "live_status": "not_live"}
+out YKRF [{"format_id": "698", "ext": "mp4", "vcodec": "av01.0.08M.10.0.110.09.16.09.0", "acodec": "none", "filesize": 16519855, "filesize_approx": 16519853, "tbr": 2908.873, "width": 1280, "height": 720}, {"format_id": "251", "ext": "webm", "vcodec": "none", "acodec": "opus", "filesize": 846074, "filesize_approx": 846073, "tbr": 149.019}]
+out YKP "698" {"status": "downloading", "downloaded_bytes": 1024, "total_bytes": 16519855, "elapsed": 0.21521639823913574}
+out YKP "698" {"status": "downloading", "downloaded_bytes": 523264, "total_bytes": 16519855, "speed": 11065206.021104641, "eta": 1, "elapsed": 0.2619912624359131}
+out YKP "698" {"status": "downloading", "downloaded_bytes": 4193280, "total_bytes": 16519855, "speed": 12766598.079133363, "eta": 0, "elapsed": 0.5431592464447021}
+out YKP "698" {"status": "downloading", "downloaded_bytes": 10464157, "total_bytes": 16519855, "speed": 18236862.917561963, "eta": 0, "elapsed": 0.7884936332702637}
+out YKP "698" {"status": "downloading", "downloaded_bytes": 14657437, "total_bytes": 16519855, "speed": 21447209.122705184, "eta": 0, "elapsed": 1.0051894187927246}
+out YKP "698" {"status": "finished", "downloaded_bytes": 16519855, "total_bytes": 16519855, "speed": 15343111.905751722, "elapsed": 1.076695203781128}
+out YKP "251" {"status": "downloading", "downloaded_bytes": 1024, "total_bytes": 846074, "elapsed": 0.035895347595214844}
+out YKP "251" {"status": "finished", "downloaded_bytes": 846074, "total_bytes": 846074, "speed": 13460930.18027607, "elapsed": 0.06285405158996582}
+err YKPP {"status": "started", "postprocessor": "Merger"}
+err YKPP {"status": "finished", "postprocessor": "Merger"}
+err YKPP {"status": "started", "postprocessor": "Metadata"}
+err YKPP {"status": "finished", "postprocessor": "Metadata"}
+err YKPP {"status": "started", "postprocessor": "EmbedThumbnail"}
+err YKPP {"status": "finished", "postprocessor": "EmbedThumbnail"}
+err YKPP {"status": "started", "postprocessor": "MoveFiles"}
+err YKPP {"status": "finished", "postprocessor": "MoveFiles"}
+out YKDONE "C:\\Users\\me\\Downloads\\Yakala\\capture.mkv"

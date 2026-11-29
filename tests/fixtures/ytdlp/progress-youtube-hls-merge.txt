@@ -1,0 +1,17 @@
+out YKF {"id": "wXLv8UL0mpA", "title": "Discover one of the world's tallest waterfalls in Northern Peru #BestOfTheWorld", "format_id": "616+251", "ext": "mkv", "filesize_approx": 184503, "tbr": 5821.697, "duration": 11, "vcodec": "vp09.00.40.08", "acodec": "opus", "width": 1080, "height": 1920, "fps": 30.0, "is_live": false, "live_status": "not_live"}
+out YKRF [{"format_id": "616", "ext": "mp4", "vcodec": "vp09.00.40.08", "acodec": "none", "tbr": 5687.281, "width": 1080, "height": 1920}, {"format_id": "251", "ext": "webm", "vcodec": "none", "acodec": "opus", "filesize": 184503, "filesize_approx": 184502, "tbr": 134.416}]
+out YKP "616" {"status": "downloading", "downloaded_bytes": 712, "total_bytes_estimate": 712, "speed": 0, "elapsed": 0, "fragment_index": 0, "fragment_count": 2}
+out YKP "616" {"status": "downloading", "downloaded_bytes": 2405265, "total_bytes_estimate": 2405265, "speed": 6729895.658941086, "elapsed": 0.15751240000827238, "fragment_index": 2, "fragment_count": 2}
+out YKP "616" {"status": "downloading", "downloaded_bytes": 7199359, "total_bytes_estimate": 7199359, "speed": 10548138.274085682, "elapsed": 0.41824570001335815, "fragment_index": 2, "fragment_count": 2}
+out YKP "616" {"status": "finished", "downloaded_bytes": 7199359, "total_bytes": 7199359, "speed": 15206044.615134688, "elapsed": 0.4734537601470947}
+out YKP "251" {"status": "downloading", "downloaded_bytes": 1024, "total_bytes": 184503, "elapsed": 0.06462812423706055}
+out YKP "251" {"status": "finished", "downloaded_bytes": 184503, "total_bytes": 184503, "speed": 2618440.1962218694, "elapsed": 0.07046294212341309}
+err YKPP {"status": "started", "postprocessor": "Merger"}
+err YKPP {"status": "finished", "postprocessor": "Merger"}
+err YKPP {"status": "started", "postprocessor": "Metadata"}
+err YKPP {"status": "finished", "postprocessor": "Metadata"}
+err YKPP {"status": "started", "postprocessor": "EmbedThumbnail"}
+err YKPP {"status": "finished", "postprocessor": "EmbedThumbnail"}
+err YKPP {"status": "started", "postprocessor": "MoveFiles"}
+err YKPP {"status": "finished", "postprocessor": "MoveFiles"}
+out YKDONE "C:\\Users\\me\\Downloads\\Yakala\\capture.mkv"

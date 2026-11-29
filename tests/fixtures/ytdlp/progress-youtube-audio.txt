@@ -1,0 +1,13 @@
+out YKF {"id": "jNQXAC9IVRw", "title": "Me at the zoo", "format_id": "251", "ext": "webm", "filesize": 252182, "filesize_approx": 252180, "tbr": 106.064, "duration": 19, "vcodec": "none", "acodec": "opus", "is_live": false, "live_status": "not_live"}
+out YKRF []
+out YKP "251" {"status": "downloading", "downloaded_bytes": 1024, "total_bytes": 252182, "elapsed": 0.07705259323120117}
+out YKP "251" {"status": "finished", "downloaded_bytes": 252182, "total_bytes": 252182, "speed": 2272972.9694380574, "elapsed": 0.11094808578491211}
+err YKPP {"status": "started", "postprocessor": "ExtractAudio"}
+err YKPP {"status": "finished", "postprocessor": "ExtractAudio"}
+err YKPP {"status": "started", "postprocessor": "Metadata"}
+err YKPP {"status": "finished", "postprocessor": "Metadata"}
+err YKPP {"status": "started", "postprocessor": "EmbedThumbnail"}
+err YKPP {"status": "finished", "postprocessor": "EmbedThumbnail"}
+err YKPP {"status": "started", "postprocessor": "MoveFiles"}
+err YKPP {"status": "finished", "postprocessor": "MoveFiles"}
+out YKDONE "C:\\Users\\me\\Downloads\\Yakala\\capture.opus"

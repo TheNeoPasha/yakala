@@ -1,0 +1,6 @@
+{
+  "extName": { "message": "Yakala — Video Downloader" },
+  "extDescription": { "message": "Download any video you see in its original quality with Yakala." },
+  "cmdDownload": { "message": "Open the video on this page in Yakala" },
+  "downloadTip": { "message": "Download — drag to move" }
+}

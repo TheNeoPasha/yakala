@@ -1,0 +1,68 @@
+# Dependencies (npm ci restores them)
+node_modules/
+
+# Build output: electron-vite (out/), electron-builder (dist/), share packages (npm run paket)
+out/
+dist/
+Paketler/
+.vite/
+*.tsbuildinfo
+# The Firefox build of the extension (npm run firefox:build) and the signed add-on (npm run firefox:sign)
+build/firefox/
+resources/extension-firefox/*.xpi
+
+# Engine binaries and their manifest (npm run fetch-bin)
+resources/bin/
+# Licence texts made by scripts/collect-licenses.mjs (npm run licenses; npm run dist runs it)
+resources/licenses/
+
+# Third-party source archives downloaded by scripts/make-packages.mjs
+.cache/
+
+# Test, smoke-run and review output (tests, scripts/lib/launch-app.mjs, scripts/smoke-*.mjs)
+test-output/
+.r/
+coverage/
+
+# Signing keys and anything key-like: never commit
+keys/
+*.pem
+*.key
+*.crx
+*.pfx
+*.p12
+*.cer
+*.crt
+
+# Local secrets and tool configuration
+.env
+.env.*
+.npmrc
+.claude/
+
+# Safety net: installers, engine binaries, archives, downloaded media
+*.exe
+*.dll
+*.asar
+*.blockmap
+*.zip
+*.7z
+*.tar.gz
+*.mp4
+*.mkv
+*.webm
+*.m4a
+*.mp3
+*.opus
+*.part
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# OS and editor files
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/

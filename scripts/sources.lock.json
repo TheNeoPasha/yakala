@@ -1,0 +1,4865 @@
+{
+  "lockVersion": 1,
+  "comment": "The components inside the engines and the installer, and the sources of the copyleft ones. `npm run sources -- --update` (maintainers) rewrites it after `npm run engines:update`; review the diff. Do not edit by hand.",
+  "ffmpeg": {
+    "buildRepo": "https://github.com/yt-dlp/FFmpeg-Builds",
+    "buildCommit": "58084b7cf4984303a34b610ba3ad8f04059d5d89",
+    "build": "win64-gpl-shared",
+    "compiler": "gcc 16.2.0 (crosstool-NG 1.29.0.7_b1a94f6)",
+    "libraries": [
+      "--enable-amf",
+      "--enable-avisynth",
+      "--enable-chromaprint",
+      "--enable-cuda-llvm",
+      "--enable-ffnvcodec",
+      "--enable-fontconfig",
+      "--enable-frei0r",
+      "--enable-gmp",
+      "--enable-iconv",
+      "--enable-lcms2",
+      "--enable-libaom",
+      "--enable-libaribb24",
+      "--enable-libaribcaption",
+      "--enable-libass",
+      "--enable-libbluray",
+      "--enable-libcurl",
+      "--enable-libdav1d",
+      "--enable-libdavs2",
+      "--enable-libdvdnav",
+      "--enable-libdvdread",
+      "--enable-libfreetype",
+      "--enable-libfribidi",
+      "--enable-libgme",
+      "--enable-libharfbuzz",
+      "--enable-libjxl",
+      "--enable-libkvazaar",
+      "--enable-liblcevc-dec",
+      "--enable-libmp3lame",
+      "--enable-liboapv",
+      "--enable-libopencore-amrnb",
+      "--enable-libopencore-amrwb",
+      "--enable-libopenh264",
+      "--enable-libopenjpeg",
+      "--enable-libopenmpt",
+      "--enable-libopus",
+      "--enable-libplacebo",
+      "--enable-librav1e",
+      "--enable-librist",
+      "--enable-librsvg",
+      "--enable-librubberband",
+      "--enable-libsnappy",
+      "--enable-libsoxr",
+      "--enable-libsrt",
+      "--enable-libssh",
+      "--enable-libsvtav1",
+      "--enable-libtheora",
+      "--enable-libtwolame",
+      "--enable-libuavs3d",
+      "--enable-libvidstab",
+      "--enable-libvmaf",
+      "--enable-libvorbis",
+      "--enable-libvpl",
+      "--enable-libvpx",
+      "--enable-libvvenc",
+      "--enable-libwebp",
+      "--enable-libx264",
+      "--enable-libx265",
+      "--enable-libxavs2",
+      "--enable-libxml2",
+      "--enable-libxvid",
+      "--enable-libzimg",
+      "--enable-libzmq",
+      "--enable-libzvbi",
+      "--enable-lv2",
+      "--enable-lzma",
+      "--enable-openal",
+      "--enable-opencl",
+      "--enable-pthreads",
+      "--enable-schannel",
+      "--enable-sdl2",
+      "--enable-vaapi",
+      "--enable-vapoursynth",
+      "--enable-vulkan",
+      "--enable-zlib"
+    ],
+    "systemLibraries": [
+      "--enable-schannel"
+    ],
+    "components": [
+      {
+        "id": "amf",
+        "name": "AMD AMF",
+        "stages": [
+          "50-amf"
+        ],
+        "repo": "https://github.com/GPUOpen-LibrariesAndSDKs/AMF.git",
+        "commit": "57ee0cfb0e1a08d9041f77435653794c1b012be0",
+        "licence": "MIT",
+        "use": "headers",
+        "configure": [
+          "--enable-amf"
+        ],
+        "files": [
+          "LICENSE.txt"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "aribb24",
+        "name": "aribb24",
+        "stages": [
+          "50-libaribb24"
+        ],
+        "repo": "https://github.com/nkoriyama/aribb24.git",
+        "commit": "5e9be272f96e00f15a2f3c5f8ba7e124862aec38",
+        "licence": "LGPL-3.0-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-libaribb24"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "aribb24-5e9be272f96e.tar.gz",
+            "size": 225280,
+            "sha256": "26e906438d45bc4602f54fcb4555428f2f2fabdc75d9c13178e2060465b27506"
+          }
+        ]
+      },
+      {
+        "id": "avisynth",
+        "name": "AviSynth+ (C interface header)",
+        "stages": [
+          "50-avisynth"
+        ],
+        "repo": "https://github.com/AviSynth/AviSynthPlus.git",
+        "commit": "523370a39933e2f9c208a5d74c1d35d43d177a76",
+        "licence": "GPL-2.0-or-later WITH LicenseRef-AviSynth-C-exception",
+        "use": "headers",
+        "configure": [
+          "--enable-avisynth"
+        ],
+        "files": [
+          {
+            "path": "avs_core/include/avisynth_c.h",
+            "comment": true,
+            "as": "avisynth_c.h-licence.txt"
+          }
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "avisynth-523370a39933.tar.gz",
+            "size": 26183680,
+            "sha256": "e27821060825b4ad6ff136bd7e9ac4fea7597c8354f2b6043d9d5f0cc88e9004"
+          }
+        ]
+      },
+      {
+        "id": "brotli",
+        "name": "Brotli",
+        "stages": [
+          "45-brotli"
+        ],
+        "repo": "https://github.com/google/brotli.git",
+        "commit": "2e2bcf17ae7115d84ef6588d9a3651cc987d73e7",
+        "licence": "MIT",
+        "use": "linked",
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "cairo",
+        "name": "cairo (in librsvg)",
+        "stages": [
+          "50-librsvg/20-cairo"
+        ],
+        "repo": "https://gitlab.freedesktop.org/cairo/cairo.git",
+        "commit": "74755964edef651691d5cd36ff140108298e4e6e",
+        "licence": "LGPL-2.1-only OR MPL-1.1",
+        "use": "linked",
+        "files": [
+          "COPYING",
+          "COPYING-LGPL-2.1",
+          "COPYING-MPL-1.1"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "cairo-74755964edef.tar.gz",
+            "size": 64686080,
+            "sha256": "cee3d852bca90c466ac18c7ca8390deb1c6ba8ca1d1264b406473e44443a1a60"
+          }
+        ]
+      },
+      {
+        "id": "chromaprint",
+        "name": "Chromaprint",
+        "stages": [
+          "50-chromaprint"
+        ],
+        "repo": "https://github.com/acoustid/chromaprint.git",
+        "commit": "3b38c100022bdfb49be7797c4828a476f1621d55",
+        "licence": "MIT AND LGPL-2.1-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-chromaprint"
+        ],
+        "files": [
+          "LICENSE.md",
+          "src/3rdparty/kissfft/COPYING",
+          "src/3rdparty/kissfft/LICENSES/BSD-3-Clause"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "chromaprint-3b38c100022b.tar.gz",
+            "size": 5713920,
+            "sha256": "f5343dd7c3d3a6088955cc3cc2722e7677bddcaff4f10b8f7d658c7cac466b3f"
+          }
+        ]
+      },
+      {
+        "id": "curl",
+        "name": "libcurl",
+        "stages": [
+          "50-libcurl/50-libcurl"
+        ],
+        "repo": "https://github.com/curl/curl.git",
+        "commit": "bc677a8f16a51e728136eff130509cfac57aad19",
+        "licence": "curl AND ISC AND BSD-4-Clause-UC",
+        "use": "linked",
+        "configure": [
+          "--enable-libcurl"
+        ],
+        "files": [
+          "COPYING",
+          "LICENSES/ISC.txt",
+          "LICENSES/BSD-4-Clause-UC.txt"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "dav1d",
+        "name": "dav1d",
+        "stages": [
+          "50-dav1d"
+        ],
+        "repo": "https://code.videolan.org/videolan/dav1d.git",
+        "commit": "b8b2d726b4b78a2fb174cb45baff441b5969672c",
+        "licence": "BSD-2-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-libdav1d"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "davs2",
+        "name": "davs2",
+        "stages": [
+          "50-davs2"
+        ],
+        "repo": "https://github.com/pkuvcl/davs2.git",
+        "commit": "b41cf117452e2d73d827f02d3e30aa20f1c721ac",
+        "licence": "GPL-2.0-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-libdavs2"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "davs2-b41cf117452e.tar.gz",
+            "size": 4546560,
+            "sha256": "83ebf6f427a684e0947809b3f14ef7bfe8ba5adac9f5d425114135dd520d8dae"
+          }
+        ]
+      },
+      {
+        "id": "fast-float",
+        "name": "fast_float (in libplacebo)",
+        "stages": [
+          "50-libplacebo"
+        ],
+        "in": "libplacebo",
+        "repo": "https://github.com/fastfloat/fast_float.git",
+        "commit": "97b54ca9e75f5303507699d27c6b4f4efe4641a1",
+        "licence": "Apache-2.0 OR BSL-1.0 OR MIT",
+        "use": "headers",
+        "files": [
+          "LICENSE-MIT",
+          "LICENSE-APACHE",
+          "LICENSE-BOOST"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "fftw3",
+        "name": "FFTW 3 (in Rubber Band)",
+        "stages": [
+          "25-fftw3"
+        ],
+        "repo": "https://github.com/FFTW/fftw3.git",
+        "commit": "a7b679c528330cf6258253d6dcf5ec90552e6c93",
+        "licence": "GPL-2.0-or-later",
+        "use": "linked",
+        "files": [
+          "COPYING",
+          "COPYRIGHT"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "fftw3-a7b679c52833.tar.gz",
+            "size": 2979840,
+            "sha256": "d10207da98233708e66c5627f1a9b79ce4c5acbd635473ec3d331731c12da19c"
+          }
+        ]
+      },
+      {
+        "id": "fontconfig",
+        "name": "Fontconfig",
+        "stages": [
+          "45-fonts/35-fontconfig"
+        ],
+        "repo": "https://gitlab.freedesktop.org/fontconfig/fontconfig.git",
+        "commit": "b25ffeabd15b76f86c0c6736f6df2f1b89858010",
+        "licence": "HPND-sell-variant",
+        "use": "linked",
+        "configure": [
+          "--enable-fontconfig"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "freetype",
+        "name": "FreeType",
+        "stages": [
+          "45-fonts/25-freetype",
+          "45-fonts/50-freetype"
+        ],
+        "repo": "https://gitlab.freedesktop.org/freetype/freetype.git",
+        "commit": "4ba7c3d82ab8b3cc80b869337d2c2b1913c5e415",
+        "licence": "FTL OR GPL-2.0-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-libfreetype"
+        ],
+        "files": [
+          "LICENSE.TXT",
+          "docs/FTL.TXT"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "frei0r",
+        "name": "frei0r (header)",
+        "stages": [
+          "50-frei0r"
+        ],
+        "repo": "https://github.com/dyne/frei0r.git",
+        "commit": "618dde79716fab4e428a05e6476325b9e6f5b063",
+        "licence": "GPL-2.0-or-later",
+        "use": "headers",
+        "configure": [
+          "--enable-frei0r"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "frei0r-618dde79716f.tar.gz",
+            "size": 19230720,
+            "sha256": "aaaa06acfcea83af0d0df4bff05bbb46ed6ef9a15c4f7254428f86eff7c12b44"
+          }
+        ]
+      },
+      {
+        "id": "fribidi",
+        "name": "GNU FriBidi",
+        "stages": [
+          "25-fribidi"
+        ],
+        "repo": "https://github.com/fribidi/fribidi.git",
+        "commit": "d2f3e1f4946e7cef9789e1c3ebdb4a60d4314c7f",
+        "licence": "LGPL-2.1-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-libfribidi"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "fribidi-d2f3e1f4946e.tar.gz",
+            "size": 17838080,
+            "sha256": "7d5fe3bc1ea7eb775da56838ad4bb3811fc2069118685d216109bd34081bd8d8"
+          }
+        ]
+      },
+      {
+        "id": "game-music-emu",
+        "name": "Game_Music_Emu",
+        "stages": [
+          "50-gme"
+        ],
+        "repo": "https://github.com/libgme/game-music-emu.git",
+        "commit": "f68963b1de0633149b05732113d3c3113c6f63a1",
+        "licence": "LGPL-2.1-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-libgme"
+        ],
+        "files": [
+          "license.txt",
+          "license.gpl2.txt"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "game-music-emu-f68963b1de06.tar.gz",
+            "size": 1320960,
+            "sha256": "face3a7a481c2f00223819573fb8be85cc5c491da2f9747820c1ee12fd8792f0"
+          }
+        ]
+      },
+      {
+        "id": "gcc-runtime",
+        "name": "GCC runtime libraries (libgcc, libstdc++, libgomp)",
+        "repo": "https://gcc.gnu.org/git/gcc.git",
+        "ref": "releases/gcc-16.2.0",
+        "commit": "78d4ac73dd391005b895a6148cd9831e28e1208b",
+        "licence": "GPL-3.0-or-later WITH GCC-exception-3.1",
+        "use": "linked",
+        "files": [
+          "COPYING.RUNTIME",
+          "COPYING3"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "glad",
+        "name": "glad (OpenGL loader generated for libplacebo)",
+        "stages": [
+          "50-libplacebo"
+        ],
+        "in": "libplacebo",
+        "repo": "https://github.com/Dav1dde/glad",
+        "commit": "73db193f853e2ee079bf3ca8a64aa2eaf6459043",
+        "licence": "MIT AND Apache-2.0",
+        "use": "linked",
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "glib",
+        "name": "GLib (in librsvg)",
+        "stages": [
+          "50-librsvg/10-glib"
+        ],
+        "repo": "https://github.com/GNOME/glib.git",
+        "commit": "50b938a3e8f5154a25b5af3dd8b9dd8b2ccba7c3",
+        "licence": "LGPL-2.1-or-later",
+        "use": "linked",
+        "files": [
+          "LICENSES/LGPL-2.1-or-later.txt"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "glib-50b938a3e8f5.tar.gz",
+            "size": 55797760,
+            "sha256": "1c32a229be5987f6ceca7d0f2b43163d6b62f42a21d79c708d228e1c54c8be19"
+          }
+        ]
+      },
+      {
+        "id": "glslang",
+        "name": "glslang (in shaderc)",
+        "stages": [
+          "47-vulkan/50-shaderc"
+        ],
+        "in": "shaderc",
+        "repo": "https://github.com/KhronosGroup/glslang.git",
+        "commit": "73b25650df6dc4545966674531e6b7cc8f5d2407",
+        "licence": "BSD-3-Clause AND BSD-2-Clause AND MIT AND Apache-2.0",
+        "use": "linked",
+        "files": [
+          "LICENSE.txt"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "gmp",
+        "name": "GNU MP (GMP)",
+        "stages": [
+          "25-gmp"
+        ],
+        "repo": "https://github.com/BtbN/gmplib.git",
+        "commit": "5c3e9a9d52b697cab7b7d26a53972a3bf922d59a",
+        "licence": "LGPL-3.0-or-later OR GPL-2.0-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-gmp"
+        ],
+        "files": [
+          "COPYING.LESSERv3",
+          "COPYINGv3",
+          "COPYINGv2"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "gmp-5c3e9a9d52b6.tar.gz",
+            "size": 14376960,
+            "sha256": "2377e15dcfcd40ebffb1b7e9a92a6cff7fe1903f71474cc2147065136e5c986c"
+          }
+        ]
+      },
+      {
+        "id": "gnulib",
+        "name": "Gnulib (in libiconv)",
+        "stages": [
+          "20-libiconv"
+        ],
+        "repo": "https://github.com/coreutils/gnulib.git",
+        "commit": "5df606bbd0ef54a8f150c3303c870b9381a661f0",
+        "licence": "LGPL-2.1-or-later",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "gnulib-5df606bbd0ef.tar.gz",
+            "size": 66508800,
+            "sha256": "6c5b424fa3ef6862ab62a4ba573863576a7e4cbb13201fb239c6bdc23423ef10"
+          }
+        ]
+      },
+      {
+        "id": "graphengine",
+        "name": "graphengine (in zimg)",
+        "stages": [
+          "50-zimg"
+        ],
+        "in": "zimg",
+        "repo": "https://github.com/sekrit-twc/graphengine.git",
+        "commit": "cb5b2ce13384ec2491f0c37256ea210034799f69",
+        "licence": "WTFPL",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "gvdb",
+        "name": "GVDB (in GLib)",
+        "stages": [
+          "50-librsvg/10-glib"
+        ],
+        "in": "glib",
+        "repo": "https://github.com/GNOME/gvdb.git",
+        "commit": "2b42fc75f09dbe1cd1057580b5782b08f2dcb400",
+        "licence": "LGPL-2.1-or-later",
+        "use": "linked",
+        "files": [
+          "LICENSES/LGPL-2.1-or-later.txt"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "gvdb-2b42fc75f09d.tar.gz",
+            "size": 133120,
+            "sha256": "dececea7fdc31d0b66a73b54b65a0e20eb814e3e2522682694aa3b470ca0b33d"
+          }
+        ]
+      },
+      {
+        "id": "harfbuzz",
+        "name": "HarfBuzz",
+        "stages": [
+          "45-fonts/45-harfbuzz"
+        ],
+        "repo": "https://github.com/harfbuzz/harfbuzz.git",
+        "commit": "75d8ac5d2313842550174eaab0cbaf653c8f2f77",
+        "licence": "MIT-Modern-Variant",
+        "use": "linked",
+        "configure": [
+          "--enable-libharfbuzz"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "highway",
+        "name": "Highway (in libjxl)",
+        "stages": [
+          "50-libjxl/50-libjxl"
+        ],
+        "in": "libjxl",
+        "repo": "https://github.com/google/highway",
+        "commit": "457c891775a7397bdb0376bb1031e6e027af1c48",
+        "licence": "Apache-2.0 OR BSD-3-Clause",
+        "use": "linked",
+        "files": [
+          "LICENSE",
+          "LICENSE-BSD3"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "kvazaar",
+        "name": "Kvazaar",
+        "stages": [
+          "50-kvazaar"
+        ],
+        "repo": "https://github.com/ultravideo/kvazaar.git",
+        "commit": "1f11f9ae33ef0cbe48a7d335b7144af1ecfe8092",
+        "licence": "BSD-3-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-libkvazaar"
+        ],
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "lame",
+        "name": "LAME",
+        "stages": [
+          "50-libmp3lame"
+        ],
+        "repo": "https://svn.code.sf.net/p/lame/svn/trunk/lame",
+        "svn": "https://svn.code.sf.net/p/lame/svn",
+        "path": "trunk/lame",
+        "rev": 7113,
+        "licence": "LGPL-2.0-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-libmp3lame"
+        ],
+        "files": [
+          "COPYING",
+          "LICENSE"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "lame-r7113.tar.gz",
+            "size": 9156096,
+            "sha256": "92f00d35661907460c13aa2dfcff60012df0bfee8f55647df08af45b05f3628a"
+          }
+        ]
+      },
+      {
+        "id": "lcevcdec",
+        "name": "LCEVCdec",
+        "stages": [
+          "50-lcevcdec"
+        ],
+        "repo": "https://github.com/v-novaltd/LCEVCdec.git",
+        "commit": "741fb7c869cf61012f7dcebfcd9e56981198c78b",
+        "licence": "BSD-3-Clause-Clear",
+        "use": "linked",
+        "configure": [
+          "--enable-liblcevc-dec"
+        ],
+        "files": [
+          "LICENSE.md",
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "lcms2",
+        "name": "Little CMS",
+        "stages": [
+          "45-lcms2"
+        ],
+        "repo": "https://github.com/mm2/Little-CMS.git",
+        "commit": "1112313b3784ced9297d8c0ee076aba17499827a",
+        "licence": "MIT",
+        "use": "linked",
+        "configure": [
+          "--enable-lcms2"
+        ],
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libaom",
+        "name": "libaom",
+        "stages": [
+          "50-aom"
+        ],
+        "repo": "https://aomedia.googlesource.com/aom",
+        "commit": "9ace39e02a34992b83fc7f7f2bfbbd2e79348c74",
+        "licence": "BSD-2-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-libaom"
+        ],
+        "files": [
+          "LICENSE",
+          "PATENTS"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libaribcaption",
+        "name": "libaribcaption",
+        "stages": [
+          "50-libaribcaption"
+        ],
+        "repo": "https://github.com/xqq/libaribcaption.git",
+        "commit": "37dde0f32652c32aa98bf92278944d1cfb2e7354",
+        "licence": "MIT",
+        "use": "linked",
+        "configure": [
+          "--enable-libaribcaption"
+        ],
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libass",
+        "name": "libass",
+        "stages": [
+          "50-libass"
+        ],
+        "repo": "https://github.com/libass/libass.git",
+        "commit": "f61db567e6593df3470e91594bcd4ad2d0473aff",
+        "licence": "ISC",
+        "use": "linked",
+        "configure": [
+          "--enable-libass"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libbluray",
+        "name": "libbluray",
+        "stages": [
+          "50-libbluray"
+        ],
+        "repo": "https://code.videolan.org/videolan/libbluray.git",
+        "commit": "f33a738fd7bb8b5e1148b0a5424778db7342450b",
+        "licence": "LGPL-2.1-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-libbluray"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "libbluray-f33a738fd7bb.tar.gz",
+            "size": 4433920,
+            "sha256": "14e2c924584609bcf57da182dbfa64ecc7598439703d41453fbc3d1d8a574393"
+          }
+        ]
+      },
+      {
+        "id": "libdvdcss",
+        "name": "libdvdcss (in libdvdread)",
+        "stages": [
+          "50-dvd/30-libdvdcss"
+        ],
+        "repo": "https://code.videolan.org/videolan/libdvdcss.git",
+        "commit": "811ce97a1d4d1c9d936f4b2707f533a9ef768251",
+        "licence": "GPL-2.0-or-later",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "libdvdcss-811ce97a1d4d.tar.gz",
+            "size": 460800,
+            "sha256": "4f468420b4c0ea88537f9a31d7c8fed81e087683e0efb22344dc3db8a9437e8a"
+          }
+        ]
+      },
+      {
+        "id": "libdvdnav",
+        "name": "libdvdnav",
+        "stages": [
+          "50-dvd/50-libdvdnav"
+        ],
+        "repo": "https://code.videolan.org/videolan/libdvdnav.git",
+        "commit": "8147ccd35e5aae4afdd21171cf7b6b4d8f179d28",
+        "licence": "GPL-2.0-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-libdvdnav"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "libdvdnav-8147ccd35e5a.tar.gz",
+            "size": 481280,
+            "sha256": "f353c004ea444a24a096eeabb446afa7d2a9a3e71cdb97dfd8bce202f13f0192"
+          }
+        ]
+      },
+      {
+        "id": "libdvdread",
+        "name": "libdvdread",
+        "stages": [
+          "50-dvd/40-libdvdread"
+        ],
+        "repo": "https://code.videolan.org/videolan/libdvdread.git",
+        "commit": "0f30df53125b564ef45903714403ce0a1e6c5e9e",
+        "licence": "GPL-2.0-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-libdvdread"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "libdvdread-0f30df53125b.tar.gz",
+            "size": 583680,
+            "sha256": "aa71571133190e6553815e054c9969d2de871f4bfea891195c9275bddfd992ea"
+          }
+        ]
+      },
+      {
+        "id": "libffi",
+        "name": "libffi (in GLib)",
+        "stages": [
+          "45-libffi"
+        ],
+        "repo": "https://github.com/libffi/libffi.git",
+        "commit": "bc553867367246d140cd156f060bd0409f57f157",
+        "licence": "MIT",
+        "use": "linked",
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libiconv",
+        "name": "GNU libiconv",
+        "stages": [
+          "20-libiconv"
+        ],
+        "repo": "https://git.savannah.gnu.org/git/libiconv.git",
+        "commit": "b5a1735e02bf43ee6e490fcf9395e8abc8d32432",
+        "licence": "LGPL-2.1-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-iconv"
+        ],
+        "files": [
+          "COPYING.LIB"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "libiconv-b5a1735e02bf.tar.gz",
+            "size": 18001920,
+            "sha256": "fcb09a7508242382f870122b43034265395f50e20bfd41bc6f588c228d39ce5d"
+          }
+        ]
+      },
+      {
+        "id": "libjxl",
+        "name": "libjxl",
+        "stages": [
+          "50-libjxl/50-libjxl"
+        ],
+        "repo": "https://github.com/libjxl/libjxl.git",
+        "commit": "e47d2a2b5bb418f2947ce07f36cb048861db3820",
+        "licence": "BSD-3-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-libjxl"
+        ],
+        "files": [
+          "LICENSE",
+          "PATENTS"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libogg",
+        "name": "libogg",
+        "stages": [
+          "25-libogg"
+        ],
+        "repo": "https://github.com/xiph/ogg.git",
+        "commit": "06a5e0262cdc28aa4ae6797627a783b5010440f0",
+        "licence": "BSD-3-Clause",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libopenmpt",
+        "name": "libopenmpt",
+        "stages": [
+          "50-openmpt"
+        ],
+        "repo": "https://github.com/OpenMPT/openmpt.git",
+        "commit": "3ee3c8000b45886703816fd027369ab6ad6fc6cb",
+        "licence": "BSD-3-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-libopenmpt"
+        ],
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libplacebo",
+        "name": "libplacebo",
+        "stages": [
+          "50-libplacebo"
+        ],
+        "repo": "https://code.videolan.org/videolan/libplacebo.git",
+        "commit": "275f7dea27924cdd34ab2e6c20e448b6bc4fab65",
+        "licence": "LGPL-2.1-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-libplacebo"
+        ],
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "libplacebo-275f7dea2792.tar.gz",
+            "size": 3911680,
+            "sha256": "b14e60f71e55bdf3653b3f009fa3b10d70ef77eb1db2dc213fe364fa6c11c7ab"
+          }
+        ]
+      },
+      {
+        "id": "libpng",
+        "name": "libpng",
+        "stages": [
+          "25-libpng"
+        ],
+        "repo": "https://github.com/glennrp/libpng.git",
+        "commit": "0b0876829d77db0827a8cc2c4326f63be22b2aa1",
+        "licence": "libpng-2.0",
+        "use": "linked",
+        "files": [
+          "LICENSE.md"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libpsl",
+        "name": "libpsl (in libcurl)",
+        "stages": [
+          "50-libcurl/40-libpsl"
+        ],
+        "repo": "https://github.com/rockdaboot/libpsl.git",
+        "commit": "620d51d13351e8f3cb724471032246592c9bbd69",
+        "licence": "MIT",
+        "use": "linked",
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "librist",
+        "name": "librist",
+        "stages": [
+          "50-librist/50-librist"
+        ],
+        "repo": "https://code.videolan.org/rist/librist.git",
+        "commit": "47ad5513d1aa0adb692d78f635512e7fa123f06e",
+        "licence": "BSD-2-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-librist"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "librsvg",
+        "name": "librsvg",
+        "stages": [
+          "50-librsvg/99-librsvg"
+        ],
+        "repo": "https://github.com/GNOME/librsvg.git",
+        "commit": "0c074d0a25adefd65843067306f9bc1fb609f68f",
+        "licence": "LGPL-2.1-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-librsvg"
+        ],
+        "cargo": {
+          "manifest": "librsvg-c/Cargo.toml",
+          "features": [
+            "default",
+            "avif",
+            "capi"
+          ],
+          "target": "x86_64-pc-windows-gnu"
+        },
+        "files": [
+          "COPYING.LIB"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "librsvg-0c074d0a25ad.tar.gz",
+            "size": 18309120,
+            "sha256": "542588a663303ff3c520fc16e9107e7493cb1e7ecf119f786ff155a410a279e1"
+          }
+        ],
+        "crates": [
+          {
+            "name": "adler2",
+            "version": "2.0.1",
+            "checksum": "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa",
+            "licence": "0BSD OR MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-0BSD",
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "ahash",
+            "version": "0.8.12",
+            "checksum": "5a15f179cd60c4584b8a8c596927aadc462e27f2ca70c04e0071964a73ba7a75",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "aho-corasick",
+            "version": "1.1.5",
+            "checksum": "c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba",
+            "licence": "Unlicense OR MIT",
+            "files": [
+              "COPYING",
+              "LICENSE-MIT",
+              "UNLICENSE"
+            ]
+          },
+          {
+            "name": "approx",
+            "version": "0.5.1",
+            "checksum": "cab112f0a86d568ea0e627cc1d6be74a1e9cd55214684db5561995f6dad897c6",
+            "licence": "Apache-2.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "av-data",
+            "version": "0.4.4",
+            "checksum": "fca67ba5d317924c02180c576157afd54babe48a76ebc66ce6d34bb8ba08308e",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "bitflags",
+            "version": "2.13.2",
+            "checksum": "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "bitreader",
+            "version": "0.3.11",
+            "checksum": "886559b1e163d56c765bc3a985febb4eee8009f625244511d8ee3c432e08c066",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "byte-slice-cast",
+            "version": "1.2.3",
+            "checksum": "7575182f7272186991736b70173b0ea045398f984bf5ebbb3804736ce1330c9d",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "bytemuck",
+            "version": "1.25.2",
+            "checksum": "95832e849adfb21180ccb6826a99da14e5d266ae5c2e668e1602cf234f153797",
+            "licence": "Zlib OR Apache-2.0 OR MIT",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT",
+              "LICENSE-ZLIB"
+            ]
+          },
+          {
+            "name": "byteorder",
+            "version": "1.5.0",
+            "checksum": "1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b",
+            "licence": "Unlicense OR MIT",
+            "files": [
+              "COPYING",
+              "LICENSE-MIT",
+              "UNLICENSE"
+            ]
+          },
+          {
+            "name": "byteorder-lite",
+            "version": "0.1.0",
+            "checksum": "8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495",
+            "licence": "Unlicense OR MIT",
+            "files": [
+              "LICENSE-MIT",
+              "UNLICENSE"
+            ]
+          },
+          {
+            "name": "bytes",
+            "version": "1.12.1",
+            "checksum": "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "cairo-rs",
+            "version": "0.22.9",
+            "checksum": "df683f1d30b457964673a5541a4603208ef95ab6873d2a55871895cf310f3b56",
+            "licence": "MIT",
+            "files": [
+              "COPYRIGHT",
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "cairo-sys-rs",
+            "version": "0.22.9",
+            "checksum": "ee548131103ad8f698c6725669647b9c757b3b66992dd6a026037596417bee21",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "cast",
+            "version": "0.3.0",
+            "checksum": "37b2a672a2cb129a2e41c10b1224bb368f9f37a2b16b612598138befd7b37eb5",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "cfg-if",
+            "version": "1.0.5",
+            "checksum": "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "color_quant",
+            "version": "1.1.0",
+            "checksum": "3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "core_detect",
+            "version": "1.0.0",
+            "checksum": "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "crc32fast",
+            "version": "1.5.3",
+            "checksum": "0ba106e844045ddc02c20768ac4b0b7cb45f2cc2ecbd833ac9f5dacb183c2055",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "crossbeam-deque",
+            "version": "0.8.8",
+            "checksum": "622f3fc73690be383c7214310406f28a90e6edeadc3cea882f9d71e495b9711a",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "crossbeam-epoch",
+            "version": "0.9.21",
+            "checksum": "dc74980687109a3b14c72fd458107bf0baa1da1a1a805e178d15501ba9b86d9d",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "crossbeam-utils",
+            "version": "0.8.23",
+            "checksum": "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "cssparser",
+            "version": "0.37.0",
+            "checksum": "8c9cdaae01d5ed7882b04d795e7f752f46ff52d2fa3b50a20d28c464510bba98",
+            "licence": "MPL-2.0",
+            "files": [
+              "LICENSE"
+            ],
+            "sources": [
+              {
+                "url": "https://static.crates.io/crates/cssparser/cssparser-0.37.0.crate",
+                "file": "cssparser-0.37.0.crate",
+                "size": 56860,
+                "sha256": "8c9cdaae01d5ed7882b04d795e7f752f46ff52d2fa3b50a20d28c464510bba98"
+              }
+            ]
+          },
+          {
+            "name": "cssparser-color",
+            "version": "0.5.0",
+            "checksum": "bbaa233e1dcd9c13a5d3e3a8a2c0f5a727bac380398345dbcb31db4597edc86b",
+            "licence": "MPL-2.0",
+            "files": [
+              "LICENSE"
+            ],
+            "sources": [
+              {
+                "url": "https://static.crates.io/crates/cssparser-color/cssparser-color-0.5.0.crate",
+                "file": "cssparser-color-0.5.0.crate",
+                "size": 17846,
+                "sha256": "bbaa233e1dcd9c13a5d3e3a8a2c0f5a727bac380398345dbcb31db4597edc86b"
+              }
+            ]
+          },
+          {
+            "name": "data-url",
+            "version": "0.3.2",
+            "checksum": "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "dav1d",
+            "version": "0.11.1",
+            "checksum": "3ee89cb860616069c67520dcd66cacdb900b57c799f634a0eb6d91f6e2a82b61",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "dav1d-sys",
+            "version": "0.8.3",
+            "checksum": "c3c91aea6668645415331133ed6f8ddf0e7f40160cd97a12d59e68716a58704b",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "derive_more",
+            "version": "2.1.1",
+            "checksum": "d751e9e49156b02b44f9c1815bcb94b984cdcc4396ecc32521c739452808b134",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "dtoa",
+            "version": "1.0.11",
+            "checksum": "4c3cf4824e2d5f025c7b531afcb2325364084a16806f6d47fbc1f5fbd9960590",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "dtoa-short",
+            "version": "0.3.5",
+            "checksum": "cd1511a7b6a56299bd043a9c167a6d2bfb37bf84a6dfceaba651168adfb43c87",
+            "licence": "MPL-2.0",
+            "files": [
+              "LICENSE"
+            ],
+            "sources": [
+              {
+                "url": "https://static.crates.io/crates/dtoa-short/dtoa-short-0.3.5.crate",
+                "file": "dtoa-short-0.3.5.crate",
+                "size": 8287,
+                "sha256": "cd1511a7b6a56299bd043a9c167a6d2bfb37bf84a6dfceaba651168adfb43c87"
+              }
+            ]
+          },
+          {
+            "name": "either",
+            "version": "1.19.0",
+            "checksum": "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "encoding_rs",
+            "version": "0.8.42",
+            "checksum": "8e985e0451871ad22fb8d2b6b076e2028a502a0d3950998c2c5c0a4f9b5d9679",
+            "licence": "(Apache-2.0 OR MIT) AND BSD-3-Clause",
+            "files": [
+              "COPYRIGHT",
+              "LICENSE-APACHE",
+              "LICENSE-MIT",
+              "LICENSE-WHATWG"
+            ]
+          },
+          {
+            "name": "fallible_collections",
+            "version": "0.4.9",
+            "checksum": "a88c69768c0a15262df21899142bc6df9b9b823546d4b4b9a7bc2d6c448ec6fd",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "fdeflate",
+            "version": "0.3.7",
+            "checksum": "1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "flate2",
+            "version": "1.1.10",
+            "checksum": "6e634e2e0ebac1ee034020da1ca582e17ffe4e0f5e985823721e168928136dcb",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "float-cmp",
+            "version": "0.10.0",
+            "checksum": "b09cf3155332e944990140d967ff5eceb70df778b34f77d8075db46e4704e6d8",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "form_urlencoded",
+            "version": "1.2.2",
+            "checksum": "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "futures-channel",
+            "version": "0.3.34",
+            "checksum": "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "futures-core",
+            "version": "0.3.34",
+            "checksum": "92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "futures-executor",
+            "version": "0.3.34",
+            "checksum": "031b47cf1a3c6cc8bc2fc76cd437f521619387907d469316e7c0bc278f1f5432",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "futures-io",
+            "version": "0.3.34",
+            "checksum": "53c0fa8157de1303bfffdaa1cc2a673bfffb60102f76b0ef4441659124373fed",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "futures-task",
+            "version": "0.3.34",
+            "checksum": "cd417de3d1d015fc3bfd2b1ea46dfc7bab72ef86f1cc7cc9c78e728b34a6d1fd",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "futures-util",
+            "version": "0.3.34",
+            "checksum": "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "gif",
+            "version": "0.14.2",
+            "checksum": "ee8cfcc411d9adbbaba82fb72661cc1bcca13e8bba98b364e62b2dba8f960159",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "gio",
+            "version": "0.22.10",
+            "checksum": "4620fbafdf19dba814473e19f18e75290cb3338662f6ae35f0402affd3b2b699",
+            "licence": "MIT",
+            "files": [
+              "COPYRIGHT",
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "gio-sys",
+            "version": "0.22.9",
+            "checksum": "6c28739f914c15b87a9856000bed9cbd5b3a8afbca5e982d9a299e1601422cb5",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "glib",
+            "version": "0.22.10",
+            "checksum": "e4cf9e5bd8713f1990a92c422998826e0fb34824277b46bc59757373483c6694",
+            "licence": "MIT",
+            "files": [
+              "COPYRIGHT",
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "glib-sys",
+            "version": "0.22.9",
+            "checksum": "99b38907e67e40dec9b60f858bcada952598719cb512a13eb13d6cdcd16f8295",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "gobject-sys",
+            "version": "0.22.9",
+            "checksum": "07595c9ba696bd9819cb6a8df39f08078f3dd679508fe052dd558492c2053834",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "hashbrown",
+            "version": "0.13.2",
+            "checksum": "43a3c133739dddd0d2990f9a4bdf8eb4b21ef50e4851ca85ab661199821d510e",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "icu_collections",
+            "version": "2.4.0",
+            "checksum": "fe090a42a0d3140fed8c63263ed1fecc02422cb2f4bfe55cd8de2de1b8e105dd",
+            "licence": "Unicode-3.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "icu_locale_core",
+            "version": "2.4.0",
+            "checksum": "25d29b57c17c6528d0dc4c2141cfa2d08200465acb537a3909c8b9b8a4a984c0",
+            "licence": "Unicode-3.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "icu_normalizer",
+            "version": "2.4.0",
+            "checksum": "404a3b8c486f205c87fe7f23ab6894d84a4ad76d6e4671ae1981ba7def87c599",
+            "licence": "Unicode-3.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "icu_normalizer_data",
+            "version": "2.4.0",
+            "checksum": "20f0088bfb7441f7a37fa0c9e20cb1e9cba1cac6b9ce8cd2a6dc44294f8e8cbc",
+            "licence": "Unicode-3.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "icu_properties",
+            "version": "2.4.0",
+            "checksum": "2ea83d991c56158f7cf898bf86436c1dfe7c07ee82fe88951f2695c9f37a379f",
+            "licence": "Unicode-3.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "icu_properties_data",
+            "version": "2.4.0",
+            "checksum": "b98f29af82d02b163fe50161388350e743bb3107cc8e8c2f7314cb505faddfcf",
+            "licence": "Unicode-3.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "icu_provider",
+            "version": "2.4.0",
+            "checksum": "413099315636c588ee8f011190b329b971a09a8fae9d157e01dcae8379468514",
+            "licence": "Unicode-3.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "idna",
+            "version": "1.1.0",
+            "checksum": "3b0875f23caa03898994f6ddc501886a45c7d3d62d04d2d90788d47be1b1e4de",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "idna_adapter",
+            "version": "1.2.2",
+            "checksum": "cb68373c0d6620ef8105e855e7745e18b0d00d3bdb07fb532e434244cdb9a714",
+            "licence": "Apache-2.0 OR MIT",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "image",
+            "version": "0.25.10",
+            "checksum": "85ab80394333c02fe689eaf900ab500fbd0c2213da414687ebf995a65d5a6104",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "image-webp",
+            "version": "0.2.4",
+            "checksum": "525e9ff3e1a4be2fbea1fdf0e98686a6d98b4d8f937e1bf7402245af1909e8c3",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "itertools",
+            "version": "0.15.0",
+            "checksum": "8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "itoa",
+            "version": "1.0.18",
+            "checksum": "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "language-tags",
+            "version": "0.3.2",
+            "checksum": "d4345964bb142484797b161f473a503a434de77149dd8c7427788c6e13379388",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "lazy_static",
+            "version": "1.5.1",
+            "checksum": "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "libc",
+            "version": "0.2.191",
+            "checksum": "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "litemap",
+            "version": "0.8.3",
+            "checksum": "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae",
+            "licence": "Unicode-3.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "locale_config",
+            "version": "0.3.0",
+            "checksum": "08d2c35b16f4483f6c26f0e4e9550717a2f6575bcd6f12a53ff0c490a94a6934",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "lock_api",
+            "version": "0.4.14",
+            "checksum": "224399e74b87b5f3557511d98dff8b14089b3dadafcab6bb93eab67d3aace965",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "log",
+            "version": "0.4.34",
+            "checksum": "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "markup5ever",
+            "version": "0.39.0",
+            "checksum": "7122d987ec5f704ee56f6e5b41a7d93722e9aae27ae07cafa4036c4d3f9757de",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "matrixmultiply",
+            "version": "0.3.11",
+            "checksum": "3f607c237553f086e7043417a51df26b2eb899d3caff94e6a67592ff992fedc7",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "memchr",
+            "version": "2.8.3",
+            "checksum": "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98",
+            "licence": "Unlicense OR MIT",
+            "files": [
+              "COPYING",
+              "LICENSE-MIT",
+              "UNLICENSE"
+            ]
+          },
+          {
+            "name": "miniz_oxide",
+            "version": "0.8.9",
+            "checksum": "1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316",
+            "licence": "MIT OR Zlib OR Apache-2.0",
+            "files": [
+              "LICENSE",
+              "LICENSE-APACHE.md",
+              "LICENSE-MIT.md",
+              "LICENSE-ZLIB.md"
+            ]
+          },
+          {
+            "name": "miniz_oxide",
+            "version": "0.9.1",
+            "checksum": "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c",
+            "licence": "MIT OR Zlib OR Apache-2.0",
+            "files": [
+              "LICENSE",
+              "LICENSE-APACHE.md",
+              "LICENSE-MIT.md",
+              "LICENSE-ZLIB.md"
+            ]
+          },
+          {
+            "name": "moxcms",
+            "version": "0.8.1",
+            "checksum": "bb85c154ba489f01b25c0d36ae69a87e4a1c73a72631fc6c0eb6dde34a73e44b",
+            "licence": "BSD-3-Clause OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE.md",
+              "LICENSE.md"
+            ]
+          },
+          {
+            "name": "mp4parse",
+            "version": "0.17.0",
+            "checksum": "63a35203d3c6ce92d5251c77520acb2e57108c88728695aa883f70023624c570",
+            "licence": "MPL-2.0",
+            "files": [
+              "LICENSE"
+            ],
+            "sources": [
+              {
+                "url": "https://static.crates.io/crates/mp4parse/mp4parse-0.17.0.crate",
+                "file": "mp4parse-0.17.0.crate",
+                "size": 82408,
+                "sha256": "63a35203d3c6ce92d5251c77520acb2e57108c88728695aa883f70023624c570"
+              }
+            ]
+          },
+          {
+            "name": "nalgebra",
+            "version": "0.35.0",
+            "checksum": "adc43a60c217b0c6ff46e47f26911015ad8d2e5a8be1af668c67e370d99a4346",
+            "licence": "Apache-2.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "new_debug_unreachable",
+            "version": "1.0.6",
+            "checksum": "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086",
+            "licence": "MIT",
+            "files": [
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "num-bigint",
+            "version": "0.4.8",
+            "checksum": "c89e69e7e0f03bea5ef08013795c25018e101932225a656383bd384495ecc367",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "num-complex",
+            "version": "0.4.6",
+            "checksum": "73f88a1307638156682bada9d7604135552957b7818057dcef22705b4d509495",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "num-integer",
+            "version": "0.1.47",
+            "checksum": "7ce2d95d4b3734dc35aa2f45e1aa22cd416814592a4f9d9205e11affd5b8e10b",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "num-rational",
+            "version": "0.4.2",
+            "checksum": "f83d14da390562dca69fc84082e73e548e1ad308d24accdedd2720017cb37824",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "num-traits",
+            "version": "0.2.19",
+            "checksum": "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "once_cell",
+            "version": "1.21.4",
+            "checksum": "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "pango",
+            "version": "0.22.9",
+            "checksum": "0b2022dbbd82e1c42bd950a6f1df9b98c796e725dce5ec275e03cbf9772e4efa",
+            "licence": "MIT",
+            "files": [
+              "COPYRIGHT",
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "pango-sys",
+            "version": "0.22.9",
+            "checksum": "ca02d64761b74d56cdd4b437db6d73dc95e6c0d40f27e1c707952c0f09052948",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "pangocairo",
+            "version": "0.22.9",
+            "checksum": "bd199a0fef965b3ebda91a929a1ab5e7729538882c68e8de38e1904d2e094757",
+            "licence": "MIT",
+            "files": [
+              "COPYRIGHT",
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "pangocairo-sys",
+            "version": "0.22.9",
+            "checksum": "a649a616d67ae68539bc85f00fb45d36fba742ed20fc20e6712a15d8ee52bd3f",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "parking_lot",
+            "version": "0.12.5",
+            "checksum": "93857453250e3077bd71ff98b6a65ea6621a19bb0f559a85248955ac12c45a1a",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "parking_lot_core",
+            "version": "0.9.12",
+            "checksum": "2621685985a2ebf1c516881c026032ac7deafcda1a2c9b7850dc81e3dfcb64c1",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "percent-encoding",
+            "version": "2.3.2",
+            "checksum": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "phf",
+            "version": "0.13.1",
+            "checksum": "c1562dc717473dbaa4c1f85a36410e03c047b2e7df7f45ee938fbef64ae7fadf",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "phf_shared",
+            "version": "0.13.1",
+            "checksum": "e57fef6bc5981e38c2ce2d63bfa546861309f875b8a75f092d1d54ae2d64f266",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "phf_shared",
+            "version": "0.14.0",
+            "checksum": "c6fd9027e2d9319be6349febd1db4e8d02aa544921200c9b777720ac34a3aa89",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "pin-project-lite",
+            "version": "0.2.17",
+            "checksum": "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd",
+            "licence": "Apache-2.0 OR MIT",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "png",
+            "version": "0.18.1",
+            "checksum": "60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "potential_utf",
+            "version": "0.1.6",
+            "checksum": "d83eb9bc6d8e5cf568e7a1101d60ee05e81ed50ea106026f3d18deeb046d7661",
+            "licence": "Unicode-3.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "precomputed-hash",
+            "version": "0.1.1",
+            "checksum": "925383efa346730478fb4838dbe9137d2a47675ad789c546d150a6e1dd4ab31c",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "pxfm",
+            "version": "0.1.30",
+            "checksum": "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea",
+            "licence": "BSD-3-Clause OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE.md",
+              "LICENSE.md"
+            ]
+          },
+          {
+            "name": "quick-error",
+            "version": "2.0.1",
+            "checksum": "a993555f31e5a609f617c12db6250dedcac1b0a85076912c436e6fc9b2c8e6a3",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "rawpointer",
+            "version": "0.2.1",
+            "checksum": "60a357793950651c4ed0f3f52338f53b2f809f32d83a07f72909fa13e4c6c1e3",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "rayon",
+            "version": "1.12.0",
+            "checksum": "fb39b166781f92d482534ef4b4b1b2568f42613b53e5b6c160e24cfbfa30926d",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "rayon-core",
+            "version": "1.13.0",
+            "checksum": "22e18b0f0062d30d4230b2e85ff77fdfe4326feb054b9783a3460d8435c8ab91",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "rctree",
+            "version": "0.6.0",
+            "checksum": "e03e7866abec1101869ffa8e2c8355c4c2419d0214ece0cc3e428e5b94dea6e9",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "regex",
+            "version": "1.13.1",
+            "checksum": "f020237b6c8eed93db2e2cb53c00c60a8e1bc73da7d073199a1180401450218d",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "regex-automata",
+            "version": "0.4.18",
+            "checksum": "ad8553b9b26413251cbf30e620595c7a41b3887f03da04579c0e6b0d6a06b4b2",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "regex-syntax",
+            "version": "0.8.11",
+            "checksum": "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT",
+              "src/unicode_tables/LICENSE-UNICODE"
+            ]
+          },
+          {
+            "name": "rgb",
+            "version": "0.8.53",
+            "checksum": "47b34b781b31e5d73e9fbc8689c70551fd1ade9a19e3e28cfec8580a79290cc4",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "rustc-hash",
+            "version": "2.1.3",
+            "checksum": "6b1e7f9a428571be2dc5bc0505c13fb6bf936822b894ec87abf8a08a4e51742d",
+            "licence": "Apache-2.0 OR MIT",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "safe_arch",
+            "version": "1.2.0",
+            "checksum": "42c6efa15875e6ecb39ca61fb0b0c1a40b84fac5a5ffe71eef7d1000c8eb3f5f",
+            "licence": "Zlib OR Apache-2.0 OR MIT",
+            "files": [
+              "LICENSE-APACHE.md",
+              "LICENSE-MIT.md",
+              "LICENSE-ZLIB.md"
+            ]
+          },
+          {
+            "name": "scopeguard",
+            "version": "1.2.0",
+            "checksum": "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "selectors",
+            "version": "0.40.0",
+            "checksum": "eeee001a77567bb05e71652718d3ff76d8697c151ac523e68e9513194eb2b75a",
+            "licence": "MPL-2.0",
+            "files": [
+              "Cargo.toml"
+            ],
+            "sources": [
+              {
+                "url": "https://static.crates.io/crates/selectors/selectors-0.40.0.crate",
+                "file": "selectors-0.40.0.crate",
+                "size": 70059,
+                "sha256": "eeee001a77567bb05e71652718d3ff76d8697c151ac523e68e9513194eb2b75a"
+              }
+            ]
+          },
+          {
+            "name": "serde",
+            "version": "1.0.229",
+            "checksum": "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "serde_core",
+            "version": "1.0.229",
+            "checksum": "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "servo_arc",
+            "version": "0.4.3",
+            "checksum": "170fb83ab34de17dc69aa7c67482b22218ddb85da56546f9bd6b929e32a05930",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "simba",
+            "version": "0.10.2",
+            "checksum": "f1a7200d82ff1c7b4235efd12f11e2537a402c91cf83a5cb97ce80eef787fde7",
+            "licence": "Apache-2.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "simd-adler32",
+            "version": "0.3.10",
+            "checksum": "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea",
+            "licence": "MIT",
+            "files": [
+              "LICENSE.md"
+            ]
+          },
+          {
+            "name": "simdutf8",
+            "version": "0.1.5",
+            "checksum": "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-Apache",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "siphasher",
+            "version": "1.0.4",
+            "checksum": "33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "COPYING",
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "slab",
+            "version": "0.4.12",
+            "checksum": "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "smallvec",
+            "version": "1.16.4",
+            "checksum": "d0d5d4b1981b8bbbb7aed204cae5726d683d5d6ac7e74ec54122ea28f315e7c8",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "stable_deref_trait",
+            "version": "1.2.1",
+            "checksum": "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "static_assertions",
+            "version": "1.1.0",
+            "checksum": "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "string_cache",
+            "version": "0.9.0",
+            "checksum": "a18596f8c785a729f2819c0f6a7eae6ebeebdfffbfe4214ae6b087f690e31901",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "string_cache",
+            "version": "0.10.0",
+            "checksum": "daf8762eb74d0e3b53126a15f88db5de3c8ee98cd3b5e3b58c1a9e21c6438873",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "tendril",
+            "version": "0.5.1",
+            "checksum": "5fed54709c5b3a53d09bb1c113ea4f5ceafd1e772ddcb0030a82e1d56c087b08",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "tinystr",
+            "version": "0.8.5",
+            "checksum": "abc840c238154d58f9e86b2792261edfde565a17696e1cda1a449de27979801a",
+            "licence": "Unicode-3.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "tinyvec",
+            "version": "1.13.3",
+            "checksum": "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee",
+            "licence": "Zlib OR Apache-2.0 OR MIT",
+            "files": [
+              "LICENSE-APACHE.md",
+              "LICENSE-MIT.md",
+              "LICENSE-ZLIB.md"
+            ]
+          },
+          {
+            "name": "typenum",
+            "version": "1.20.1",
+            "checksum": "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE",
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "url",
+            "version": "2.5.8",
+            "checksum": "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "utf8_iter",
+            "version": "1.0.4",
+            "checksum": "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be",
+            "licence": "Apache-2.0 OR MIT",
+            "files": [
+              "COPYRIGHT",
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "web_atoms",
+            "version": "0.2.6",
+            "checksum": "ba8b815c1b593dc0baf78dd0f4fc8fdb2de53198fb1163738093e9a311c33fb3",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "weezl",
+            "version": "0.1.12",
+            "checksum": "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "wide",
+            "version": "1.7.1",
+            "checksum": "d920ac99c3c8edce110cb8d07dbb324d6d026011dce85b1e9355b70f0adacc4f",
+            "licence": "Zlib OR Apache-2.0 OR MIT",
+            "files": [
+              "LICENSE-APACHE.txt",
+              "LICENSE-MIT.txt",
+              "LICENSE-ZLIB.txt"
+            ]
+          },
+          {
+            "name": "winapi",
+            "version": "0.3.9",
+            "checksum": "5c839a674fcd7a98952e593242ea400abe93992746761e38641405d28b00f419",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "winapi-x86_64-pc-windows-gnu",
+            "version": "0.4.0",
+            "checksum": "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "Cargo.toml"
+            ]
+          },
+          {
+            "name": "windows-link",
+            "version": "0.2.1",
+            "checksum": "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "license-apache-2.0",
+              "license-mit"
+            ]
+          },
+          {
+            "name": "windows-sys",
+            "version": "0.61.2",
+            "checksum": "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "license-apache-2.0",
+              "license-mit"
+            ]
+          },
+          {
+            "name": "writeable",
+            "version": "0.6.4",
+            "checksum": "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc",
+            "licence": "Unicode-3.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "xml5ever",
+            "version": "0.39.0",
+            "checksum": "5ab627f34ff61b80d756180d556f9c68801d836d271b3b8c094504ceca69d221",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "yoke",
+            "version": "0.8.4",
+            "checksum": "417ef3fcf6c300b7dbd25c85531a746931c02ad536f3cf4786ed1e88223340b3",
+            "licence": "Unicode-3.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "zerocopy",
+            "version": "0.8.63",
+            "checksum": "e5fe1f8f1b06191a00962174c61aa5005e0bb391a6d80d07e24d115c01a92ed8",
+            "licence": "BSD-2-Clause OR Apache-2.0 OR MIT",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-BSD",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "zerofrom",
+            "version": "0.1.8",
+            "checksum": "0ec05a11813ea801ff6d75110ad09cd0824ddba17dfe17128ea0d5f68e6c5272",
+            "licence": "Unicode-3.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "zerotrie",
+            "version": "0.2.5",
+            "checksum": "4ea269c3bd32f0a32c321907a2ae912ba6f4649bb0fc764a15627e99a7095a3f",
+            "licence": "Unicode-3.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "zerovec",
+            "version": "0.11.9",
+            "checksum": "f58a2799cfe9a1670c7ea8edbd52ef8edb93cb37a7f83bf31ba9e35d9dae6a40",
+            "licence": "Unicode-3.0",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "zune-core",
+            "version": "0.5.3",
+            "checksum": "d56377fd46368984a170bc5aac5567e52ca5da874caa60bea39fcbca78fb658b",
+            "licence": "MIT OR Apache-2.0 OR Zlib",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT",
+              "LICENSE-ZLIB"
+            ]
+          },
+          {
+            "name": "zune-jpeg",
+            "version": "0.5.15",
+            "checksum": "27bc9d5b815bc103f142aa054f561d9187d191692ec7c2d1e2b4737f8dbd7296",
+            "licence": "MIT OR Apache-2.0 OR Zlib",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT",
+              "LICENSE-ZLIB"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "libsamplerate",
+        "name": "libsamplerate (in Rubber Band)",
+        "stages": [
+          "45-libsamplerate"
+        ],
+        "repo": "https://github.com/libsndfile/libsamplerate.git",
+        "commit": "0844c208f683527c08ea8a80acc13b398aa9c8bf",
+        "licence": "BSD-2-Clause",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libssh",
+        "name": "libssh",
+        "stages": [
+          "50-libssh"
+        ],
+        "repo": "https://gitlab.com/libssh/libssh-mirror.git",
+        "commit": "9de02f3d01ba16d06f46c0c4d27aa08d8deeecee",
+        "licence": "LGPL-2.1-or-later AND BSD-2-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-libssh"
+        ],
+        "files": [
+          "COPYING",
+          "BSD"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "libssh-9de02f3d01ba.tar.gz",
+            "size": 7505920,
+            "sha256": "03edcbb146173dde3c5d2011e111dacf181449272cc7399112ed82280aa0727e"
+          }
+        ]
+      },
+      {
+        "id": "libtheora",
+        "name": "libtheora",
+        "stages": [
+          "50-libtheora"
+        ],
+        "repo": "https://github.com/xiph/theora.git",
+        "commit": "28fd5ec77f0ad0e07a371cef1047828116f6bd8a",
+        "licence": "BSD-3-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-libtheora"
+        ],
+        "files": [
+          "COPYING",
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libudfread",
+        "name": "libudfread (in libbluray)",
+        "stages": [
+          "45-libudfread"
+        ],
+        "repo": "https://code.videolan.org/videolan/libudfread.git",
+        "commit": "b0bc6957e7e07d5f35391f210596d9eb71cffdd9",
+        "licence": "LGPL-2.1-or-later",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "libudfread-b0bc6957e7e0.tar.gz",
+            "size": 573440,
+            "sha256": "d907488394001058bb2004b8de7faa20df603251f05b0d1072d18f3fe0b12c82"
+          }
+        ]
+      },
+      {
+        "id": "libunibreak",
+        "name": "libunibreak (in libass)",
+        "stages": [
+          "45-libunibreak"
+        ],
+        "repo": "https://github.com/adah1972/libunibreak.git",
+        "commit": "f8172fe771ef620112247cadfb876aecaa4f769e",
+        "licence": "Zlib",
+        "use": "linked",
+        "files": [
+          "LICENCE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libva",
+        "name": "libva",
+        "stages": [
+          "50-vaapi/50-libva"
+        ],
+        "repo": "https://github.com/intel/libva.git",
+        "commit": "f052e984e0c8bf10784198cc311b23c567b1367f",
+        "licence": "MIT",
+        "use": "linked",
+        "configure": [
+          "--enable-vaapi"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libvmaf",
+        "name": "libvmaf",
+        "stages": [
+          "45-vmaf"
+        ],
+        "repo": "https://github.com/Netflix/vmaf.git",
+        "commit": "f712fa7564fe49b12991d83920b83573af2ae063",
+        "licence": "BSD-2-Clause-Patent",
+        "use": "linked",
+        "configure": [
+          "--enable-libvmaf"
+        ],
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libvorbis",
+        "name": "libvorbis",
+        "stages": [
+          "45-libvorbis"
+        ],
+        "repo": "https://github.com/xiph/vorbis.git",
+        "commit": "1b75110b5a2754ba1931d82dd83cb822b266a21d",
+        "licence": "BSD-3-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-libvorbis"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libvpl",
+        "name": "Intel VPL dispatcher (libvpl)",
+        "stages": [
+          "50-onevpl"
+        ],
+        "repo": "https://github.com/intel/libvpl.git",
+        "commit": "674d015bcb294bc39fa276e99a652ea045423e82",
+        "licence": "MIT",
+        "use": "linked",
+        "configure": [
+          "--enable-libvpl"
+        ],
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libvpx",
+        "name": "libvpx",
+        "stages": [
+          "50-libvpx"
+        ],
+        "repo": "https://chromium.googlesource.com/webm/libvpx",
+        "commit": "900b2a52b69e9d4ab72eb855c365da1100c50eb1",
+        "licence": "BSD-3-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-libvpx"
+        ],
+        "files": [
+          "LICENSE",
+          "PATENTS"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libwebp",
+        "name": "libwebp",
+        "stages": [
+          "50-libwebp"
+        ],
+        "repo": "https://chromium.googlesource.com/webm/libwebp",
+        "commit": "1844042d1ca751e62e61df7617dba19c98588339",
+        "licence": "BSD-3-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-libwebp"
+        ],
+        "files": [
+          "COPYING",
+          "PATENTS"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libxml2",
+        "name": "libxml2",
+        "stages": [
+          "25-libxml2"
+        ],
+        "repo": "https://github.com/GNOME/libxml2.git",
+        "commit": "c79c9612fcc77b06b0d16f35fd363d938bdbbf5e",
+        "licence": "MIT",
+        "use": "linked",
+        "configure": [
+          "--enable-libxml2"
+        ],
+        "files": [
+          "Copyright"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "libzmq",
+        "name": "ZeroMQ (libzmq)",
+        "stages": [
+          "50-libzmq"
+        ],
+        "repo": "https://github.com/zeromq/libzmq.git",
+        "commit": "46493370217ac135246617fa2f6ac819d8b61bfc",
+        "licence": "MPL-2.0",
+        "use": "linked",
+        "configure": [
+          "--enable-libzmq"
+        ],
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "libzmq-46493370217a.tar.gz",
+            "size": 5253120,
+            "sha256": "9466803668c781d0c44cda6cf99a9618664c1e21e5b24c17d49957ac068fc591"
+          }
+        ]
+      },
+      {
+        "id": "lilv",
+        "name": "Lilv",
+        "stages": [
+          "50-lilv/99-lilv"
+        ],
+        "repo": "https://github.com/lv2/lilv.git",
+        "commit": "4b8f30055fa5cb4134a2eb45fc1555bc04289314",
+        "licence": "ISC",
+        "use": "linked",
+        "configure": [
+          "--enable-lv2"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "lv2",
+        "name": "LV2",
+        "stages": [
+          "50-lilv/96-lv2"
+        ],
+        "repo": "https://github.com/lv2/lv2.git",
+        "commit": "3c57dae600a5ad8d05acd53ee3490f7d91cb7be6",
+        "licence": "ISC",
+        "use": "headers",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "mbedtls",
+        "name": "Mbed TLS (in librist)",
+        "stages": [
+          "50-librist/40-mbedtls"
+        ],
+        "repo": "https://github.com/ARMmbed/mbedtls.git",
+        "ref": "v4.2.0",
+        "commit": "ece41aa84d7879d7e55c59e955a5884b541f7f3b",
+        "licence": "Apache-2.0 OR GPL-2.0-or-later",
+        "use": "linked",
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "mingw-std-threads",
+        "name": "mingw-std-threads",
+        "stages": [
+          "10-mingw-std-threads"
+        ],
+        "repo": "https://github.com/meganz/mingw-std-threads.git",
+        "commit": "c931bac289dd431f1dd30fc4a5d1a7be36668073",
+        "licence": "BSD-2-Clause",
+        "use": "headers",
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "mingw-w64",
+        "name": "mingw-w64 runtime and winpthreads",
+        "stages": [
+          "10-mingw"
+        ],
+        "repo": "https://git.code.sf.net/p/mingw-w64/mingw-w64.git",
+        "commit": "7213d719fe344553aa24fef7cc7dedee4940d594",
+        "licence": "ZPL-2.1 AND MIT AND BSD-3-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-pthreads"
+        ],
+        "files": [
+          "COPYING.MinGW-w64-runtime/COPYING.MinGW-w64-runtime.txt",
+          "mingw-w64-libraries/winpthreads/COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "nghttp2",
+        "name": "nghttp2 (in libcurl)",
+        "stages": [
+          "50-libcurl/40-nghttp2"
+        ],
+        "repo": "https://github.com/nghttp2/nghttp2.git",
+        "commit": "3baf9561e09f7ac8b0dce6e84132ce3909309ef0",
+        "licence": "MIT",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "nghttp3",
+        "name": "nghttp3 (in libcurl)",
+        "stages": [
+          "50-libcurl/40-nghttp3"
+        ],
+        "repo": "https://github.com/ngtcp2/nghttp3.git",
+        "commit": "ac11a456eb9d76e55fd6c1626727111cd29d5459",
+        "licence": "MIT",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "ngtcp2",
+        "name": "ngtcp2 (in libcurl)",
+        "stages": [
+          "50-libcurl/40-ngtcp2"
+        ],
+        "repo": "https://github.com/ngtcp2/ngtcp2.git",
+        "commit": "20da63db12a3e7fd2a3ae1a9f15be3cadd3f2695",
+        "licence": "MIT",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "nv-codec-headers",
+        "name": "nv-codec-headers",
+        "stages": [
+          "50-ffnvcodec"
+        ],
+        "repo": "https://github.com/FFmpeg/nv-codec-headers.git",
+        "commit": "f2053071ea93137255b6dcf42e9b4c9e0965a44e",
+        "licence": "MIT",
+        "use": "headers",
+        "configure": [
+          "--enable-cuda-llvm",
+          "--enable-ffnvcodec"
+        ],
+        "files": [
+          {
+            "path": "include/ffnvcodec/dynlink_loader.h",
+            "comment": true,
+            "as": "dynlink-headers-licence.txt"
+          },
+          {
+            "path": "include/ffnvcodec/nvEncodeAPI.h",
+            "comment": true,
+            "as": "nvEncodeAPI.h-licence.txt"
+          }
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "openal-soft",
+        "name": "OpenAL Soft",
+        "stages": [
+          "50-openal"
+        ],
+        "repo": "https://github.com/kcat/openal-soft.git",
+        "commit": "4a52288b772d1722713675f71bb30f321e78fd80",
+        "licence": "LGPL-2.0-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-openal"
+        ],
+        "files": [
+          "COPYING",
+          "LICENSE-pffft",
+          "LICENSE.BSD-3-Clause.txt",
+          "LICENSE.Apache-2.0.txt"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "openal-soft-4a52288b772d.tar.gz",
+            "size": 7321600,
+            "sha256": "79187927e063ecc74ed82913643d3158e5d5803f66549671b4cd6c9b73844857"
+          }
+        ]
+      },
+      {
+        "id": "openapv",
+        "name": "OpenAPV",
+        "stages": [
+          "50-openapv"
+        ],
+        "repo": "https://github.com/AcademySoftwareFoundation/openapv.git",
+        "commit": "b4ff69856b4c3e8849df431ee3db54fd535f9bf3",
+        "licence": "BSD-3-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-liboapv"
+        ],
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "opencl-headers",
+        "name": "OpenCL-Headers",
+        "stages": [
+          "45-opencl"
+        ],
+        "repo": "https://github.com/KhronosGroup/OpenCL-Headers.git",
+        "commit": "82f60316cc142e7b21dc1d8983b26de18858fbd9",
+        "licence": "Apache-2.0",
+        "use": "headers",
+        "configure": [
+          "--enable-opencl"
+        ],
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "opencl-icd-loader",
+        "name": "OpenCL ICD Loader",
+        "stages": [
+          "45-opencl"
+        ],
+        "repo": "https://github.com/KhronosGroup/OpenCL-ICD-Loader.git",
+        "commit": "5192c84f8059e5f703e5452929b613f9487f6e4c",
+        "licence": "Apache-2.0",
+        "use": "linked",
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "opencore-amr",
+        "name": "opencore-amr",
+        "stages": [
+          "50-opencore-amr"
+        ],
+        "repo": "https://git.code.sf.net/p/opencore-amr/code",
+        "commit": "7dba8c32238418ce0b316a852b2224df586ca896",
+        "licence": "Apache-2.0",
+        "use": "linked",
+        "configure": [
+          "--enable-libopencore-amrnb",
+          "--enable-libopencore-amrwb"
+        ],
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "openh264",
+        "name": "OpenH264",
+        "stages": [
+          "50-openh264"
+        ],
+        "repo": "https://github.com/cisco/openh264.git",
+        "commit": "1bca62311e447fd9c39fc93de2c4b96cd5ce971c",
+        "licence": "BSD-2-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-libopenh264"
+        ],
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "openjpeg",
+        "name": "OpenJPEG",
+        "stages": [
+          "50-openjpeg"
+        ],
+        "repo": "https://github.com/uclouvain/openjpeg.git",
+        "commit": "8314119b067c0fc77834731168daaebd379fdb12",
+        "licence": "BSD-2-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-libopenjpeg"
+        ],
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "openssl",
+        "name": "OpenSSL (in libssh, SRT and libcurl)",
+        "stages": [
+          "25-openssl"
+        ],
+        "repo": "https://github.com/openssl/openssl.git",
+        "ref": "openssl-3.6.5",
+        "commit": "c8bd5a57108599ac650bbae77fcabe3109dab2e8",
+        "licence": "Apache-2.0",
+        "use": "linked",
+        "files": [
+          "LICENSE.txt"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "opus",
+        "name": "Opus",
+        "stages": [
+          "50-libopus"
+        ],
+        "repo": "https://github.com/xiph/opus.git",
+        "commit": "a8b2545eec71e0f53ecead2d583e7b6baa42684d",
+        "licence": "BSD-3-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-libopus"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "pango",
+        "name": "Pango (in librsvg)",
+        "stages": [
+          "50-librsvg/30-pango"
+        ],
+        "repo": "https://github.com/GNOME/pango.git",
+        "commit": "68e981d243d50e03f3df12fb400f31647ef570d2",
+        "licence": "LGPL-2.0-or-later",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "pango-68e981d243d5.tar.gz",
+            "size": 10803200,
+            "sha256": "a793d1f62553e803d5dca0c0a0dc81d7c322603f7657df917229d2a865afd9e7"
+          }
+        ]
+      },
+      {
+        "id": "pcre2",
+        "name": "PCRE2 (in GLib)",
+        "stages": [
+          "45-pcre2"
+        ],
+        "repo": "https://github.com/PCRE2Project/pcre2.git",
+        "commit": "be940c4eaec0bc4117e06e8f14e56bf82089be6b",
+        "licence": "BSD-3-Clause WITH PCRE2-exception",
+        "use": "linked",
+        "files": [
+          "LICENCE.md"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "pixman",
+        "name": "pixman (in cairo)",
+        "stages": [
+          "45-pixman"
+        ],
+        "repo": "https://gitlab.freedesktop.org/pixman/pixman.git",
+        "commit": "e7fd44140fe6edef507d54bdbc25c09543ffc936",
+        "licence": "MIT",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "proxy-libintl",
+        "name": "proxy-libintl (in GLib)",
+        "stages": [
+          "50-librsvg/10-glib"
+        ],
+        "in": "glib",
+        "repo": "https://github.com/frida/proxy-libintl",
+        "ref": "0.5",
+        "commit": "33934de09af6a6627eb44e310a8079df009abdbb",
+        "url": "https://github.com/frida/proxy-libintl/archive/refs/tags/0.5.tar.gz",
+        "licence": "LGPL-2.1-or-later",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "url": "https://github.com/frida/proxy-libintl/archive/refs/tags/0.5.tar.gz",
+            "file": "proxy-libintl-0.5.tar.gz",
+            "size": 13056,
+            "sha256": "f7a1cbd7579baaf575c66f9d99fb6295e9b0684a28b095967cfda17857595303"
+          }
+        ]
+      },
+      {
+        "id": "publicsuffix-list",
+        "name": "Public Suffix List (data in libpsl)",
+        "stages": [
+          "50-libcurl/40-libpsl"
+        ],
+        "repo": "https://github.com/publicsuffix/list.git",
+        "commit": "8437e5262f13305f94087abe699b4fe2be1d1de8",
+        "licence": "MPL-2.0",
+        "use": "linked",
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "publicsuffix-list-8437e5262f13.tar.gz",
+            "size": 1546240,
+            "sha256": "60cab367012be6731e9103990b4ad5a19035f2a8609d0a38cc8b8058818b1a75"
+          }
+        ]
+      },
+      {
+        "id": "rav1e",
+        "name": "rav1e",
+        "stages": [
+          "50-rav1e"
+        ],
+        "repo": "https://github.com/xiph/rav1e.git",
+        "commit": "31435de9d76fddd38f6dcc31d4014574cebb2092",
+        "licence": "BSD-2-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-librav1e"
+        ],
+        "cargo": {
+          "manifest": "Cargo.toml",
+          "features": [
+            "default",
+            "capi"
+          ],
+          "target": "x86_64-pc-windows-gnu"
+        },
+        "files": [
+          "LICENSE",
+          "PATENTS"
+        ],
+        "copyleft": false,
+        "crates": [
+          {
+            "name": "aligned",
+            "version": "0.4.2",
+            "checksum": "377e4c0ba83e4431b10df45c1d4666f178ea9c552cac93e60c3a88bf32785923",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "aligned-vec",
+            "version": "0.6.4",
+            "checksum": "dc890384c8602f339876ded803c97ad529f3842aba97f6392b3dba0dd171769b",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "anstream",
+            "version": "0.6.19",
+            "checksum": "301af1932e46185686725e0fad2f8f2aa7da69dd70bf6ecc44d6b703844a3933",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "anstyle",
+            "version": "1.0.11",
+            "checksum": "862ed96ca487e809f1c8e5a8447f6ee2cf102f846893800b20cebdf541fc6bbd",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "anstyle-parse",
+            "version": "0.2.7",
+            "checksum": "4e7644824f0aa2c7b9384579234ef10eb7efb6a0deb83f9630a49594dd9c15c2",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "anstyle-query",
+            "version": "1.1.3",
+            "checksum": "6c8bdeb6047d8983be085bab0ba1472e6dc604e7041dbf6fcd5e71523014fae9",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "anstyle-wincon",
+            "version": "3.0.9",
+            "checksum": "403f75924867bb1033c59fbf0797484329750cfbe3c4325cd33127941fabc882",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "anyhow",
+            "version": "1.0.98",
+            "checksum": "e16d2d3311acee920a9eb8d33b8cbc1787ce4a264e85f964c2404b969bdcd487",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "arrayvec",
+            "version": "0.7.6",
+            "checksum": "7c02d123df017efcdfbd739ef81735b36c5ba83ec3c59c80a9d7ecc718f92e50",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "as-slice",
+            "version": "0.2.1",
+            "checksum": "516b6b4f0e40d50dcda9365d53964ec74560ad4284da2e7fc97122cd83174516",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "av-metrics",
+            "version": "0.9.1",
+            "checksum": "996ce95bbdb0203e5b91d4a0c9b81c0d67d11c80f884482a0c1ea19e732e3530",
+            "licence": "MIT",
+            "files": [
+              "Cargo.toml",
+              "src/video/ciede/delta_e/LICENSE",
+              "src/video/ciede/rgbtolab/LICENSE"
+            ]
+          },
+          {
+            "name": "av-scenechange",
+            "version": "0.14.1",
+            "checksum": "0f321d77c20e19b92c39e7471cf986812cbb46659d2af674adc4331ef3f18394",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "av1-grain",
+            "version": "0.2.4",
+            "checksum": "4f3efb2ca85bc610acfa917b5aaa36f3fcbebed5b3182d7f877b02531c4b80c8",
+            "licence": "BSD-2-Clause",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "bitstream-io",
+            "version": "4.2.0",
+            "checksum": "6afa0fc725d5ac9efc66f47b4c533ee850eb34aa6105681b5349c27157346ffa",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "cfg-if",
+            "version": "1.0.1",
+            "checksum": "9555578bc9e57714c812a1f84e4fc5b4d21fcb063490c624de019f7464c91268",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "clap",
+            "version": "4.5.40",
+            "checksum": "40b6887a1d8685cebccf115538db5c0efe625ccac9696ad45c409d96566e910f",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "clap_builder",
+            "version": "4.5.40",
+            "checksum": "e0c66c08ce9f0c698cbce5c0279d0bb6ac936d8674174fe48f736533b964f59e",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "clap_complete",
+            "version": "4.5.54",
+            "checksum": "aad5b1b4de04fead402672b48897030eec1f3bfe1550776322f59f6d6e6a5677",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "clap_lex",
+            "version": "0.7.5",
+            "checksum": "b94f61472cee1439c0b966b47e3aca9ae07e45d070759512cd390ea2bebc6675",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "colorchoice",
+            "version": "1.0.4",
+            "checksum": "b05b61dc5112cbb17e4b6cd61790d9845d13888356391624cbe7e41efeac1e75",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "console",
+            "version": "0.15.11",
+            "checksum": "054ccb5b10f9f2cbf51eb355ca1d05c2d279ce1804688d0db74b4733a5aeafd8",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "core2",
+            "version": "0.4.0",
+            "checksum": "b49ba7ef1ad6107f8824dbe97de947cbaac53c44e7f9756a1fba0d37c1eec505",
+            "licence": "Apache-2.0 OR MIT",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "crossbeam",
+            "version": "0.8.4",
+            "checksum": "1137cd7e7fc0fb5d3c5a8678be38ec56e819125d8d7907411fe24ccb943faca8",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "crossbeam-channel",
+            "version": "0.5.15",
+            "checksum": "82b8f8f868b36967f9606790d1903570de9ceaf870a7bf9fbbd3016d636a2cb2",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT",
+              "LICENSE-THIRD-PARTY"
+            ]
+          },
+          {
+            "name": "crossbeam-deque",
+            "version": "0.8.6",
+            "checksum": "9dd111b7b7f7d55b72c0a6ae361660ee5853c9af73f70c3c2ef6858b950e2e51",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "crossbeam-epoch",
+            "version": "0.9.18",
+            "checksum": "5b82ac4a3c2ca9c3460964f020e1402edd5753411d7737aa39c3714ad1b5420e",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "crossbeam-queue",
+            "version": "0.3.12",
+            "checksum": "0f58bbc28f91df819d0aa2a2c00cd19754769c2fad90579b3592b1c9ba7a3115",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "crossbeam-utils",
+            "version": "0.8.21",
+            "checksum": "d0a5c400df2834b80a4c3327b3aad3a4c4cd4de0629063962b03235697506a28",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "either",
+            "version": "1.15.0",
+            "checksum": "48c757948c5ede0e46177b7add2e67155f70e33c07fea8284df6576da70b3719",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "encode_unicode",
+            "version": "1.0.0",
+            "checksum": "34aa73646ffb006b8f5147f3dc182bd4bcb190227ce861fc4a4844bf8e3cb2c0",
+            "licence": "Apache-2.0 OR MIT",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "equator",
+            "version": "0.4.2",
+            "checksum": "4711b213838dfee0117e3be6ac926007d7f433d7bbe33595975d4190cb07e6fc",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "fern",
+            "version": "0.7.1",
+            "checksum": "4316185f709b23713e41e3195f90edef7fb00c3ed4adc79769cf09cc762a3b29",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "is_terminal_polyfill",
+            "version": "1.70.1",
+            "checksum": "7943c866cc5cd64cbc25b2e01621d07fa8eb2a1a23160ee81ce38704e97b8ecf",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "itertools",
+            "version": "0.10.5",
+            "checksum": "b0fd2260e829bddf4cb6ea802289de2f86d6a7a690192fbe91b3f46e0f2c8473",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "itertools",
+            "version": "0.14.0",
+            "checksum": "2b192c782037fadd9cfa75548310488aabdbf3d2da73885b31bd0abd03351285",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "lab",
+            "version": "0.11.0",
+            "checksum": "bf36173d4167ed999940f804952e6b08197cae5ad5d572eb4db150ce8ad5d58f",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "libc",
+            "version": "0.2.172",
+            "checksum": "d750af042f7ef4f724306de029d18836c26c1765a54a6a3f094cbd23a7267ffa",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "log",
+            "version": "0.4.34",
+            "checksum": "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "maybe-rayon",
+            "version": "0.1.1",
+            "checksum": "8ea1f30cedd69f0a2954655f7188c6a834246d2bcf1e315e2ac40c4b24dc9519",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "memchr",
+            "version": "2.7.5",
+            "checksum": "32a282da65faaf38286cf3be983213fcf1d2e2a58700e808f83f4ea9a4804bc0",
+            "licence": "Unlicense OR MIT",
+            "files": [
+              "COPYING",
+              "LICENSE-MIT",
+              "UNLICENSE"
+            ]
+          },
+          {
+            "name": "minimal-lexical",
+            "version": "0.2.1",
+            "checksum": "68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT",
+              "LICENSE.md"
+            ]
+          },
+          {
+            "name": "new_debug_unreachable",
+            "version": "1.0.6",
+            "checksum": "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086",
+            "licence": "MIT",
+            "files": [
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "nom",
+            "version": "7.1.3",
+            "checksum": "d273983c5a657a70a3e8f2a01329822f3b8c8172b73826411a55751e404a0a4a",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "nom",
+            "version": "8.0.0",
+            "checksum": "df9761775871bdef83bee530e60050f7e54b1105350d6884eb0fb4f46c2f9405",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "num-bigint",
+            "version": "0.4.6",
+            "checksum": "a5e44f723f1133c9deac646763579fdb3ac745e418f2a7af9cd0c431da1f20b9",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "num-integer",
+            "version": "0.1.46",
+            "checksum": "7969661fd2958a5cb096e56c8e1ad0444ac2bbcd0061bd28660485a44879858f",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "num-rational",
+            "version": "0.4.2",
+            "checksum": "f83d14da390562dca69fc84082e73e548e1ad308d24accdedd2720017cb37824",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "num-traits",
+            "version": "0.2.19",
+            "checksum": "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "once_cell",
+            "version": "1.21.3",
+            "checksum": "42f5e15c9953c5e4ccceeb2e7382a716482c34515315f7b03532b8b4e8393d2d",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "once_cell_polyfill",
+            "version": "1.70.1",
+            "checksum": "a4895175b425cb1f87721b59f0f286c2092bd4af812243672510e1ac53e2e0ad",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "profiling",
+            "version": "1.0.16",
+            "checksum": "afbdc74edc00b6f6a218ca6a5364d6226a259d4b8ea1af4a0ea063f27e179f4d",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "Cargo.toml"
+            ]
+          },
+          {
+            "name": "rayon",
+            "version": "1.10.0",
+            "checksum": "b418a60154510ca1a002a752ca9714984e21e4241e804d32555251faf8b78ffa",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "rayon-core",
+            "version": "1.12.1",
+            "checksum": "1465873a3dfdaa8ae7cb14b4383657caab0b3e8a0aa9ae8e04b044854c8dfce2",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "scan_fmt",
+            "version": "0.2.6",
+            "checksum": "0b53b0a5db882a8e2fdaae0a43f7b39e7e9082389e978398bdf223a55b581248",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "stable_deref_trait",
+            "version": "1.2.0",
+            "checksum": "a8f112729512f8e442d81f95a8a7ddf2b7c6b8a1a6f509a95864142b30cab2d3",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "terminal_size",
+            "version": "0.4.2",
+            "checksum": "45c6481c4829e4cc63825e62c49186a34538b7b2750b73b266581ffb612fb5ed",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "thiserror",
+            "version": "1.0.69",
+            "checksum": "b6aaf5339b578ea85b50e080feb250a3e8ae8cfcdff9a461c9ec2904bc923f52",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "thiserror",
+            "version": "2.0.12",
+            "checksum": "567b8a2dae586314f7be2a752ec7474332959c6460e02bde30d702a66d488708",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "unicode-width",
+            "version": "0.2.1",
+            "checksum": "4a1a07cc7db3810833284e8d372ccdc6da29741639ecc70c9ec107df0fa6154c",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "COPYRIGHT",
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "utf8parse",
+            "version": "0.2.2",
+            "checksum": "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821",
+            "licence": "Apache-2.0 OR MIT",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "v_frame",
+            "version": "0.3.9",
+            "checksum": "666b7727c8875d6ab5db9533418d7c764233ac9c0cff1d469aec8fa127597be2",
+            "licence": "BSD-2-Clause",
+            "files": [
+              "LICENSE"
+            ]
+          },
+          {
+            "name": "windows_x86_64_gnu",
+            "version": "0.52.6",
+            "checksum": "147a5c80aabfbf0c7d901cb5895d1de30ef2907eb21fbbab29ca94c5b08b1a78",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "license-apache-2.0",
+              "license-mit"
+            ]
+          },
+          {
+            "name": "windows-sys",
+            "version": "0.59.0",
+            "checksum": "1e38bc4d79ed67fd075bcc251a1c39b32a1776bbe92e5bef1f0bf1f8c531853b",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "license-apache-2.0",
+              "license-mit"
+            ]
+          },
+          {
+            "name": "windows-targets",
+            "version": "0.52.6",
+            "checksum": "9b724f72796e036ab90c1021d4780d4d3d648aca59e491e6b98e725b84e99973",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "license-apache-2.0",
+              "license-mit"
+            ]
+          },
+          {
+            "name": "y4m",
+            "version": "0.8.0",
+            "checksum": "7a5a4b21e1a62b67a2970e6831bc091d7b87e119e7f9791aef9702e3bef04448",
+            "licence": "MIT",
+            "files": [
+              "LICENSE"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "rubberband",
+        "name": "Rubber Band Library",
+        "stages": [
+          "50-rubberband"
+        ],
+        "repo": "https://github.com/breakfastquay/rubberband.git",
+        "commit": "e4296ac80b1170018a110bc326fd0d45a0eb27d6",
+        "licence": "GPL-2.0-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-librubberband"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "rubberband-e4296ac80b11.tar.gz",
+            "size": 1669120,
+            "sha256": "473fc9c0dbf01763c096f2ab5b7f13a5f163579b781c060de230d3104b8c5766"
+          }
+        ]
+      },
+      {
+        "id": "rust-std",
+        "name": "Rust standard library (in librsvg and rav1e)",
+        "repo": "https://github.com/rust-lang/rust",
+        "ref": "1.99.1",
+        "commit": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+        "licence": "MIT OR Apache-2.0",
+        "use": "linked",
+        "cargo": {
+          "manifest": "library/std/Cargo.toml",
+          "features": [
+            "backtrace",
+            "panic-unwind"
+          ],
+          "target": "x86_64-pc-windows-gnu"
+        },
+        "files": [
+          "COPYRIGHT",
+          "LICENSE-APACHE",
+          "LICENSE-MIT"
+        ],
+        "copyleft": false,
+        "crates": [
+          {
+            "name": "addr2line",
+            "version": "0.27.1",
+            "checksum": "e567177890eb1617b1f774005b66b26b2377afd138a2ca37aae7d8f0c81429d4",
+            "licence": "Apache-2.0 OR MIT",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "adler2",
+            "version": "2.0.1",
+            "checksum": "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa",
+            "licence": "0BSD OR MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-0BSD",
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "cfg-if",
+            "version": "1.0.4",
+            "checksum": "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "gimli",
+            "version": "0.34.0",
+            "checksum": "1033caf0b349c518623b5396bfb2cf0bddf44f0306d543a250e5743297aafd10",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "hashbrown",
+            "version": "0.17.1",
+            "checksum": "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "libc",
+            "version": "0.2.189",
+            "checksum": "3eaf3ede3fee6db1a4c2ee091bf8a8b4dccdc6d17f656fb07896ee72867612f2",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "memchr",
+            "version": "2.8.3",
+            "checksum": "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98",
+            "licence": "Unlicense OR MIT",
+            "files": [
+              "COPYING",
+              "LICENSE-MIT",
+              "UNLICENSE"
+            ]
+          },
+          {
+            "name": "miniz_oxide",
+            "version": "0.9.1",
+            "checksum": "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c",
+            "licence": "MIT OR Zlib OR Apache-2.0",
+            "files": [
+              "LICENSE",
+              "LICENSE-APACHE.md",
+              "LICENSE-MIT.md",
+              "LICENSE-ZLIB.md"
+            ]
+          },
+          {
+            "name": "object",
+            "version": "0.39.1",
+            "checksum": "2e5a6c098c7a3b6547378093f5cc30bc54fd361ce711e05293a5cc589562739b",
+            "licence": "Apache-2.0 OR MIT",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          },
+          {
+            "name": "rustc-demangle",
+            "version": "0.1.28",
+            "checksum": "b74b56ffa8bb2830709a538c2cbcae9aa062db0d2a42563bfb09bdaae44020eb",
+            "licence": "MIT OR Apache-2.0",
+            "files": [
+              "LICENSE-APACHE",
+              "LICENSE-MIT"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "sdl2",
+        "name": "SDL 2",
+        "stages": [
+          "50-sdl"
+        ],
+        "repo": "https://github.com/libsdl-org/SDL.git",
+        "commit": "8acf7cfc0f88717e5c036f60f0314bfcafe39189",
+        "licence": "Zlib",
+        "use": "linked",
+        "configure": [
+          "--enable-sdl2"
+        ],
+        "files": [
+          "LICENSE.txt"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "serd",
+        "name": "Serd (in Lilv)",
+        "stages": [
+          "50-lilv/96-serd"
+        ],
+        "repo": "https://github.com/drobilla/serd.git",
+        "commit": "b621b0bc790d1e8102d3138ead16b974ddda8432",
+        "licence": "ISC",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "sfparse",
+        "name": "sfparse (in nghttp3)",
+        "stages": [
+          "50-libcurl/40-nghttp3"
+        ],
+        "in": "nghttp3",
+        "repo": "https://github.com/ngtcp2/sfparse",
+        "commit": "4b313cfd2e1b389ae632b36dcd50402307289af2",
+        "licence": "MIT",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "shaderc",
+        "name": "shaderc (in libplacebo)",
+        "stages": [
+          "47-vulkan/50-shaderc"
+        ],
+        "repo": "https://github.com/google/shaderc.git",
+        "commit": "2737994b552137a85545f956e303d620e6ff232c",
+        "licence": "Apache-2.0",
+        "use": "linked",
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "snappy",
+        "name": "Snappy",
+        "stages": [
+          "50-snappy"
+        ],
+        "repo": "https://github.com/google/snappy.git",
+        "commit": "946606459314e55d029c85f9a8c46f8809467f0f",
+        "licence": "BSD-3-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-libsnappy"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "sord",
+        "name": "Sord (in Lilv)",
+        "stages": [
+          "50-lilv/97-sord"
+        ],
+        "repo": "https://github.com/drobilla/sord.git",
+        "commit": "4b5232bb91e7f2f1b84df384494d073fabbcd312",
+        "licence": "ISC",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "soxr",
+        "name": "SoX Resampler (libsoxr)",
+        "stages": [
+          "50-soxr"
+        ],
+        "repo": "https://git.code.sf.net/p/soxr/code",
+        "commit": "945b592b70470e29f917f4de89b4281fbbd540c0",
+        "licence": "LGPL-2.1-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-libsoxr"
+        ],
+        "files": [
+          "LICENCE",
+          "COPYING.LGPL"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "soxr-945b592b7047.tar.gz",
+            "size": 675840,
+            "sha256": "98f3340174b532b1ff84f73f0000e6ac4b4db98b1d14fadd24f986d3e18b9b14"
+          }
+        ]
+      },
+      {
+        "id": "spirv-cross",
+        "name": "SPIRV-Cross (in libplacebo)",
+        "stages": [
+          "47-vulkan/55-spirv-cross"
+        ],
+        "repo": "https://github.com/KhronosGroup/SPIRV-Cross.git",
+        "commit": "300681bbcb8365a8d1eacdacdbdd0249bbf1d6b1",
+        "licence": "Apache-2.0 AND MIT AND LicenseRef-KhronosFreeUse",
+        "use": "linked",
+        "files": [
+          "LICENSE",
+          "LICENSES/MIT.txt",
+          "LICENSES/LicenseRef-KhronosFreeUse.txt"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "spirv-headers",
+        "name": "SPIRV-Headers",
+        "stages": [
+          "47-vulkan/60-spirv-headers"
+        ],
+        "repo": "https://github.com/KhronosGroup/SPIRV-Headers.git",
+        "commit": "fbf86836a9b1966586faf7be7bb8a6440e156d62",
+        "licence": "MIT",
+        "use": "headers",
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "spirv-headers-shaderc",
+        "name": "SPIRV-Headers (in shaderc)",
+        "stages": [
+          "47-vulkan/50-shaderc"
+        ],
+        "in": "shaderc",
+        "repo": "https://github.com/KhronosGroup/SPIRV-Headers.git",
+        "commit": "86f980c731e62ae4eaf383d320449d71687936bf",
+        "licence": "MIT",
+        "use": "headers",
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "spirv-tools",
+        "name": "SPIRV-Tools (in shaderc)",
+        "stages": [
+          "47-vulkan/50-shaderc"
+        ],
+        "in": "shaderc",
+        "repo": "https://github.com/KhronosGroup/SPIRV-Tools.git",
+        "commit": "71f287f18ed78d496e724fbfb1c3feae3a2af75a",
+        "licence": "Apache-2.0",
+        "use": "linked",
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "sratom",
+        "name": "Sratom (in Lilv)",
+        "stages": [
+          "50-lilv/98-sratom"
+        ],
+        "repo": "https://github.com/lv2/sratom.git",
+        "commit": "9e8ee84eed502e6030ce8bb49694fd28542b08fc",
+        "licence": "ISC",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "srt",
+        "name": "SRT",
+        "stages": [
+          "50-srt"
+        ],
+        "repo": "https://github.com/Haivision/srt.git",
+        "commit": "9f2390232a8256ed4c72a5418c2b2777c49ad737",
+        "licence": "MPL-2.0",
+        "use": "linked",
+        "configure": [
+          "--enable-libsrt"
+        ],
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "srt-9f2390232a82.tar.gz",
+            "size": 5386240,
+            "sha256": "2a36c07a3ab32e965f0fd395e17eb4800629638008ebc36f7f7593b6a243f6db"
+          }
+        ]
+      },
+      {
+        "id": "svt-av1",
+        "name": "SVT-AV1",
+        "stages": [
+          "50-svtav1"
+        ],
+        "repo": "https://gitlab.com/AOMediaCodec/SVT-AV1.git",
+        "commit": "f2c3fb78611d542b12b11c6d10d3744b31b754a0",
+        "licence": "BSD-3-Clause-Clear AND BSD-2-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-libsvtav1"
+        ],
+        "files": [
+          "LICENSE.md",
+          "LICENSE-BSD2.md",
+          "PATENTS.md"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "tf-psa-crypto",
+        "name": "TF-PSA-Crypto (in Mbed TLS)",
+        "stages": [
+          "50-librist/40-mbedtls"
+        ],
+        "in": "mbedtls",
+        "repo": "https://github.com/Mbed-TLS/TF-PSA-Crypto.git",
+        "commit": "73c5da561c8e5253db7b1fb440eda86fde8d8024",
+        "licence": "Apache-2.0 OR GPL-2.0-or-later",
+        "use": "linked",
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "twolame",
+        "name": "TwoLAME",
+        "stages": [
+          "50-twolame"
+        ],
+        "repo": "https://github.com/njh/twolame.git",
+        "commit": "6fced852d4d5cfad58cf9dbe3ea619b08e87d398",
+        "licence": "LGPL-2.1-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-libtwolame"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "twolame-6fced852d4d5.tar.gz",
+            "size": 1126400,
+            "sha256": "6aeaabcc0efe712f3b6c6ee6c4a76e0af419cdefdf6ceab5a0edc87c6df4a05b"
+          }
+        ]
+      },
+      {
+        "id": "uavs3d",
+        "name": "uavs3d",
+        "stages": [
+          "50-uavs3d"
+        ],
+        "repo": "https://github.com/uavs3/uavs3d.git",
+        "commit": "0e20d2c291853f196c68922a264bcd8471d75b68",
+        "licence": "BSD-3-Clause",
+        "use": "linked",
+        "configure": [
+          "--enable-libuavs3d"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "vapoursynth",
+        "name": "VapourSynth (headers)",
+        "stages": [
+          "50-vapoursynth"
+        ],
+        "repo": "https://github.com/vapoursynth/vapoursynth.git",
+        "ref": "R81",
+        "commit": "dd11a9da6f8e2bb24ab4bb084d44bf01fb93612a",
+        "licence": "LGPL-2.1-or-later",
+        "use": "headers",
+        "configure": [
+          "--enable-vapoursynth"
+        ],
+        "files": [
+          "COPYING.LESSER"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "vapoursynth-dd11a9da6f8e.tar.gz",
+            "size": 5550080,
+            "sha256": "e57198e7b2fb7cdb763f2e7baa06242c04bd8b9e6241b03b4b2d3a316159efe6"
+          }
+        ]
+      },
+      {
+        "id": "vidstab",
+        "name": "vid.stab",
+        "stages": [
+          "50-vidstab"
+        ],
+        "repo": "https://github.com/georgmartius/vid.stab.git",
+        "commit": "e2445c4081658318223762a696eb1c645c2d7168",
+        "licence": "LGPL-2.1-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-libvidstab"
+        ],
+        "files": [
+          "LICENSE",
+          "COPYING.LESSER",
+          "RELICENSE.md"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "vidstab-e2445c408165.tar.gz",
+            "size": 1187840,
+            "sha256": "e127cacf44d80b3c694dbc31bb569c4923f30a52cbcb8a51f23efe0907065d53"
+          }
+        ]
+      },
+      {
+        "id": "vulkan-headers",
+        "name": "Vulkan-Headers",
+        "stages": [
+          "47-vulkan/40-vulkan-headers",
+          "47-vulkan/45-vulkan-loader"
+        ],
+        "repo": "https://github.com/KhronosGroup/Vulkan-Headers.git",
+        "ref": "v1.4.366",
+        "commit": "73814d006638aa00bd553215b054f0f02e457e22",
+        "licence": "Apache-2.0 AND MIT",
+        "use": "headers",
+        "files": [
+          "LICENSE.md",
+          "LICENSES/Apache-2.0.txt",
+          "LICENSES/MIT.txt"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "vulkan-headers-libplacebo",
+        "name": "Vulkan-Headers (in libplacebo)",
+        "stages": [
+          "50-libplacebo"
+        ],
+        "in": "libplacebo",
+        "repo": "https://github.com/KhronosGroup/Vulkan-Headers",
+        "commit": "74d8a6cb930c68ef617b202c3ff3c59d919e086b",
+        "licence": "Apache-2.0 AND MIT",
+        "use": "headers",
+        "files": [
+          "LICENSE.md",
+          "LICENSES/Apache-2.0.txt",
+          "LICENSES/MIT.txt"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "vulkan-shim-loader",
+        "name": "Vulkan Shim Loader",
+        "stages": [
+          "47-vulkan/45-vulkan-loader"
+        ],
+        "repo": "https://github.com/BtbN/Vulkan-Shim-Loader.git",
+        "commit": "65b3936528cd92eb4ea3de485d03f858a3850484",
+        "licence": "MIT",
+        "use": "linked",
+        "configure": [
+          "--enable-vulkan"
+        ],
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "vvenc",
+        "name": "VVenC",
+        "stages": [
+          "50-vvenc"
+        ],
+        "repo": "https://github.com/fraunhoferhhi/vvenc.git",
+        "commit": "0e7508b811bbea3cd510956ddb3193f3a4c93684",
+        "licence": "BSD-3-Clause-Clear",
+        "use": "linked",
+        "configure": [
+          "--enable-libvvenc"
+        ],
+        "files": [
+          "LICENSE.txt"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "x264",
+        "name": "x264",
+        "stages": [
+          "50-x264"
+        ],
+        "repo": "https://code.videolan.org/videolan/x264.git",
+        "commit": "0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee",
+        "licence": "GPL-2.0-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-libx264"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "x264-0480cb05fa18.tar.gz",
+            "size": 6133760,
+            "sha256": "ac51970821233d6b02c258075412be43cab17b74a25d170d2a0ffa2dd7914527"
+          }
+        ]
+      },
+      {
+        "id": "x265",
+        "name": "x265",
+        "stages": [
+          "50-x265"
+        ],
+        "repo": "https://github.com/Multicorewareinc/x265.git",
+        "commit": "5143a2a00ad0cc600831654a248b96ec7307eb4a",
+        "licence": "GPL-2.0-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-libx265"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "x265-5143a2a00ad0.tar.gz",
+            "size": 17745920,
+            "sha256": "90d7f33e5b636d41b61edf7bca27b898e3995a9d3e0cd729ef5b726b904a3b95"
+          }
+        ]
+      },
+      {
+        "id": "xavs2",
+        "name": "xavs2",
+        "stages": [
+          "50-xavs2"
+        ],
+        "repo": "https://github.com/pkuvcl/xavs2.git",
+        "commit": "eae1e8b9d12468059bdd7dee893508e470fa83d8",
+        "licence": "GPL-2.0-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-libxavs2"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "xavs2-eae1e8b9d124.tar.gz",
+            "size": 6195200,
+            "sha256": "800805501408a5c7add82587ff66b36e2b9c1ab26186441e1763f80db043265b"
+          }
+        ]
+      },
+      {
+        "id": "xvid",
+        "name": "Xvid (xvidcore)",
+        "stages": [
+          "50-xvid"
+        ],
+        "repo": "https://svn.xvid.org/trunk/xvidcore",
+        "svn": "https://svn.xvid.org",
+        "path": "trunk/xvidcore",
+        "rev": 2204,
+        "svnUser": "anonymous",
+        "licence": "GPL-2.0-or-later",
+        "use": "linked",
+        "configure": [
+          "--enable-libxvid"
+        ],
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "xvid-r2204.tar.gz",
+            "size": 3580928,
+            "sha256": "8edd5360e6aa14ffc20bbe2029e3cfc75f75b92bf3e5dc216120207f71590666"
+          }
+        ]
+      },
+      {
+        "id": "xxhash",
+        "name": "xxHash (in libplacebo)",
+        "stages": [
+          "45-xxhash"
+        ],
+        "repo": "https://github.com/Cyan4973/xxHash.git",
+        "commit": "61fd0fece2ebafc5bd9b573050e0c046c4e48d28",
+        "licence": "BSD-2-Clause",
+        "use": "linked",
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "xz",
+        "name": "XZ Utils (liblzma)",
+        "stages": [
+          "25-xz"
+        ],
+        "repo": "https://github.com/tukaani-project/xz.git",
+        "commit": "299eb5c3f597f107fd6019bf156885ac8bfaa5ea",
+        "licence": "0BSD",
+        "use": "linked",
+        "configure": [
+          "--enable-lzma"
+        ],
+        "files": [
+          "COPYING",
+          "COPYING.0BSD"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "zimg",
+        "name": "zimg",
+        "stages": [
+          "50-zimg"
+        ],
+        "repo": "https://github.com/sekrit-twc/zimg.git",
+        "commit": "67e0603271c080e22c8429856dd4a8a56587e61e",
+        "licence": "WTFPL",
+        "use": "linked",
+        "configure": [
+          "--enable-libzimg"
+        ],
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "zix",
+        "name": "Zix (in Lilv)",
+        "stages": [
+          "50-lilv/96-zix"
+        ],
+        "repo": "https://github.com/drobilla/zix.git",
+        "commit": "17d632393f5addb6fa24dda2927b96515407cca7",
+        "licence": "ISC",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "zlib",
+        "name": "zlib",
+        "stages": [
+          "20-zlib"
+        ],
+        "repo": "https://github.com/madler/zlib.git",
+        "commit": "9d314c341b2ce16e01ae44e27ec3dd2f32aa58fd",
+        "licence": "Zlib",
+        "use": "linked",
+        "configure": [
+          "--enable-zlib"
+        ],
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "zstd",
+        "name": "Zstandard (in libcurl)",
+        "stages": [
+          "45-zstd"
+        ],
+        "repo": "https://github.com/facebook/zstd.git",
+        "commit": "49cf51799ea051457f57243527aa2058f999f005",
+        "licence": "BSD-3-Clause OR GPL-2.0-only",
+        "use": "linked",
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "zvbi",
+        "name": "ZVBI",
+        "stages": [
+          "50-zvbi"
+        ],
+        "repo": "https://github.com/zapping-vbi/zvbi",
+        "commit": "34bb6f660c5c1bacd4a66cc7b22311e4ca3c1ab5",
+        "licence": "LGPL-2.0-or-later AND GPL-2.0-or-later AND GPL-2.0-only AND MIT",
+        "use": "linked",
+        "configure": [
+          "--enable-libzvbi"
+        ],
+        "files": [
+          "COPYING.md"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "zvbi-34bb6f660c5c.tar.gz",
+            "size": 4239360,
+            "sha256": "be224d707fb0d6384a2458571cbddb1d4a2b4fc395db39badddf2a7d2107a801"
+          }
+        ]
+      }
+    ]
+  },
+  "ytdlp": {
+    "tag": "2026.11.23",
+    "components": [
+      {
+        "id": "cpython",
+        "name": "Python 3.14.10: software it incorporates",
+        "repo": "https://github.com/python/cpython",
+        "ref": "v3.14.10",
+        "commit": "b703b2c5e704341d61e367b9b940b77ed11dded0",
+        "licence": "PSF-2.0 AND MIT AND BSD-3-Clause AND others",
+        "use": "linked",
+        "files": [
+          "Doc/license.rst",
+          {
+            "path": "Modules/_hacl/Hacl_Hash_SHA2.c",
+            "comment": true,
+            "as": "HACL-licence.txt"
+          }
+        ],
+        "copyleft": false
+      },
+      {
+        "id": "mutagen",
+        "name": "mutagen 1.48.1",
+        "repo": "https://github.com/quodlibet/mutagen",
+        "ref": "release-1.48.1",
+        "commit": "452190d42ab2092577c77342d49157f8768d796f",
+        "licence": "GPL-2.0-or-later",
+        "use": "linked",
+        "files": [
+          "COPYING"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "mutagen-452190d42ab2.tar.gz",
+            "size": 3942400,
+            "sha256": "5ace12a813baa59c195346c2505d1476e736e8ba7d02a1326697605b42412a78"
+          }
+        ]
+      },
+      {
+        "id": "pyinstaller",
+        "name": "PyInstaller 6.22.3 bootloader (yt-dlp.exe)",
+        "repo": "https://github.com/pyinstaller/pyinstaller",
+        "ref": "v6.22.3",
+        "commit": "ecd7993d65c43b254f4e3f718e36d5b4a70a3ed5",
+        "licence": "GPL-2.0-or-later WITH Bootloader-exception",
+        "use": "linked",
+        "files": [
+          "COPYING.txt"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "pyinstaller-ecd7993d65c4.tar.gz",
+            "size": 11079680,
+            "sha256": "93e9a1c30f3fc4d81315277f1460a749c3efe8f678dede26bc6e4a0257b6e125"
+          }
+        ]
+      },
+      {
+        "id": "pyinstaller-builds",
+        "name": "yt-dlp/Pyinstaller-Builds 2026.11.16.221544 (how that PyInstaller was built)",
+        "repo": "https://github.com/yt-dlp/Pyinstaller-Builds",
+        "ref": "2026.11.16.221544",
+        "commit": "fb80868498eb86a6e82d73c57c8954987d7e0814",
+        "licence": "Unlicense",
+        "use": "build scripts",
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "pyinstaller-builds-fb80868498eb.tar.gz",
+            "size": 40960,
+            "sha256": "a16ddc2da255e11d92fa4ab74cf4dfbe07876d934c7612baa8ce498b2d3304f4"
+          }
+        ]
+      },
+      {
+        "id": "yt-dlp-ejs",
+        "name": "yt-dlp-ejs 0.8.0",
+        "repo": "https://github.com/yt-dlp/ejs",
+        "ref": "0.8.0",
+        "commit": "4fb477f4af56880cfd324c48bd4294a2d2294e50",
+        "licence": "Unlicense",
+        "use": "linked",
+        "files": [
+          "LICENSE"
+        ],
+        "copyleft": false
+      }
+    ]
+  },
+  "installer": {
+    "electronBuilder": "26.18.0",
+    "components": [
+      {
+        "id": "nsis7z",
+        "name": "Nsis7z 19.00 (nsis7z.dll)",
+        "repo": "https://nsis.sourceforge.io/Nsis7z_plug-in",
+        "licence": "LGPL-2.1-or-later",
+        "use": "installer plug-in",
+        "files": [],
+        "copyleft": true,
+        "sources": [
+          {
+            "url": "https://nsis.sourceforge.io/mediawiki/images/6/69/Nsis7z_19.00.7z",
+            "file": "Nsis7z_19.00.7z",
+            "size": 461078,
+            "sha256": "6f2f3730049926f40442ee0c8b7d3e3dee7ace544d82467ff8059ea3f4201c58"
+          },
+          {
+            "url": "https://www.7-zip.org/a/7z1900-src.7z",
+            "file": "7z1900-src.7z",
+            "size": 1071569,
+            "sha256": "9ba70a5e8485cf9061b30a2a84fe741de5aeb8dd271aab8889da0e9b3bf1868e"
+          }
+        ]
+      },
+      {
+        "id": "stdutils",
+        "name": "StdUtils 1.14 (StdUtils.dll)",
+        "repo": "https://github.com/lordmulder/stdutils",
+        "ref": "1.14",
+        "commit": "4e1117321001e54dcd2c52f72d3c359d5215e426",
+        "licence": "LGPL-2.1-or-later",
+        "use": "installer plug-in",
+        "files": [],
+        "copyleft": true,
+        "sources": [
+          {
+            "file": "stdutils-4e1117321001.tar.gz",
+            "size": 962560,
+            "sha256": "e3727de1d6c73ab9fade9333d36ff49afac0d2c335b1bf6978b3fc2a721def67"
+          }
+        ]
+      }
+    ]
+  }
+}

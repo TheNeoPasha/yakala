@@ -1,0 +1,425 @@
+@import 'tailwindcss';
+/* Inter Variable is imported from main.tsx so Vite rebases its font URLs. */
+
+/*
+ * Yakala design tokens.
+ * Colours live in --yk-* variables that switch with [data-theme]; Tailwind utilities
+ * (bg-card, text-muted, border-line …) reference them through @theme inline.
+ */
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+@custom-variant light (&:where([data-theme='light'], [data-theme='light'] *));
+
+@theme inline {
+  --font-sans: 'Inter Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Cascadia Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
+
+  --color-app: var(--yk-app);
+  --color-sidebar: var(--yk-sidebar);
+  --color-card: var(--yk-card);
+  --color-raised: var(--yk-raised);
+  --color-sunken: var(--yk-sunken);
+  --color-popover: var(--yk-popover);
+  --color-line: var(--yk-line);
+  --color-line-strong: var(--yk-line-strong);
+  --color-fg: var(--yk-fg);
+  --color-muted: var(--yk-muted);
+  --color-subtle: var(--yk-subtle);
+  --color-brand: var(--yk-brand);
+  --color-brand-2: var(--yk-brand-2);
+  --color-brand-fg: var(--yk-brand-fg);
+  --color-success: var(--yk-success);
+  --color-warning: var(--yk-warning);
+  --color-danger: var(--yk-danger);
+  --color-info: var(--yk-info);
+  --color-success-fg: var(--yk-success-fg);
+  --color-warning-fg: var(--yk-warning-fg);
+  --color-danger-fg: var(--yk-danger-fg);
+  --color-info-fg: var(--yk-info-fg);
+
+  --shadow-card: var(--yk-shadow-card);
+  --shadow-pop: var(--yk-shadow-pop);
+  --shadow-dialog: var(--yk-shadow-dialog);
+  --shadow-glow: 0 0 0 4px rgb(117 71 255 / 0.18), 0 8px 30px -6px rgb(117 71 255 / 0.45);
+  --shadow-brand: 0 6px 18px -6px rgb(117 71 255 / 0.65), inset 0 1px 0 rgb(255 255 255 / 0.22);
+}
+
+@theme {
+  --text-11: 11px;
+  --text-11--line-height: 14px;
+  --text-12: 12px;
+  --text-12--line-height: 16px;
+  --text-13: 13px;
+  --text-13--line-height: 18px;
+  --text-14: 14px;
+  --text-14--line-height: 20px;
+  --text-16: 16px;
+  --text-16--line-height: 22px;
+  --text-20: 20px;
+  --text-20--line-height: 26px;
+  --text-28: 28px;
+  --text-28--line-height: 34px;
+
+  --radius-6: 6px;
+  --radius-8: 8px;
+  --radius-10: 10px;
+  --radius-14: 14px;
+  --radius-20: 20px;
+
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --animate-shimmer: yk-shimmer 1.6s ease-in-out infinite;
+  --animate-indeterminate: yk-indeterminate 1.5s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  --animate-sheen: yk-sheen 2.4s ease-in-out infinite;
+  --animate-row-in: yk-row-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-ghost-out: yk-ghost-out 220ms ease-in forwards;
+  --animate-fade-in: yk-fade-in 160ms ease-out both;
+  --animate-pop-in: yk-pop-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pulse-dot: yk-pulse-dot 2s ease-in-out infinite;
+  --animate-float: yk-float 6s ease-in-out infinite;
+
+  @keyframes yk-shimmer {
+    0% {
+      background-position: 200% 0;
+    }
+    100% {
+      background-position: -200% 0;
+    }
+  }
+  @keyframes yk-indeterminate {
+    0% {
+      transform: translateX(-100%);
+    }
+    100% {
+      transform: translateX(250%);
+    }
+  }
+  @keyframes yk-sheen {
+    0% {
+      transform: translateX(-120%);
+    }
+    60%,
+    100% {
+      transform: translateX(320%);
+    }
+  }
+  @keyframes yk-row-in {
+    from {
+      opacity: 0;
+      filter: blur(2px);
+      scale: 0.985;
+    }
+    to {
+      opacity: 1;
+      filter: none;
+      scale: 1;
+    }
+  }
+  @keyframes yk-ghost-out {
+    to {
+      opacity: 0;
+      scale: 0.97;
+    }
+  }
+  @keyframes yk-fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes yk-pop-in {
+    from {
+      opacity: 0;
+      scale: 0.96;
+    }
+    to {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+  @keyframes yk-pulse-dot {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgb(34 197 94 / 0.45);
+    }
+    50% {
+      box-shadow: 0 0 0 5px rgb(34 197 94 / 0);
+    }
+  }
+  @keyframes yk-float {
+    0%,
+    100% {
+      translate: 0 0;
+    }
+    50% {
+      translate: 0 -6px;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------------- */
+/* Theme values                                                                         */
+/* ---------------------------------------------------------------------------------- */
+
+@layer base {
+  :root,
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --yk-app: #0b0b10;
+    --yk-sidebar: #111117;
+    --yk-card: #16161d;
+    --yk-raised: #1d1d26;
+    --yk-sunken: #0e0e14;
+    --yk-popover: #1a1a22;
+    --yk-line: rgb(255 255 255 / 0.07);
+    --yk-line-strong: rgb(255 255 255 / 0.12);
+    --yk-fg: #f4f4f6;
+    --yk-muted: #a1a1aa;
+    /* ≥ 4.5:1 (WCAG AA, small text) on every surface incl. hover; #7b7b86 fell to 3.5–4.3. */
+    --yk-subtle: #90909b;
+    --yk-brand: #7547ff;
+    --yk-brand-2: #ff4f9a;
+    --yk-brand-fg: #b8a4ff;
+    --yk-success: #22c55e;
+    --yk-warning: #f59e0b;
+    --yk-danger: #ef4444;
+    --yk-info: #38bdf8;
+    --yk-success-fg: #4ade80;
+    --yk-warning-fg: #fbbf24;
+    --yk-danger-fg: #f87171;
+    --yk-info-fg: #7dd3fc;
+    --yk-focus: #9b82ff;
+    --yk-track: rgb(255 255 255 / 0.08);
+    --yk-scroll: rgb(255 255 255 / 0.14);
+    --yk-scroll-hover: rgb(255 255 255 / 0.24);
+    --yk-backdrop: rgb(5 5 8 / 0.62);
+    --yk-shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset;
+    --yk-shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.08), 0 12px 32px -8px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.4);
+    --yk-shadow-dialog: 0 0 0 1px rgb(255 255 255 / 0.08), 0 30px 80px -20px rgb(0 0 0 / 0.85);
+    --yk-hero-glow: 0.2;
+    --yk-grad: linear-gradient(110deg in oklab, #7547ff 0%, #a64ce6 52%, #ff4f9a 100%);
+    --yk-grad-soft: linear-gradient(110deg in oklab, rgb(117 71 255 / 0.16), rgb(255 79 154 / 0.12));
+  }
+
+  :root[data-theme='light'] {
+    color-scheme: light;
+    --yk-app: #f5f5f8;
+    --yk-sidebar: #fbfbfd;
+    --yk-card: #ffffff;
+    --yk-raised: #f0f0f5;
+    --yk-sunken: #ececf2;
+    --yk-popover: #ffffff;
+    --yk-line: rgb(0 0 0 / 0.07);
+    --yk-line-strong: rgb(0 0 0 / 0.12);
+    --yk-fg: #111114;
+    --yk-muted: #5b5b66;
+    /* ≥ 4.5:1 on every light surface incl. hover (#72727e: 3.8–4.4). */
+    --yk-subtle: #676773;
+    --yk-brand: #7547ff;
+    --yk-brand-2: #ff4f9a;
+    --yk-brand-fg: #5b2fe6;
+    --yk-success: #22c55e;
+    --yk-warning: #f59e0b;
+    --yk-danger: #ef4444;
+    --yk-info: #38bdf8;
+    /* Status text sits on its own 13–15 % tint (badges) or on hovered rows: these keep ≥ 4.5:1 there. */
+    --yk-success-fg: #127235;
+    --yk-warning-fg: #a34a07;
+    --yk-danger-fg: #bb1a1a;
+    --yk-info-fg: #0369a1;
+    --yk-focus: #7547ff;
+    --yk-track: rgb(0 0 0 / 0.07);
+    --yk-scroll: rgb(0 0 0 / 0.16);
+    --yk-scroll-hover: rgb(0 0 0 / 0.28);
+    --yk-backdrop: rgb(17 17 24 / 0.32);
+    --yk-shadow-card: 0 1px 2px rgb(16 16 32 / 0.04), 0 1px 1px rgb(16 16 32 / 0.02);
+    --yk-shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.06), 0 12px 32px -8px rgb(16 16 40 / 0.22), 0 2px 6px rgb(16 16 40 / 0.08);
+    --yk-shadow-dialog: 0 0 0 1px rgb(0 0 0 / 0.06), 0 30px 80px -20px rgb(16 16 40 / 0.35);
+    --yk-hero-glow: 0.1;
+  }
+
+  /* Before the app applies the user's theme, follow the OS (no flash of the wrong theme). */
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme]) {
+      color-scheme: light;
+      --yk-app: #f5f5f8;
+      --yk-fg: #111114;
+    }
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html {
+    background: var(--yk-app);
+  }
+
+  body {
+    margin: 0;
+    background: var(--yk-app);
+    color: var(--yk-fg);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    font-feature-settings: 'cv11', 'ss03';
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable='true'],
+  .selectable {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  ::selection {
+    background: rgb(117 71 255 / 0.35);
+  }
+
+  :focus {
+    outline: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--yk-focus);
+    outline-offset: 2px;
+  }
+
+  img {
+    -webkit-user-drag: none;
+  }
+
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--yk-scroll);
+    border: 4px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--yk-scroll-hover);
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* Radix ScrollArea wraps content in display:table, which breaks text truncation. */
+  [data-radix-scroll-area-viewport] > div {
+    display: block !important;
+  }
+
+  /* Windows draws the caption buttons; anything floating must stay clickable in the drag strip. */
+  [role='dialog'],
+  [role='alertdialog'],
+  [role='menu'],
+  [role='listbox'],
+  [role='tooltip'],
+  [data-radix-popper-content-wrapper],
+  [data-yk-overlay] {
+    -webkit-app-region: no-drag;
+  }
+}
+
+/* ---------------------------------------------------------------------------------- */
+/* Utilities                                                                            */
+/* ---------------------------------------------------------------------------------- */
+
+@utility app-drag {
+  -webkit-app-region: drag;
+  & :where(button, a, input, select, textarea, [role='button'], [role='switch'], [data-no-drag]) {
+    -webkit-app-region: no-drag;
+  }
+}
+
+@utility app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility bg-brand-gradient {
+  background-image: var(--yk-grad);
+}
+
+@utility bg-brand-soft {
+  background-image: var(--yk-grad-soft);
+}
+
+@utility text-brand-gradient {
+  background-image: var(--yk-grad);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+/* Gradient border (2px) that keeps the element's own background. */
+@utility ring-brand-gradient {
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(var(--yk-ring-bg, var(--yk-card)), var(--yk-ring-bg, var(--yk-card))) padding-box,
+    var(--yk-grad) border-box;
+}
+
+@utility skeleton {
+  background-image: linear-gradient(
+    90deg,
+    var(--yk-track) 0%,
+    color-mix(in oklab, var(--yk-track), var(--yk-fg) 7%) 40%,
+    var(--yk-track) 80%
+  );
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+@utility mask-fade-right {
+  mask-image: linear-gradient(90deg, #000 85%, transparent);
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Short cross-fade when the theme flips (class added by useThemeSync for ~300 ms). */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition:
+    background-color 260ms ease,
+    border-color 260ms ease,
+    color 180ms ease,
+    fill 260ms ease,
+    box-shadow 260ms ease !important;
+}
+
+/* Respect reduced motion everywhere (the app also wraps motion components in MotionConfig). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

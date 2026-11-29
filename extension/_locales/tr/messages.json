@@ -1,0 +1,6 @@
+{
+  "extName": { "message": "Yakala — Video İndirici" },
+  "extDescription": { "message": "Gördüğün her videoyu Yakala ile orijinal kalitesinde indir." },
+  "cmdDownload": { "message": "Bu sayfadaki videoyu Yakala'da aç" },
+  "downloadTip": { "message": "İndir — sürükleyerek taşıyabilirsin" }
+}

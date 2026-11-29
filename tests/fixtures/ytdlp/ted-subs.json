@@ -1,0 +1,545 @@
+{
+ "id": "102",
+ "title": "The illusion of consciousness",
+ "uploader": "Dan Dennett",
+ "thumbnail": "https://pe.tedcdn.com/images/ted/55f8352def783a2b3a7f0b8b135a82ac5ae0b2de_1600x1200.jpg",
+ "description": "Philosopher Dan Dennett makes a compelling argument that not only don't we understand our own consciousness, but that half the time our brains are actively fool",
+ "subtitles": {
+  "el": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/el.m3u8?intro_master_id=9294"
+   }
+  ],
+  "en": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/en.m3u8?intro_master_id=9294"
+   }
+  ],
+  "vi": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/vi.m3u8?intro_master_id=9294"
+   }
+  ],
+  "it": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/it.m3u8?intro_master_id=9294"
+   }
+  ],
+  "ar": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/ar.m3u8?intro_master_id=9294"
+   }
+  ],
+  "pt-br": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/pt-br.m3u8?intro_master_id=9294"
+   }
+  ],
+  "cs": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/cs.m3u8?intro_master_id=9294"
+   }
+  ],
+  "id": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/id.m3u8?intro_master_id=9294"
+   }
+  ],
+  "es": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/es.m3u8?intro_master_id=9294"
+   }
+  ],
+  "ru": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/ru.m3u8?intro_master_id=9294"
+   }
+  ],
+  "nl": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/nl.m3u8?intro_master_id=9294"
+   }
+  ],
+  "pt": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/pt.m3u8?intro_master_id=9294"
+   }
+  ],
+  "zh-tw": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/zh-tw.m3u8?intro_master_id=9294"
+   }
+  ],
+  "nb": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/nb.m3u8?intro_master_id=9294"
+   }
+  ],
+  "tr": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/tr.m3u8?intro_master_id=9294"
+   }
+  ],
+  "zh-cn": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/zh-cn.m3u8?intro_master_id=9294"
+   }
+  ],
+  "ro": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/ro.m3u8?intro_master_id=9294"
+   }
+  ],
+  "pl": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/pl.m3u8?intro_master_id=9294"
+   }
+  ],
+  "fr": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/fr.m3u8?intro_master_id=9294"
+   }
+  ],
+  "bg": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/bg.m3u8?intro_master_id=9294"
+   }
+  ],
+  "hr": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/hr.m3u8?intro_master_id=9294"
+   }
+  ],
+  "de": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/de.m3u8?intro_master_id=9294"
+   }
+  ],
+  "hu": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/hu.m3u8?intro_master_id=9294"
+   }
+  ],
+  "fa": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/fa.m3u8?intro_master_id=9294"
+   }
+  ],
+  "fi": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/fi.m3u8?intro_master_id=9294"
+   }
+  ],
+  "ja": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/ja.m3u8?intro_master_id=9294"
+   }
+  ],
+  "he": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/he.m3u8?intro_master_id=9294"
+   }
+  ],
+  "ka": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/ka.m3u8?intro_master_id=9294"
+   }
+  ],
+  "sr": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/sr.m3u8?intro_master_id=9294"
+   }
+  ],
+  "ko": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/ko.m3u8?intro_master_id=9294"
+   }
+  ],
+  "sl": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/sl.m3u8?intro_master_id=9294"
+   }
+  ],
+  "hi": [
+   {
+    "ext": "vtt",
+    "url": "https://hls.ted.com/project_masters/854/subtitles/hi.m3u8?intro_master_id=9294"
+   }
+  ]
+ },
+ "formats": [
+  {
+   "format_id": "hls-audio0-low",
+   "format_note": "low",
+   "format_index": null,
+   "url": "https://hls.ted.com/project_masters/854/index-f5-a1.m3u8?intro_master_id=9294",
+   "manifest_url": "https://hls.ted.com/project_masters/854/manifest.m3u8?intro_master_id=9294",
+   "language": "en",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "preference": null,
+   "quality": null,
+   "has_drm": false,
+   "vcodec": "none",
+   "source_preference": -2,
+   "audio_ext": "mp4",
+   "video_ext": "none",
+   "vbr": 0,
+   "abr": null,
+   "tbr": null,
+   "resolution": "audio only",
+   "aspect_ratio": null,
+   "format": "hls-audio0-low - audio only (low)"
+  },
+  {
+   "format_id": "hls-audio0-medium",
+   "format_note": "medium",
+   "format_index": null,
+   "url": "https://hls.ted.com/project_masters/854/index-f8-a1.m3u8?intro_master_id=9294",
+   "manifest_url": "https://hls.ted.com/project_masters/854/manifest.m3u8?intro_master_id=9294",
+   "language": "en",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "preference": null,
+   "quality": null,
+   "has_drm": false,
+   "vcodec": "none",
+   "source_preference": null,
+   "audio_ext": "mp4",
+   "video_ext": "none",
+   "vbr": 0,
+   "abr": null,
+   "tbr": null,
+   "resolution": "audio only",
+   "aspect_ratio": null,
+   "format": "hls-audio0-medium - audio only (medium)"
+  },
+  {
+   "url": "https://py.tedcdn.com/consus/projects/00/08/52/002/products/2003-dan-dennett-002-fallback-038e34e2be86d86ae10fe92bc8472d2d-1200k.mp4",
+   "format_id": "h264-1200k",
+   "tbr": 1200,
+   "protocol": "https",
+   "ext": "mp4",
+   "video_ext": "mp4",
+   "audio_ext": "none",
+   "vbr": null,
+   "abr": null,
+   "resolution": null,
+   "dynamic_range": "SDR",
+   "aspect_ratio": null,
+   "filesize_approx": 194100000,
+   "format": "h264-1200k - unknown"
+  },
+  {
+   "format_id": "hls-140",
+   "format_index": null,
+   "url": "https://hls.ted.com/project_masters/854/index-f1-v1.m3u8?intro_master_id=9294",
+   "manifest_url": "https://hls.ted.com/project_masters/854/manifest.m3u8?intro_master_id=9294",
+   "tbr": 140.376,
+   "ext": "mp4",
+   "fps": 29.97,
+   "protocol": "m3u8_native",
+   "preference": null,
+   "quality": null,
+   "has_drm": false,
+   "width": 320,
+   "height": 180,
+   "vcodec": "avc1.42c00d",
+   "acodec": "none",
+   "dynamic_range": "SDR",
+   "video_ext": "mp4",
+   "audio_ext": "none",
+   "abr": 0,
+   "vbr": 140.376,
+   "resolution": "320x180",
+   "aspect_ratio": 1.78,
+   "format": "hls-140 - 320x180"
+  },
+  {
+   "format_id": "hls-214",
+   "format_index": null,
+   "url": "https://hls.ted.com/project_masters/854/index-f2-v1.m3u8?intro_master_id=9294",
+   "manifest_url": "https://hls.ted.com/project_masters/854/manifest.m3u8?intro_master_id=9294",
+   "tbr": 214.523,
+   "ext": "mp4",
+   "fps": 29.97,
+   "protocol": "m3u8_native",
+   "preference": null,
+   "quality": null,
+   "has_drm": false,
+   "width": 320,
+   "height": 180,
+   "vcodec": "avc1.42c01e",
+   "acodec": "none",
+   "dynamic_range": "SDR",
+   "video_ext": "mp4",
+   "audio_ext": "none",
+   "abr": 0,
+   "vbr": 214.523,
+   "resolution": "320x180",
+   "aspect_ratio": 1.78,
+   "format": "hls-214 - 320x180"
+  },
+  {
+   "format_id": "hls-316",
+   "format_index": null,
+   "url": "https://hls.ted.com/project_masters/854/index-f3-v1.m3u8?intro_master_id=9294",
+   "manifest_url": "https://hls.ted.com/project_masters/854/manifest.m3u8?intro_master_id=9294",
+   "tbr": 316.452,
+   "ext": "mp4",
+   "fps": 29.97,
+   "protocol": "m3u8_native",
+   "preference": null,
+   "quality": null,
+   "has_drm": false,
+   "width": 416,
+   "height": 234,
+   "vcodec": "avc1.42c01e",
+   "acodec": "none",
+   "dynamic_range": "SDR",
+   "video_ext": "mp4",
+   "audio_ext": "none",
+   "abr": 0,
+   "vbr": 316.452,
+   "resolution": "416x234",
+   "aspect_ratio": 1.78,
+   "format": "hls-316 - 416x234"
+  },
+  {
+   "format_id": "hls-424",
+   "format_index": null,
+   "url": "https://hls.ted.com/project_masters/854/index-f4-v1.m3u8?intro_master_id=9294",
+   "manifest_url": "https://hls.ted.com/project_masters/854/manifest.m3u8?intro_master_id=9294",
+   "tbr": 424.234,
+   "ext": "mp4",
+   "fps": 29.97,
+   "protocol": "m3u8_native",
+   "preference": null,
+   "quality": null,
+   "has_drm": false,
+   "width": 416,
+   "height": 234,
+   "vcodec": "avc1.64001e",
+   "acodec": "none",
+   "dynamic_range": "SDR",
+   "video_ext": "mp4",
+   "audio_ext": "none",
+   "abr": 0,
+   "vbr": 424.234,
+   "resolution": "416x234",
+   "aspect_ratio": 1.78,
+   "format": "hls-424 - 416x234"
+  },
+  {
+   "format_id": "hls-503",
+   "format_index": null,
+   "url": "https://hls.ted.com/project_masters/854/index-f6-v1.m3u8?intro_master_id=9294",
+   "manifest_url": "https://hls.ted.com/project_masters/854/manifest.m3u8?intro_master_id=9294",
+   "tbr": 503.879,
+   "ext": "mp4",
+   "fps": 29.97,
+   "protocol": "m3u8_native",
+   "preference": null,
+   "quality": null,
+   "has_drm": false,
+   "width": 480,
+   "height": 270,
+   "vcodec": "avc1.64001f",
+   "acodec": "none",
+   "dynamic_range": "SDR",
+   "video_ext": "mp4",
+   "audio_ext": "none",
+   "abr": 0,
+   "vbr": 503.879,
+   "resolution": "480x270",
+   "aspect_ratio": 1.78,
+   "format": "hls-503 - 480x270"
+  },
+  {
+   "format_id": "hls-822",
+   "format_index": null,
+   "url": "https://hls.ted.com/project_masters/854/index-f7-v1.m3u8?intro_master_id=9294",
+   "manifest_url": "https://hls.ted.com/project_masters/854/manifest.m3u8?intro_master_id=9294",
+   "tbr": 822.685,
+   "ext": "mp4",
+   "fps": 29.97,
+   "protocol": "m3u8_native",
+   "preference": null,
+   "quality": null,
+   "has_drm": false,
+   "width": 640,
+   "height": 360,
+   "vcodec": "avc1.64001f",
+   "acodec": "none",
+   "dynamic_range": "SDR",
+   "video_ext": "mp4",
+   "audio_ext": "none",
+   "abr": 0,
+   "vbr": 822.685,
+   "resolution": "640x360",
+   "aspect_ratio": 1.78,
+   "format": "hls-822 - 640x360"
+  },
+  {
+   "format_id": "hls-1013",
+   "format_index": null,
+   "url": "https://hls.ted.com/project_masters/854/index-f9-v1.m3u8?intro_master_id=9294",
+   "manifest_url": "https://hls.ted.com/project_masters/854/manifest.m3u8?intro_master_id=9294",
+   "tbr": 1013.12,
+   "ext": "mp4",
+   "fps": 29.97,
+   "protocol": "m3u8_native",
+   "preference": null,
+   "quality": null,
+   "has_drm": false,
+   "width": 854,
+   "height": 480,
+   "vcodec": "avc1.64001f",
+   "acodec": "none",
+   "dynamic_range": "SDR",
+   "video_ext": "mp4",
+   "audio_ext": "none",
+   "abr": 0,
+   "vbr": 1013.12,
+   "resolution": "854x480",
+   "aspect_ratio": 1.78,
+   "format": "hls-1013 - 854x480"
+  }
+ ],
+ "duration": 1294,
+ "view_count": 4680946,
+ "upload_date": "20070406",
+ "release_date": "20030227",
+ "tags": [
+  "brain",
+  "consciousness",
+  "culture",
+  "entertainment",
+  "illusion",
+  "self",
+  "visualizations"
+ ],
+ "webpage_url": "https://www.ted.com/talks/dan_dennett_on_our_consciousness",
+ "original_url": "https://www.ted.com/talks/dan_dennett_on_our_consciousness",
+ "webpage_url_basename": "dan_dennett_on_our_consciousness",
+ "webpage_url_domain": "ted.com",
+ "extractor": "TedTalk",
+ "extractor_key": "TedTalk",
+ "playlist": null,
+ "playlist_index": null,
+ "thumbnails": [
+  {
+   "url": "https://pe.tedcdn.com/images/ted/55f8352def783a2b3a7f0b8b135a82ac5ae0b2de_1600x1200.jpg",
+   "id": "0"
+  }
+ ],
+ "display_id": "102",
+ "fulltitle": "The illusion of consciousness",
+ "duration_string": "21:34",
+ "release_year": 2003,
+ "_has_drm": null,
+ "epoch": 1793924174,
+ "requested_formats": [
+  {
+   "format_id": "hls-1013",
+   "format_index": null,
+   "url": "https://hls.ted.com/project_masters/854/index-f9-v1.m3u8?intro_master_id=9294",
+   "manifest_url": "https://hls.ted.com/project_masters/854/manifest.m3u8?intro_master_id=9294",
+   "tbr": 1013.12,
+   "ext": "mp4",
+   "fps": 29.97,
+   "protocol": "m3u8_native",
+   "preference": null,
+   "quality": null,
+   "has_drm": false,
+   "width": 854,
+   "height": 480,
+   "vcodec": "avc1.64001f",
+   "acodec": "none",
+   "dynamic_range": "SDR",
+   "video_ext": "mp4",
+   "audio_ext": "none",
+   "abr": 0,
+   "vbr": 1013.12,
+   "resolution": "854x480",
+   "aspect_ratio": 1.78,
+   "format": "hls-1013 - 854x480"
+  },
+  {
+   "format_id": "hls-audio0-medium",
+   "format_note": "medium",
+   "format_index": null,
+   "url": "https://hls.ted.com/project_masters/854/index-f8-a1.m3u8?intro_master_id=9294",
+   "manifest_url": "https://hls.ted.com/project_masters/854/manifest.m3u8?intro_master_id=9294",
+   "language": "en",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "preference": null,
+   "quality": null,
+   "has_drm": false,
+   "vcodec": "none",
+   "source_preference": null,
+   "audio_ext": "mp4",
+   "video_ext": "none",
+   "vbr": 0,
+   "abr": null,
+   "tbr": null,
+   "resolution": "audio only",
+   "aspect_ratio": null,
+   "format": "hls-audio0-medium - audio only (medium)"
+  }
+ ],
+ "format": "hls-1013 - 854x480+hls-audio0-medium - audio only (medium)",
+ "format_id": "hls-1013+hls-audio0-medium",
+ "ext": "mp4",
+ "protocol": "m3u8_native+m3u8_native",
+ "language": "en",
+ "format_note": "medium",
+ "filesize_approx": null,
+ "tbr": 1013.12,
+ "width": 854,
+ "height": 480,
+ "resolution": "854x480",
+ "fps": 29.97,
+ "dynamic_range": "SDR",
+ "vcodec": "avc1.64001f",
+ "vbr": 1013.12,
+ "stretched_ratio": null,
+ "aspect_ratio": 1.78,
+ "acodec": null,
+ "abr": null,
+ "asr": null,
+ "audio_channels": null,
+ "_type": "video"
+}

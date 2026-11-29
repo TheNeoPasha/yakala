@@ -1,0 +1,176 @@
+YAKALA {{version}} - KURULUM
+{{underline}}
+
+Yakala, internette gördüğün videoları orijinal kalitesinde indiren bir Windows programıdır.
+
+Gerekenler: Windows 10 ya da 11 (64 bit), diskte yaklaşık 1,5 GB boş yer ve internet bağlantısı.
+Yönetici izni gerekmez. Boş yerin bir kısmı yalnızca kurulum sırasında gerekir; kurulumdan sonra
+Yakala yaklaşık 700 MB yer kaplar (indireceğin videolar hariç).
+
+
+1. KURULUM
+----------
+1) Önce zip dosyasını bir klasöre çıkar: zip dosyasına sağ tıkla, "Tümünü ayıkla"yı seç ve
+   "Ayıkla"ya bas. Sonraki adımlara açılan klasörde devam et. (Kurulum dosyasını zip'in içinden
+   açarsan Windows "Bu uygulama, bu klasördeki diğer sıkıştırılmış dosyalara bağlı olabilir" der;
+   o zaman "Tümünü Ayıkla"ya bas.)
+
+2) "Yakala-Setup-{{version}}.exe" dosyasına çift tıkla.
+
+3) Windows, "Windows kişisel bilgisayarınızı korudu" diye bir uyarı gösterebilir. Bu uyarı,
+   programın dijital imzası olmadığı için çıkar. "Ek bilgi" yazısına, sonra "Yine de çalıştır"
+   düğmesine bas.
+   Windows 11'de "Akıllı Uygulama Denetimi" açıksa Windows "Akıllı Uygulama Denetimi bu uygulamayı
+   engelledi" gibi bir mesaj gösterir ve "Yine de çalıştır" seçeneği sunmaz. Bu durumda Yakala o
+   bilgisayara kurulamaz.
+
+4) Kurulum başka soru sormadan kendiliğinden biter, masaüstüne bir Yakala kısayolu koyar ve
+   Yakala'yı açar.
+
+5) İlk açılışta Yakala birkaç şey sorar: indirmelerin nereye kaydedileceği (varsayılan: İndirilenler
+   klasöründeki Yakala klasörü; Yakala bu yolu C:\Users\<adın>\Downloads\Yakala diye gösterir),
+   senin için hangisinin önemli olduğu (en yüksek kalite mi, videonun her yerde açılması mı) ve
+   tarayıcı eklentisini kurmak isteyip istemediğin. Videolar telefonda, TV'de, mesajlaşma
+   uygulamalarında ya da kurgu programlarında sorunsuz açılsın istiyorsan "Her yerde açılsın"
+   seçeneğini seç.
+
+
+2. TARAYICI EKLENTİSİ
+---------------------
+Eklenti, tarayıcıda videonun üstüne geldiğinde hemen yanında bir "İndir" düğmesi gösterir. Mağazada
+değil, Yakala'yla birlikte gelir ve Windows'ta kullanılan tarayıcıların hepsinde çalışır:
+  - Chrome, Edge, Brave, Opera, Opera GX, Opera Air, Vivaldi, Yandex Browser, Chromium, Thorium,
+    Comet, Naver Whale ve Cốc Cốc: aşağıdaki A bölümü.
+  - Firefox, LibreWolf, Waterfox, Zen ve Floorp (Firefox 153 ya da daha yenisi): B bölümü.
+Bir kerelik birkaç adım gerekir; Yakala her adımda yol gösterir.
+
+İlk açılışta "Eklentiyi kur"a bastıysan kurulum sayfası zaten açıktır. Değilse Yakala'da sol alttaki
+"Eklentiyi kur" kartına tıkla (pencere darsa orada yalnızca bir yapboz simgesi görünür). Aynı sayfa
+Ayarlar > Bağlantılar > "Eklentiyi kur" ile de açılır. Sayfa bilgisayarındaki tarayıcıları listeler.
+
+A) Chrome, Edge, Opera ve diğerleri
+1) Listede kullandığın tarayıcının adına tıkla (ör. "Google Chrome"). Tarayıcı yeni bir pencerede
+   açılır ve uzantılar sayfasının adresi panoya kopyalanır. Adres çubuğuna tıkla, Ctrl+V ile
+   yapıştır ve Enter'a bas.
+2) "Geliştirici modu" anahtarını aç (Edge'de sol menünün en altında, diğer tarayıcılarda sağ üstte).
+3) Yakala'da "Yolu kopyala" düğmesine bas. Tarayıcıda "Paketlenmemiş öğe yükle" düğmesine bas
+   (Edge'de adı "Açılmışı yükle"; Opera, Yandex, Whale ve Cốc Cốc'ta adı biraz farklı olabilir).
+   Açılan pencerede alttaki "Klasör" kutusuna yapıştır (Ctrl+V) ve "Klasör Seç" düğmesine bas.
+4) Eklenti bağlanınca Yakala'daki sayfada "Harika! Eklenti bağlandı." yazar. O sırada tarayıcıdaysan
+   Windows da "Eklenti bağlandı" bildirimi gösterir.
+
+Geliştirici modunu sonra kapatma; kapatırsan tarayıcı eklentiyi devre dışı bırakır. Edge ara sıra
+"Geliştirici modunda uzantıları devre dışı bırak" uyarısı gösterebilir. Eklentiyi kullanmaya devam
+etmek için "Uzantıları devre dışı bırak"a basma, "2 hafta içinde anımsat"ı seç. Yandex Browser,
+mağazası dışından kurulan eklentileri her yeniden başlatmada kapatır; orada eklentiyi her açılışta
+uzantılar sayfasından yeniden açman gerekir.
+
+B) Firefox, LibreWolf, Waterfox, Zen, Floorp
+1) Listede tarayıcının adına tıkla. Yakala tarayıcıyı Yakala eklentisinin dosyasıyla açar.
+2) Tarayıcı eklentiyi eklemek isteyip istemediğini sorar: "Ekle"ye bas. Sormazsa Yakala'da
+   "Dosyayı göster"e bas ve seçili gelen yakala-firefox.xpi dosyasını tarayıcı penceresine sürükle.
+3) Tarayıcının araç çubuğundaki Yakala simgesine tıkla ve "Bağlan"a bas. Eklenti kısa bir kod
+   gösterir; Yakala'nın penceresi öne gelir ve aynı kodu gösterip onay ister. Kodlar aynıysa
+   "Bağla"ya bas.
+Kurulum sayfası "Firefox sürümü yakında" diyorsa bu Yakala sürümünde Firefox eklentisi henüz yoktur;
+o zamana kadar A bölümündeki tarayıcılardan birini kullan. Onayladığın tarayıcılar Ayarlar >
+Bağlantılar'da listelenir; "Bağlantıyı kaldır" ile onayı geri alabilirsin.
+
+
+3. KULLANIM
+-----------
+- Bir video linkini kopyala ve Yakala'da Ctrl+V'ye bas. Kalite listesi açılır; ilk açılışta yaptığın
+  seçime göre en iyi kalite ya da en uyumlu sürüm zaten seçilidir. Enter'a bas.
+- Tarayıcıda videonun üstüne gel, "İndir" düğmesine bas ve açılan listeden kaliteyi seç. Yakala
+  kapalıysa eklenti "Yakala'yı başlat" düğmesini gösterir.
+- "İndir" düğmesi istemediğin bir yerde duruyorsa onu fareyle tutup sürükle; bıraktığın yerde kalır
+  ve o sitede hep orada çıkar. Eski yerine döndürmek için tarayıcının araç çubuğundaki Yakala
+  simgesine tıkla ve "Düğme konumunu sıfırla"ya bas.
+- DRM korumalı içerik (Netflix, Disney+, Spotify gibi) indirilemez.
+
+
+4. YAPAY ZEKÂ BAĞLANTISI (MCP, İSTEĞE BAĞLI)
+--------------------------------------------
+Bilgisayarındaki yapay zekâ uygulaması Yakala ile video indirebilir: "şu videoyu Yakala ile indir"
+demen yeter, Yakala indirir ve dosyanın yerini uygulamaya bildirir.
+
+1) Yakala'da Ayarlar > Bağlantılar > Yapay zekâ bağlantısı bölümünü aç. Bu bilgisayarda bulunan
+   uygulamalar orada listelenir: Claude Code, Claude Desktop, ChatGPT masaüstü uygulaması ve Codex,
+   Cursor, VS Code (GitHub Copilot), Gemini CLI, GitHub Copilot CLI, LM Studio, Windsurf / Devin.
+2) Bağlamak istediğin uygulamanın yanındaki "Bağla"ya bas. Claude Desktop'ı bağlamadan önce
+   Claude'u sistem tepsisindeki simgesinden tamamen kapat.
+3) Satırda yazdığı gibi uygulamayı yeniden başlat ya da yeni bir oturum aç: her uygulama yeni
+   bağlantıyı kendi yoluyla yükler.
+
+Uygulaman listede yoksa aynı yerdeki "Listede olmayan bir uygulama" bölümünü aç: uygulamanın MCP
+ayarlarına yapıştıracağın hazır ayarlar oradadır (JSON, ChatGPT masaüstü ve Codex için config.toml,
+bir de tek tek komut, argüman ve ortam değişkeni). ChatGPT'nin ve Gemini'nin web sürümleri ile
+Microsoft Copilot uygulaması bilgisayardaki programları başlatamaz; ChatGPT masaüstü uygulaması ise
+Codex ayarlarıyla başlatabilir.
+
+Yapay zekâ uygulaması bu yolla yalnızca video, ses, resim ve altyazı dosyası indirebilir; başka
+türden bir dosya gerekiyorsa linki Yakala'ya kendin yapıştır. Yalnızca kullanma hakkın olan içeriği
+indir.
+
+Bağlantıyı kaldırmak için aynı yerdeki "Bağlantıyı kaldır"a bas. Yapay zekâ uygulaması
+kullanmıyorsan bu bölümü atla; Yakala'nın geri kalanı onsuz da aynı şekilde çalışır.
+
+Yakala'nın yeni bir sürümünü kurmadan önce yapay zekâ uygulamanı da kapat: açık bir oturum
+Yakala'nın bağlantı programını çalışır tutar. Kurulumdan sonra uygulamanı yeniden açman yeterli;
+"Bağla"ya yeniden basman gerekmez.
+
+
+5. GÜNCELLEME, YEDEKLEME VE KALDIRMA
+------------------------------------
+- Pencereyi kapatınca Yakala kapanmaz, sistem tepsisinde (saatin yanında) çalışmaya devam eder.
+  Tamamen kapatmak için oradaki Yakala simgesine sağ tıkla ve "Çıkış"ı seç. Simgeyi göremiyorsan
+  önce "Gizli simgeleri göster" okuna (^) tıkla.
+- Siteler sık değiştiği için Yakala, açık olduğu sürece video motorunu (yt-dlp) günde bir kez
+  kendiliğinden günceller. Elle güncellemek için: Ayarlar > Motor > "Şimdi güncelle".
+- Yakala'nın yeni bir sürümünü kurmak için Yakala'yı "Çıkış" ile kapat (yapay zekâ bağlantısını
+  kullanıyorsan yapay zekâ uygulamanı da kapat) ve yeni kurulum dosyasını çalıştır. Ayarların ve
+  indirme listen korunur. (Yakala açık kalırsa kurulum "Yakala çalışıyor. Kapatmak için Tamam'ı
+  tıklayın." der ve Yakala'yı kendisi kapatır.)
+- Ayarlar ve indirme listesi %APPDATA%\Yakala klasöründe durur (açmak için Windows tuşu + R'ye bas,
+  %APPDATA%\Yakala yaz ve Enter'a bas). Format atmadan önce Yakala'yı "Çıkış" ile kapat, sonra bu
+  klasörü ve indirdiğin videoları yedekle. Format sonrası bu klasörü, Yakala'yı kurmadan önce aynı
+  yere geri koy. Yakala'yı önce kurduysan, klasörü geri koymadan önce Yakala'yı yine "Çıkış" ile
+  kapat. Geri koyduktan sonra Ayarlar > Dosya'daki indirme klasörüne bak: yeni Windows'ta kullanıcı
+  adın değiştiyse eski yol artık yoktur; klasörü yeniden seç.
+- Kaldırmak için: yapay zekâ bağlantısını kullandıysan önce Yakala'da Ayarlar > Bağlantılar'da
+  bağlı her uygulamanın "Bağlantıyı kaldır"ına bas ve o uygulamayı kapat. Sonra Windows 11'de
+  Ayarlar > Uygulamalar > Yüklü uygulamalar'da Yakala'nın yanındaki üç noktaya (...) tıkla ve
+  "Kaldır"ı seç. Windows 10'da Ayarlar > Uygulamalar > Uygulamalar ve özellikler'de Yakala'ya tıkla
+  ve "Kaldır"a bas. İndirdiğin dosyalar silinmez; ayarların ve Yakala'nın önbellekleri
+  %APPDATA%\Yakala klasöründe kalır (bu klasörü sonra elle silebilirsin). Tarayıcıdaki Yakala
+  eklentisini de uzantılar sayfasından kaldır.
+- Bazı antivirüs programları, Yakala'nın kullandığı yt-dlp.exe dosyasını yanlışlıkla şüpheli
+  bulabilir. Yakala "İndirme motoru hazır değil" derse ya da video indiremezse antivirüs programının
+  karantina listesine bak; yt-dlp.exe oradaysa geri yükle ve Yakala'da "Tekrar dene"ye bas.
+
+
+6. LİSANSLAR VE KAYNAK KODU
+---------------------------
+Yakala özgür yazılımdır: GNU Genel Kamu Lisansı'nın 3. sürümü ya da (dilersen) daha sonraki bir
+sürümü (GPL-3.0-or-later) altında dağıtılır. Onu kullanabilir, değiştirebilir ve aynı lisansla
+başkalarına verebilirsin. Yakala hiçbir garanti olmadan dağıtılır. Lisansın tam metni "Lisanslar"
+klasöründeki LICENSE.txt dosyasındadır. Yakala'nın kaynak kodu "Kaynak-Kodu" klasöründeki
+yakala-{{version}}-kaynak.tar.gz arşivinde ve {{repo}} adresindedir.
+
+Yakala açık kaynak programlar da kullanır: yt-dlp, FFmpeg, Deno ve Electron. Onların lisans
+metinleri de "Lisanslar" klasöründe, yt-dlp ve FFmpeg'in kaynak kodu "Kaynak-Kodu" klasöründedir.
+Yakala kurulduktan sonra aynı lisans metinleri %LOCALAPPDATA%\Programs\yakala\licenses klasöründe
+de bulunur (Electron ve Chromium'unkiler bir üst klasörde, Yakala.exe'nin yanında).
+
+Bazı bileşenlerin kaynak kodu ise ayrı bir zip dosyasındadır:
+Yakala-{{version}}-Bilesen-Kaynaklari.zip. İçinde FFmpeg'e bağlanan GPL, LGPL ve MPL lisanslı
+kütüphanelerin (x264, x265, LAME ve diğerleri), yt-dlp derlemesinin GPL lisanslı parçalarının ve
+kurulum programının LGPL lisanslı eklentilerinin kaynak kodu vardır. Bu dosya Yakala'nın sürüm
+sayfasında, kurulum dosyasının yanında da bulunur:
+{{repo}}/releases/tag/v{{version}}
+
+Yakala'yı başka birine verirsen bu zip'i (Yakala-{{version}}-Kurulum.zip) olduğu gibi ver ve
+yanına Yakala-{{version}}-Bilesen-Kaynaklari.zip dosyasını da koy. USB bellekle ya da başka bir
+yolla verirken de ikisini birlikte ver. Lisans ve kaynak kodu klasörlerini silme.
+
+Site ve video sahiplerinin haklarına ve kullanım koşullarına uymak senin sorumluluğunda.

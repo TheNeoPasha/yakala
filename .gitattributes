@@ -1,0 +1,8 @@
+# Text files are stored and checked out with LF, as they are tested and shipped.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
+*.jpg binary
+*.gif binary
+*.webp binary

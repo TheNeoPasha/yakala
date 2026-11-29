@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Yakala test fixture: another extension",
+  "version": "1.0.0",
+  "description": "A second extension in the same browser, with access to 127.0.0.1 and the right to rewrite its own request headers. Used by tests/api/other-extensions.e2e.test.ts.",
+  "permissions": ["declarativeNetRequest", "declarativeNetRequestWithHostAccess"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "sw.js" }
+}
