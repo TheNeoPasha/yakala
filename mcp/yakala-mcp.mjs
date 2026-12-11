@@ -52,7 +52,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 
 /** Version of this bridge (not of the app): sent as `X-Yakala-Client: mcp/<version>` and as serverInfo. */
-export const BRIDGE_VERSION = '1.4.0'
+export const BRIDGE_VERSION = '1.5.0'
 /** The window the app binds in: API_PORT_DEFAULT … +API_PORT_RANGE-1 (src/shared/constants.ts). */
 export const API_PORTS = Array.from({ length: 10 }, (_, i) => 47821 + i)
 
@@ -207,14 +207,25 @@ class TimeUp extends ToolError {
 }
 
 /**
- * The words of Yakala's own window and extension that an answer quotes, so that the user finds them:
- * in the app's language, which the ping tells ('en' or 'tr'; Turkish, the app's first language, when
- * it is not known yet).
+ * The words of Yakala's own window and extension that an answer quotes, so that the user finds them: the tray's
+ * Quit, the extension's Download button, a row's Resume and Settings › Engine, in each language of the app
+ * (tests/mcp/yakala-mcp.test.ts compares them with the app's texts).
  */
+const UI_WORDS = {
+  tr: { quit: 'Çıkış', download: 'İndir', resume: 'Sürdür', engine: 'Ayarlar › Motor' },
+  en: { quit: 'Quit', download: 'Download', resume: 'Resume', engine: 'Settings › Engine' },
+  de: { quit: 'Beenden', download: 'Herunterladen', resume: 'Fortsetzen', engine: 'Einstellungen › Engine' },
+  es: { quit: 'Salir', download: 'Descargar', resume: 'Reanudar', engine: 'Configuración › Motor' },
+  id: { quit: 'Keluar', download: 'Unduh', resume: 'Lanjutkan', engine: 'Pengaturan › Mesin' },
+  it: { quit: 'Esci', download: 'Scarica', resume: 'Riprendi', engine: 'Impostazioni › Motore' },
+  'pt-BR': { quit: 'Sair', download: 'Baixar', resume: 'Retomar', engine: 'Configurações › Motor' },
+  ru: { quit: 'Выход', download: 'Скачать', resume: 'Продолжить', engine: 'Настройки › Движок' }
+}
+
+/** In the app's language, which the ping tells; Turkish, the app's first language, while it is not known; English for a language this bridge does not know. */
 export function uiWords(language) {
-  return language === 'en'
-    ? { quit: 'Quit', download: 'Download', resume: 'Resume', engine: 'Settings › Engine' }
-    : { quit: 'Çıkış', download: 'İndir', resume: 'Sürdür', engine: 'Ayarlar › Motor' }
+  if (language === undefined) return UI_WORDS.tr
+  return Object.hasOwn(UI_WORDS, language) ? UI_WORDS[language] : UI_WORDS.en
 }
 
 const NOT_STARTED = 'Yakala is not running and could not be started. Ask the user to open Yakala, then try again.'
@@ -351,7 +362,7 @@ export function seenAfter(err) {
  * time; else 'none'. A Yakala proves which of `keys` it has (`key`); `foreign` when it proves another one
  * (another Windows user's Yakala), or proves it for another port (a listener that passed the ping on).
  * One that proves nothing is from before the key (1.0.3) and wants none.
- * `language`: the language of its window ('tr', 'en'), for the words the answers quote.
+ * `language`: the language of its window ('tr', 'en', 'pt-BR' …), for the words the answers quote.
  */
 async function knock(port, timeoutMs, keys) {
   // A fresh nonce for every ping: an answer can only prove the key for this very ping, on this port.
@@ -359,7 +370,7 @@ async function knock(port, timeoutMs, keys) {
   try {
     const reply = await post(port, 'ping', { nonce }, { timeoutMs })
     if (reply?.app !== 'yakala') return { port, seen: 'none' }
-    const language = reply.language === 'en' || reply.language === 'tr' ? reply.language : undefined
+    const language = typeof reply.language === 'string' && /^[a-z]{2,3}(-[A-Z]{2})?$/.test(reply.language) ? reply.language : undefined
     const features = Array.isArray(reply.features) ? reply.features.filter((f) => typeof f === 'string') : []
     if (reply.proof === undefined) return { port, seen: 'yakala', language, features }
     const key = keys.find((k) => reply.proof === proofOf(k, port, nonce))

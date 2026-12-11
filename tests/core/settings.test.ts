@@ -6,8 +6,9 @@ import { randomBytes } from 'node:crypto'
 import { Worker } from 'node:worker_threads'
 import { createSettingsStore, normalizeProxy, sanitizeSettings, type SettingsStoreOptions } from '../../src/main/core/settings'
 import type { SavedFileProblem, SavedFileProblemKind } from '../../src/main/core/store'
-import { DEFAULT_SETTINGS } from '../../src/shared/constants'
-import type { Settings } from '../../src/shared/types'
+import { DEFAULT_SETTINGS, defaultSettingsFor } from '../../src/shared/constants'
+import { LANGS, langOf } from '../../src/shared/languages'
+import type { Lang, Settings } from '../../src/shared/types'
 import type { Logger, SettingsStore } from '../../src/main/contracts'
 import { nullLogger } from '../../src/main/util/logger'
 
@@ -92,11 +93,14 @@ describe('settings validation', () => {
 
   it('accepts only known enum values and booleans', () => {
     const s = sanitizeSettings(
-      { language: 'de', theme: 'dark', defaultQuality: 'h4320', container: 'mkv', engineChannel: 'beta', clipboardWatch: 'yes', onboarded: true },
+      { language: 'fr', theme: 'dark', defaultQuality: 'h4320', container: 'mkv', engineChannel: 'beta', clipboardWatch: 'yes', onboarded: true },
       defaults
     )
     expect(s).toMatchObject({ language: 'tr', theme: 'dark', defaultQuality: 'best', container: 'mkv', engineChannel: 'stable', clipboardWatch: true, onboarded: true })
     expect(sanitizeSettings({ defaultQuality: 'ask', language: 'en' }, defaults)).toMatchObject({ defaultQuality: 'ask', language: 'en' })
+    // Every language of the interface (src/shared/languages.ts), written as the app writes it.
+    for (const language of ['de', 'es', 'id', 'it', 'pt-BR', 'ru']) expect(sanitizeSettings({ language }, defaults).language).toBe(language)
+    expect(sanitizeSettings({ language: 'pt-br' }, defaults).language).toBe('tr')
   })
 
   it('requires an absolute, non-empty download folder', () => {
@@ -136,6 +140,53 @@ describe('settings validation', () => {
     const s = sanitizeSettings({ hacked: true, __proto__: { polluted: 1 } }, defaults) as unknown as Record<string, unknown>
     expect(s.hacked).toBeUndefined()
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+  })
+})
+
+describe('first-start defaults (defaultSettingsFor)', () => {
+  it('subtitles in the interface language and in English; Turkish and English as before 1.0.7', () => {
+    expect(defaultSettingsFor('tr')).toEqual(DEFAULT_SETTINGS)
+    expect(defaultSettingsFor('en')).toEqual({ ...DEFAULT_SETTINGS, language: 'en' })
+    const langs = (lang: Lang): string[] => defaultSettingsFor(lang).subtitles.langs
+    expect(langs('de')).toEqual(['de', 'en'])
+    expect(langs('es')).toEqual(['es', 'en'])
+    expect(langs('id')).toEqual(['id', 'en'])
+    expect(langs('it')).toEqual(['it', 'en'])
+    expect(langs('ru')).toEqual(['ru', 'en'])
+    // Sites mark Brazilian subtitles "pt-BR", YouTube calls its Portuguese "pt".
+    expect(langs('pt-BR')).toEqual(['pt-br', 'pt', 'en'])
+    // From the language of Windows, as index.ts builds them.
+    expect(defaultSettingsFor(langOf('de-AT')).subtitles.langs).toEqual(['de', 'en'])
+    expect(defaultSettingsFor(langOf('pt-PT')).subtitles.langs).toEqual(['pt-br', 'pt', 'en'])
+    expect(defaultSettingsFor(langOf('fr-FR'))).toEqual({ ...DEFAULT_SETTINGS, language: 'en' })
+    for (const lang of LANGS) {
+      const d = { ...defaultSettingsFor(lang), downloadDir: defaults.downloadDir }
+      // Only the language and its subtitles differ, and the store takes them as they are.
+      expect({ ...d, language: 'tr', subtitles: { ...d.subtitles, langs: ['tr', 'en'] } }).toEqual(defaults)
+      expect(sanitizeSettings(d, d)).toEqual(d)
+      expect(sanitizeSettings({ subtitles: d.subtitles }, defaults).subtitles.langs).toEqual(d.subtitles.langs)
+    }
+    // A list of its own each time: DEFAULT_SETTINGS stays as it is.
+    defaultSettingsFor('de').subtitles.langs.push('fr')
+    defaultSettingsFor('tr').subtitles.langs.push('fr')
+    expect(defaultSettingsFor('de').subtitles.langs).toEqual(['de', 'en'])
+    expect(DEFAULT_SETTINGS.subtitles.langs).toEqual(['tr', 'en'])
+  })
+
+  it('a profile without a settings file starts with them and saves them with its first change', async () => {
+    const store = createSettingsStore({ filePath: file, defaults: { ...defaultSettingsFor('de'), downloadDir: defaults.downloadDir }, log: nullLogger })
+    expect(store.get()).toMatchObject({ language: 'de', subtitles: { enabled: false, langs: ['de', 'en'], embed: true, auto: false } })
+    store.update({ theme: 'dark' })
+    await store.flush()
+    expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({ language: 'de', subtitles: { langs: ['de', 'en'] } })
+  })
+
+  it('saved subtitle languages stay: Turkish and English chosen earlier are kept in German, and after a change of language', async () => {
+    await writeFile(file, JSON.stringify({ language: 'de', subtitles: { enabled: true, langs: ['tr', 'en'], embed: true, auto: false } }))
+    const store = createSettingsStore({ filePath: file, defaults: { ...defaultSettingsFor('de'), downloadDir: defaults.downloadDir }, log: nullLogger })
+    expect(store.get()).toMatchObject({ language: 'de', subtitles: { enabled: true, langs: ['tr', 'en'] } })
+    store.update({ language: 'ru' })
+    expect(store.get().subtitles.langs).toEqual(['tr', 'en'])
   })
 })
 

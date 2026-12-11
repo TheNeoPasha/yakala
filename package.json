@@ -1,7 +1,7 @@
 {
   "name": "yakala",
   "productName": "Yakala",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Gördüğün videoyu orijinal kalitesinde indir.",
   "main": "./out/main/index.js",
   "author": "Yakala",

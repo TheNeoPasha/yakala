@@ -263,7 +263,8 @@ cannot be saved, both stay, so the add-on (which still works) is not taken for a
   "store": "…" }                                              // only when asked
 ```
 
-Used for discovery and the popup's "Bağlı" pill. `language` drives the extension's UI language.
+Used for discovery and the popup's "Bağlı" pill. `language` drives the extension's UI language (one of
+`src/shared/languages.ts`; an extension that does not know it speaks the browser's language).
 `paired: false` means Yakala runs and this add-on has to pair first: every other call would be
 403 `not-paired`, so the extension answers `pair-required` itself (§2). `ping` answers at once;
 every other endpoint but `pair` waits until the app has loaded its saved download list
@@ -749,7 +750,8 @@ every MCP client gets the same bridge. The download tool repeats that only conte
 the right to use may be downloaded, because many clients ignore the server instructions. The few
 words of Yakala's own window that an answer quotes for the user (the tray's "Çıkış", the
 extension's "İndir", "Sürdür", "Ayarlar › Motor") follow the window's language, which every `ping`
-answer carries (`language`): the English words for `en`, the Turkish ones otherwise. `info` marks
+answer carries (`language`: `tr`, `en`, `de`, `es`, `id`, `it`, `pt-BR` or `ru`): the words of that language, the
+Turkish ones while it is not known, the English ones for a language the bridge does not know. `info` marks
 the H.264 + AAC qualities with `compatible` and, for clients and prompts that know it, the older
 `edit_friendly`.
 

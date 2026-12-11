@@ -20,8 +20,13 @@ import {
   setupStart,
   type GuideBrowser
 } from '../../src/renderer/src/features/extension/guide'
+import { dicts } from '../../src/renderer/src/i18n'
 import { en } from '../../src/renderer/src/i18n/en'
 import { tr } from '../../src/renderer/src/i18n/tr'
+
+/** How each language quotes a label (the guide shows what stands between them in bold: emphasize in ExtensionView). */
+const QUOTES: Record<string, [string, string]> = { tr: ['“', '”'], en: ['“', '”'], de: ['„', '“'], es: ['«', '»'], id: ['“', '”'], it: ['“', '”'], 'pt-BR': ['“', '”'], ru: ['«', '»'] }
+const quoted = (lang: string, s: string): string => `${QUOTES[lang][0]}${s}${QUOTES[lang][1]}`
 
 /** The user clicked it in step 1 (or it is the only browser installed). */
 const sure = (id: GuideBrowser['id']): GuideBrowser => ({ id, certain: true })
@@ -53,15 +58,15 @@ describe('extension guide copy', () => {
     expect(c.step3Text).toBe(
       'Önce aşağıdaki “Yolu kopyala” düğmesine bas. Sonra tarayıcıda “Paketlenmemiş öğe yükle” düğmesine bas, açılan pencerede alttaki “Klasör” kutusuna yapıştır (Ctrl+V) ve “Klasör Seç” düğmesine bas.'
     )
-    // It names the copy button by its real label, before the browser's button.
-    for (const d of [tr, en]) {
+    // It names the copy button by its real label, before the browser's button, in every language.
+    for (const [lang, d] of Object.entries(dicts)) {
       const text = guideCopy(d, sure('edge'), ['edge']).step3Text
-      const copyAt = text.indexOf(`“${d.extension.copyPath}”`)
+      const copyAt = text.indexOf(quoted(lang, d.extension.copyPath))
       expect(copyAt, d.langName).toBeGreaterThanOrEqual(0)
-      expect(copyAt, d.langName).toBeLessThan(text.indexOf(`“${d.extension.loadUnpackedEdge}”`))
+      expect(copyAt, d.langName).toBeLessThan(text.indexOf(quoted(lang, d.extension.loadUnpackedEdge)))
     }
     // Not "the Yakala folder": Downloads\Yakala and the install folder are called Yakala too.
-    for (const d of [tr, en]) {
+    for (const d of Object.values(dicts)) {
       for (const b of [undefined, sure('chrome'), guess('edge')]) {
         const c2 = guideCopy(d, b, ['chrome', 'edge'])
         expect(c2.step3 + c2.step3Text).not.toContain('Yakala')

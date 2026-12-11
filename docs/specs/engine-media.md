@@ -223,8 +223,12 @@ in 2c, those for videos in pieces and for the files' names in 2d.
     (`withExactIds()`). Validate any selector received back from the UI/extension against
     `/^[\w\-+/\[\]<>=!*^$~.,:() '"]{1,400}$/` and fall back to the rule for `qualityId` if it fails.
   * `subtitles`: manual subtitles (`subtitles`) + auto captions (`automatic_captions`,
-    `auto: true`; YouTube lists ~100 auto-translated languages — only keep the original-language
-    auto captions + tr + en).
+    `auto: true`; YouTube lists ~150 auto-translated languages, under plain codes such as `pt` while
+    probing — only keep the original-language auto captions (`-orig`, the video's `language`) and the
+    subtitle languages of the interface's language (`subtitleLangsOf` in `src/shared/languages.ts`:
+    `de` + `en` for German, `pt-br` + `pt` + `en` for Brazilian Portuguese …) plus the ones picked
+    in Settings › Subtitles. Turkish and English interfaces keep tr + en only, as before 1.0.7).
+    Manual first, then the interface's languages (`subtitleOrderOf`), then alphabetical.
   * `site`: the nice name or the host of the page's address (`siteNameFromUrl()`), else
     `webpage_url_domain`, else the extractor's name.
 * `args.ts` — **pure** `buildDownloadArgs(DownloadArgsInput)`.

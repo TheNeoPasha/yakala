@@ -249,7 +249,7 @@ describe('protocol', () => {
     expect(tools[0].description).toMatch(/Only download content the user has the right to use/)
     expect(tools[0].inputSchema.properties.quality.description).toMatch(/^"compatible" \(default; "edit" means the same\): H\.264 \+ AAC in MP4, the version that plays everywhere: phones, TVs, messaging apps, players and editing programs/)
     expect(tools[0].inputSchema.properties.folder.description).toMatch(/\(D:\\Videolar\)/)
-    expect(BRIDGE_VERSION).toBe('1.4.0')
+    expect(BRIDGE_VERSION).toBe('1.5.0')
   })
 
   test('ping, unknown methods, notifications and junk', async () => {
@@ -470,8 +470,20 @@ describe('download', () => {
   test('the words of Yakala’s window it quotes are in Yakala’s language (the ping tells it)', async () => {
     expect(uiWords('en')).toEqual({ quit: 'Quit', download: 'Download', resume: 'Resume', engine: 'Settings › Engine' })
     expect(uiWords('tr')).toEqual({ quit: 'Çıkış', download: 'İndir', resume: 'Sürdür', engine: 'Ayarlar › Motor' })
-    // Not known yet: the app's first language.
+    // Not known yet: the app's first language. One this bridge does not know (a newer Yakala's): English.
     expect(uiWords(undefined)).toEqual(uiWords('tr'))
+    expect(uiWords('fr')).toEqual(uiWords('en'))
+    expect(uiWords('constructor')).toEqual(uiWords('en'))
+    // In every language of the app, the app's own words: the tray's Quit, the extension's Download, a row's Resume, Settings › Engine.
+    const { strings } = await import('../../src/main/core/strings')
+    const { dicts } = await import('../../src/renderer/src/i18n')
+    const g = globalThis as unknown as { chrome?: unknown; YakalaI18n?: { STRINGS: Record<string, Record<string, string>> } }
+    g.chrome ??= { i18n: { getUILanguage: () => 'en' } }
+    await import('../../extension/lib/i18n.js' as string)
+    for (const [lang, d] of Object.entries(dicts)) {
+      const words = { quit: strings(lang as keyof typeof dicts).trayQuit, download: g.YakalaI18n!.STRINGS[lang].download, resume: d.row.resume, engine: `${d.settings.title} › ${d.settings.sections.engine}` }
+      expect(uiWords(lang), lang).toEqual(words)
+    }
     expect(refusalOf({ type: 'error', error: { code: 'engine-missing', message: 'no engine' } }, 'en')).toBe("engine-missing: no engine. Yakala’s engine is not ready: open Yakala, Settings › Engine.")
     expect(refusalOf({ type: 'error', error: { code: 'engine-missing', message: 'no engine' } })).toMatch(/Ayarlar › Motor\.$/)
 

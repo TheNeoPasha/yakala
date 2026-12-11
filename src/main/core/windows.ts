@@ -4,7 +4,9 @@
  */
 import { BrowserWindow, Menu, nativeTheme, screen, shell } from 'electron'
 import { readFileSync } from 'node:fs'
+import type { Lang } from '../../shared/types'
 import type { Logger } from '../contracts'
+import { strings } from './strings'
 import { writeFileAtomicSync } from './store'
 
 export const TITLEBAR_HEIGHT = 40
@@ -60,7 +62,7 @@ export function createMainWindow(opts: {
   isDev: boolean
   log: Logger
   /** UI language for the native text-field context menu. */
-  language?: () => 'tr' | 'en'
+  language?: () => Lang
 }): BrowserWindow {
   const bounds = loadBounds(opts.boundsFile)
   const win = new BrowserWindow({
@@ -146,17 +148,17 @@ export function createMainWindow(opts: {
   // Electron has no context menu by default; text fields (the paste bar above all) need one.
   win.webContents.on('context-menu', (_e, params) => {
     if (!params.isEditable && !params.selectionText.trim()) return
-    const tr = (opts.language?.() ?? 'tr') === 'tr'
+    const T = strings(opts.language?.() ?? 'tr')
     const f = params.editFlags
     const items: Electron.MenuItemConstructorOptions[] = params.isEditable
       ? [
-          { label: tr ? 'Kes' : 'Cut', role: 'cut', enabled: f.canCut },
-          { label: tr ? 'Kopyala' : 'Copy', role: 'copy', enabled: f.canCopy },
-          { label: tr ? 'Yapıştır' : 'Paste', role: 'paste', enabled: f.canPaste },
+          { label: T.menuCut, role: 'cut', enabled: f.canCut },
+          { label: T.menuCopy, role: 'copy', enabled: f.canCopy },
+          { label: T.menuPaste, role: 'paste', enabled: f.canPaste },
           { type: 'separator' },
-          { label: tr ? 'Tümünü seç' : 'Select all', role: 'selectAll', enabled: f.canSelectAll }
+          { label: T.menuSelectAll, role: 'selectAll', enabled: f.canSelectAll }
         ]
-      : [{ label: tr ? 'Kopyala' : 'Copy', role: 'copy', enabled: f.canCopy }]
+      : [{ label: T.menuCopy, role: 'copy', enabled: f.canCopy }]
     Menu.buildFromTemplate(items).popup({ window: win })
   })
 

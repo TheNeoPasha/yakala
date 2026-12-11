@@ -8,18 +8,29 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { describe, expect, test } from 'vitest'
-import type { MediaInfo, QualityOption } from '../../src/shared/types'
+import { LANGS, localeOf } from '../../src/shared/languages'
+import type { Lang, MediaInfo, QualityOption } from '../../src/shared/types'
+import { dicts } from '../../src/renderer/src/i18n'
 import { sceneThumb } from '../../src/renderer/src/mock/thumbs'
 import { buttonState, ensureMedia, ffmpegAvailable, launchBrowser, panelState, QUALITIES, startApp, startSite, waitFor, type ChromeLike } from '../extension/harness'
 
 declare const chrome: ChromeLike
 
 const outDir = process.env['YAKALA_PICTURES']
+/** The languages scripts/site-pictures.mjs asks for (all when it names none). */
+const wanted = (process.env['YAKALA_PICTURE_LANGS'] ?? '').split(',').filter(Boolean)
 
-const TEXT = {
+/** The made-up page around the video, in the language of the picture (its title is the demo's sample: mock/showcase.ts). */
+const TEXT: Record<Lang, { site: string; title: string; views: string }> = {
   tr: { site: 'Örnek site', title: 'Kayalıklarda Gün Batımı', views: 'Örnek video' },
-  en: { site: 'Sample site', title: 'Sunset over the Cliffs', views: 'Sample video' }
-} as const
+  en: { site: 'Sample site', title: 'Sunset over the Cliffs', views: 'Sample video' },
+  de: { site: 'Beispielseite', title: 'Sonnenuntergang über den Klippen', views: 'Beispielvideo' },
+  es: { site: 'Sitio de ejemplo', title: 'Atardecer en los acantilados', views: 'Vídeo de ejemplo' },
+  id: { site: 'Situs contoh', title: 'Matahari Terbenam di Tebing', views: 'Video contoh' },
+  it: { site: 'Sito di esempio', title: 'Tramonto sulle scogliere', views: 'Video di esempio' },
+  'pt-BR': { site: 'Site de exemplo', title: 'Pôr do sol nas falésias', views: 'Vídeo de exemplo' },
+  ru: { site: 'Пример сайта', title: 'Закат над скалами', views: 'Пример видео' }
+}
 
 /** The sound rows as the engine names them (qualities.ts), with sizes that belong to a video of 12:34. */
 const SOUND: Record<string, Partial<QualityOption>> = {
@@ -27,7 +38,7 @@ const SOUND: Record<string, Partial<QualityOption>> = {
   'audio-m4a': { label: 'AAC', detail: '128 kbps', filesize: 12_100_000 }
 }
 
-const page_ = (lang: 'tr' | 'en', dark: boolean): string => {
+const page_ = (lang: Lang, dark: boolean): string => {
   const t = TEXT[lang]
   const c = dark ? { bg: '#0f0f12', bar: '#17171c', line: '#26262e', fg: '#f1f1f4', mute: '#9a9aa5' } : { bg: '#f3f2ef', bar: '#ffffff', line: '#e4e2dd', fg: '#1b1b1f', mute: '#6a6a74' }
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${t.title}</title><style>
@@ -45,7 +56,7 @@ const page_ = (lang: 'tr' | 'en', dark: boolean): string => {
 const canRun = !!outDir && ffmpegAvailable() && existsSync(chromium.executablePath())
 
 describe.skipIf(!canRun)('the picture of the extension', () => {
-  for (const lang of ['tr', 'en'] as const) {
+  for (const lang of LANGS.filter((l) => !wanted.length || wanted.includes(l))) {
     for (const theme of ['dark', 'light'] as const) {
       test(`${lang}, ${theme}`, async () => {
         const site = await startSite(ensureMedia())
@@ -68,7 +79,7 @@ describe.skipIf(!canRun)('the picture of the extension', () => {
           }
           return { type: 'video', info }
         }
-        const browser = await launchBrowser({ ports: app.portWindow, colorScheme: theme, scale: 2, locale: lang === 'tr' ? 'tr-TR' : 'en-US' })
+        const browser = await launchBrowser({ ports: app.portWindow, colorScheme: theme, scale: 2, locale: localeOf(lang) })
         try {
           if (app.override) await browser.sw.evaluate((ports) => chrome.storage.local.set({ apiPortsOverride: ports }), app.override)
           const page = await browser.context.newPage()
@@ -84,11 +95,11 @@ describe.skipIf(!canRun)('the picture of the extension', () => {
           await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 3 })
           await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
           const panel = await waitFor(() => panelState(page), (p) => !!p && p.open && p.view === 'result', 10_000, 'the list of qualities')
-          expect(panel!.text).toContain(lang === 'tr' ? 'En uyumlu' : 'Most compatible')
+          expect(panel!.text).toContain(dicts[lang].add.compatible)
           const row = panel!.rows.find((r) => r.quality === 'compat-h1080')!
           await page.mouse.move(row.box.x + row.box.width * 0.7, row.box.y + row.box.height / 2, { steps: 3 })
           await page.waitForTimeout(500)
-          await page.screenshot({ path: join(outDir!, `eklenti-${lang}-${theme}.png`) })
+          await page.screenshot({ path: join(outDir!, `eklenti-${lang.toLowerCase()}-${theme}.png`) })
         } finally {
           await browser.close()
           await app.stop()

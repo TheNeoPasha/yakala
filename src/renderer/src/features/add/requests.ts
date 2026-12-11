@@ -3,10 +3,12 @@
  * Kept free of React/DOM so they are unit-tested.
  */
 import { clipBytes } from '../../../../shared/clip'
+import { subtitleOrderOf } from '../../../../shared/languages'
 import type {
   ClipRange,
   DownloadRequest,
   FileInfo,
+  Lang,
   MediaInfo,
   PlaylistInfo,
   ProbeRequest,
@@ -112,16 +114,18 @@ export function defaultPlaylistPreset(settings: Pick<Settings, 'defaultQuality'>
 /** Key of a subtitle chip: language + whether it is an auto caption. */
 export const subtitleKey = (t: Pick<SubtitleTrack, 'lang' | 'auto'>): string => `${t.lang}|${t.auto ? 'a' : 'm'}`
 
-const LANG_PRIORITY = ['tr', 'en']
-
-function langRank(lang: string): number {
+function langRank(lang: string, first: readonly string[]): number {
   const base = lang.toLowerCase().split(/[-_]/)[0]
-  const i = LANG_PRIORITY.indexOf(base)
-  return i < 0 ? LANG_PRIORITY.length : i
+  const i = first.indexOf(base)
+  return i < 0 ? first.length : i
 }
 
-/** tr / en first, manual before auto, then alphabetical; duplicates removed. */
-export function sortSubtitleTracks(tracks: readonly SubtitleTrack[]): SubtitleTrack[] {
+/**
+ * The tracks in the subtitle languages of the interface's language first (subtitleOrderOf: a German window de, then
+ * en; Turkish and English windows tr, then en), manual before auto, then alphabetical; duplicates removed.
+ */
+export function sortSubtitleTracks(tracks: readonly SubtitleTrack[], uiLang: Lang): SubtitleTrack[] {
+  const first = subtitleOrderOf(uiLang)
   const seen = new Set<string>()
   const unique = tracks.filter((t) => {
     const k = subtitleKey(t)
@@ -129,7 +133,7 @@ export function sortSubtitleTracks(tracks: readonly SubtitleTrack[]): SubtitleTr
     seen.add(k)
     return true
   })
-  return unique.sort((a, b) => langRank(a.lang) - langRank(b.lang) || Number(a.auto) - Number(b.auto) || a.lang.localeCompare(b.lang))
+  return unique.sort((a, b) => langRank(a.lang, first) - langRank(b.lang, first) || Number(a.auto) - Number(b.auto) || a.lang.localeCompare(b.lang))
 }
 
 /** Chips selected by default, from the subtitle settings. */

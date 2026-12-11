@@ -33,7 +33,7 @@ const EXTENSION_ORIGIN = chrome.runtime.getURL('')
 async function loadLanguage() {
   try {
     const { appLang } = await chrome.storage.local.get('appLang')
-    I18N.setLang(appLang === 'tr' || appLang === 'en' ? appLang : I18N.browserDefault())
+    I18N.setLang(I18N.has(appLang) ? appLang : I18N.browserDefault())
   } catch {
     /* keep the default */
   }
@@ -43,7 +43,7 @@ const langReady = loadLanguage()
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || !('appLang' in changes)) return
   const next = changes.appLang.newValue
-  I18N.setLang(next === 'tr' || next === 'en' ? next : I18N.browserDefault())
+  I18N.setLang(I18N.has(next) ? next : I18N.browserDefault())
   refreshMenuTitles()
 })
 

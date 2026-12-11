@@ -15,7 +15,7 @@ Windows 10 and 11 (64-bit), about 220 MB · [Try it without installing](https://
 
 > 🇹🇷 **Türkçe:** [Bu sayfanın Türkçesi](#türkçe)
 
-This is the short English version. Every detail is in the Turkish part: [Türkçe](#türkçe). The app and the extension speak Turkish and English and start in the language of your Windows.
+This is the short English version. Every detail is in the Turkish part: [Türkçe](#türkçe). The app, the extension and the website speak Turkish, English, German, Spanish, Indonesian, Italian, Portuguese (Brazil) and Russian; the app starts in the language of your Windows.
 
 ## What it does
 

@@ -4,7 +4,11 @@
  */
 ;(() => {
 
-  const locale = (lang) => (lang === 'en' ? 'en-US' : 'tr-TR')
+  /** The locale of a language of the app (src/shared/languages.ts); Turkish for anything else. */
+  const LOCALES = { tr: 'tr-TR', en: 'en-US', de: 'de-DE', es: 'es-ES', id: 'id-ID', it: 'it-IT', 'pt-BR': 'pt-BR', ru: 'ru-RU' }
+  const locale = (lang) => (Object.prototype.hasOwnProperty.call(LOCALES, lang) ? LOCALES[lang] : 'tr-TR')
+  /** Russian browsers and Windows write the units in Cyrillic, as the app does. */
+  const UNITS = { ru: ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'] }
   const formatters = new Map()
   function nf(lang, digits) {
     const key = `${lang}:${digits}`
@@ -19,7 +23,7 @@
   /** 1288490188 → "1,2 GB" (tr) / "1.2 GB" (en). Binary units, like Windows Explorer. */
   function formatBytes(n, lang) {
     if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) return ''
-    const units = ['B', 'KB', 'MB', 'GB', 'TB']
+    const units = (Object.prototype.hasOwnProperty.call(UNITS, lang) && UNITS[lang]) || ['B', 'KB', 'MB', 'GB', 'TB']
     let v = n
     let i = 0
     while (v >= 1024 && i < units.length - 1) {
@@ -46,10 +50,11 @@
     return `${h ? `${h}:` : ''}${mm}:${String(r).padStart(2, '0')}`
   }
 
+  /** 45.7 → "%45" (tr), "45%" (en), "45 %" (de): where each language puts the sign. */
   function formatPercent(p, lang) {
     if (typeof p !== 'number' || !Number.isFinite(p)) return ''
     const v = Math.max(0, Math.min(100, p))
-    return lang === 'en' ? `${Math.floor(v)}%` : `%${Math.floor(v)}`
+    return new Intl.NumberFormat(locale(lang), { style: 'percent', maximumFractionDigits: 0 }).format(Math.floor(v) / 100)
   }
 
   function isHttpUrl(value) {
@@ -97,7 +102,8 @@
   }
 
   /** Short type badge for a sniffed media candidate: HLS / DASH / MP4 / WEBM / MP3 … */
-  function mediaBadge(c) {
+  /** `words`: { audio, video } in the extension's language, for a file that shows neither its type nor its extension. */
+  function mediaBadge(c, words) {
     if (!c) return ''
     if (c.kind === 'hls') return 'HLS'
     if (c.kind === 'dash') return 'DASH'
@@ -105,7 +111,7 @@
     if (ext) return ext.toUpperCase()
     const mime = (c.mime || '').split('/')[1] || ''
     if (mime) return mime.replace(/^x-/, '').toUpperCase().slice(0, 5)
-    return c.kind === 'audio' ? 'SES' : 'VİDEO'
+    return c.kind === 'audio' ? (words && words.audio) || 'AUDIO' : (words && words.video) || 'VIDEO'
   }
 
   /** "1080p" from a height (the short side for vertical videos is passed in by the caller). */

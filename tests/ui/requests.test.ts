@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS } from '../../src/shared/constants'
-import type { CookieRecord, FileInfo } from '../../src/shared/types'
+import { DEFAULT_SETTINGS, defaultSettingsFor } from '../../src/shared/constants'
+import type { CookieRecord, FileInfo, Lang, SubtitleOptions, SubtitleTrack } from '../../src/shared/types'
 import {
   buildFileRequest,
   buildPlaylistRequests,
@@ -49,9 +49,42 @@ describe('default selection', () => {
 })
 
 describe('subtitles', () => {
-  const tracks = sortSubtitleTracks(info.subtitles)
+  const tracks = sortSubtitleTracks(info.subtitles, 'tr')
   it('orders tr and en first, manual before auto', () => {
     expect(tracks.map(subtitleKey)).toEqual(['tr|m', 'tr|a', 'en|m', 'en|a', 'de|m', 'ja|m'])
+    // An English window keeps the same order, as before 1.0.7.
+    expect(sortSubtitleTracks(info.subtitles, 'en')).toEqual(tracks)
+  })
+  it('puts the tracks of the interface language first, then English', () => {
+    const order = (lang: Lang): string[] => sortSubtitleTracks(info.subtitles, lang).map(subtitleKey)
+    expect(order('de')).toEqual(['de|m', 'en|m', 'en|a', 'ja|m', 'tr|m', 'tr|a'])
+    // Every language: its own (regional ones too, "es-419", "pt-BR"), manual before auto, then English.
+    const many: SubtitleTrack[] = [
+      { lang: 'en', auto: false },
+      { lang: 'tr', auto: false },
+      { lang: 'ja', auto: false },
+      { lang: 'es-419', auto: false },
+      { lang: 'pt-BR', auto: false },
+      { lang: 'pt-PT', auto: false },
+      { lang: 'it', auto: false },
+      { lang: 'en', auto: true },
+      { lang: 'tr', auto: true },
+      { lang: 'de', auto: true },
+      { lang: 'es', auto: true },
+      { lang: 'id', auto: true },
+      { lang: 'it', auto: true },
+      { lang: 'pt', auto: true },
+      { lang: 'ru', auto: true },
+      { lang: 'ru-orig', auto: true }
+    ]
+    const first = (lang: Lang, n: number): string[] => sortSubtitleTracks(many, lang).slice(0, n).map(subtitleKey)
+    expect(first('de', 4)).toEqual(['de|a', 'en|m', 'en|a', 'es-419|m'])
+    expect(first('es', 4)).toEqual(['es-419|m', 'es|a', 'en|m', 'en|a'])
+    expect(first('id', 4)).toEqual(['id|a', 'en|m', 'en|a', 'es-419|m'])
+    expect(first('it', 4)).toEqual(['it|m', 'it|a', 'en|m', 'en|a'])
+    expect(first('pt-BR', 5)).toEqual(['pt-BR|m', 'pt-PT|m', 'pt|a', 'en|m', 'en|a'])
+    expect(first('ru', 4)).toEqual(['ru|a', 'ru-orig|a', 'en|m', 'en|a'])
+    for (const lang of ['tr', 'en'] as const) expect(first(lang, 5)).toEqual(['tr|m', 'tr|a', 'en|m', 'en|a', 'es-419|m'])
   })
   it('pre-selects from settings', () => {
     expect(defaultSubtitleKeys(tracks, { ...DEFAULT_SETTINGS.subtitles, enabled: false })).toEqual([])
@@ -59,6 +92,22 @@ describe('subtitles', () => {
     const autoOnly = tracks.filter((t) => t.auto)
     expect(defaultSubtitleKeys(autoOnly, { enabled: true, langs: ['tr'], embed: true, auto: false })).toEqual([])
     expect(defaultSubtitleKeys(autoOnly, { enabled: true, langs: ['tr'], embed: true, auto: true })).toEqual(['tr|a'])
+  })
+  it('a first start in another language pre-selects its tracks and the English ones (once subtitles are on)', () => {
+    const on = (lang: Lang, auto = false): SubtitleOptions => ({ ...defaultSettingsFor(lang).subtitles, enabled: true, auto })
+    expect(defaultSubtitleKeys(sortSubtitleTracks(info.subtitles, 'de'), on('de'))).toEqual(['de|m', 'en|m'])
+    expect(defaultSubtitleKeys(tracks, on('tr'))).toEqual(['tr|m', 'en|m'])
+    expect(defaultSubtitleKeys(tracks, on('en'))).toEqual(['tr|m', 'en|m'])
+    // Brazilian: the site's "pt-BR" track; YouTube's Portuguese ("pt") only where automatic captions are wanted.
+    const br: SubtitleTrack[] = [
+      { lang: 'en', auto: false },
+      { lang: 'pt-BR', auto: false },
+      { lang: 'pt', auto: true },
+      { lang: 'ru', auto: true }
+    ]
+    expect(defaultSubtitleKeys(sortSubtitleTracks(br, 'pt-BR'), on('pt-BR'))).toEqual(['pt-BR|m', 'en|m'])
+    expect(defaultSubtitleKeys(sortSubtitleTracks(br, 'pt-BR'), on('pt-BR', true))).toEqual(['pt-BR|m', 'pt|a', 'en|m'])
+    expect(defaultSubtitleKeys(sortSubtitleTracks(br, 'ru'), on('ru', true))).toEqual(['ru|a', 'en|m'])
   })
   it('builds SubtitleOptions', () => {
     expect(buildSubtitleOptions([], new Set(['tr|m']), true)).toBeUndefined()

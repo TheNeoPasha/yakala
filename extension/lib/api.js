@@ -343,8 +343,9 @@ async function pingPort(p, withSecret) {
   return res
 }
 
+/** The app's language, as it says it ("tr", "pt-BR"); whether this extension speaks it, lib/i18n.js decides when it is used. */
 async function rememberLanguage(next) {
-  if (next !== 'tr' && next !== 'en') return
+  if (typeof next !== 'string' || !/^[a-z]{2,3}(-[A-Z]{2})?$/.test(next)) return
   try {
     const { appLang } = await chrome.storage.local.get('appLang')
     if (appLang !== next) await chrome.storage.local.set({ appLang: next })

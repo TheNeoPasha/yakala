@@ -1,10 +1,11 @@
 import { Check, Plus } from 'lucide-react'
 import { useState, type ReactElement } from 'react'
+import { subtitleLangsOf } from '../../../../shared/languages'
 import { languageName } from '../../i18n'
 import { useLang, useT } from '../../i18n/useT'
 import { cn } from '../../lib/cn'
 
-const COMMON = ['tr', 'en', 'de', 'fr', 'es', 'it', 'pt', 'ru', 'ar', 'ja', 'ko', 'zh', 'nl', 'az']
+const COMMON = ['tr', 'en', 'de', 'fr', 'es', 'it', 'pt', 'ru', 'ar', 'ja', 'ko', 'zh', 'nl', 'az', 'id']
 const MAX = 20
 
 /** Toggle chips for preferred subtitle languages (order = priority). */
@@ -12,7 +13,8 @@ export function SubtitleLangPicker({ value, onChange }: { value: string[]; onCha
   const lang = useLang()
   const t = useT()
   const [custom, setCustom] = useState('')
-  const all = Array.from(new Set([...value, ...COMMON]))
+  // The interface language's own codes stay offered once untaken ("pt-br" is not among the common ones).
+  const all = Array.from(new Set([...value, ...subtitleLangsOf(lang), ...COMMON]))
   const toggle = (code: string): void => {
     if (value.includes(code)) onChange(value.filter((c) => c !== code))
     else if (value.length < MAX) onChange([...value, code])

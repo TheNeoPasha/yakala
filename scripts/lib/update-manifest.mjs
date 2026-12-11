@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'
 
 // The reader of the app itself (Node takes the TypeScript file as it is): what is signed here and what
 // installed Yakalas believe cannot drift apart.
-const { keyId, loadKey, MANIFEST_FORMAT, openEnvelope, readManifest, SIGNED_PREFIX } = createRequire(import.meta.url)('../../src/main/update/manifest.ts')
+const { keyId, loadKey, MANIFEST_FORMAT, MORE_NOTES, openEnvelope, readManifest, SIGNED_PREFIX } = createRequire(import.meta.url)('../../src/main/update/manifest.ts')
 export { loadKey, readManifest }
 
 export const MANIFEST_FILE = 'yakala-update.json'
@@ -60,13 +60,16 @@ export async function fileDigest(file) {
   return { size, sha256: h.digest('hex') }
 }
 
-/** The payload's bytes: what is signed, byte for byte. Whether the app accepts it, readManifest says. */
+/**
+ * The payload's bytes: what is signed, byte for byte. Whether the app accepts it, readManifest says. The notes are
+ * release-notes.json's: tr and en always, the other languages of the interface when it has them (MORE_NOTES).
+ */
 export function payloadOf({ appId, version, notes, repository, installer, unpacked }) {
   const payload = {
     app: appId,
     version,
     date: notes.date,
-    notes: { tr: notes.tr, en: notes.en },
+    notes: { tr: notes.tr, en: notes.en, ...Object.fromEntries(MORE_NOTES.filter((l) => notes[l] !== undefined).map((l) => [l, notes[l]])) },
     installer: { url: `${repository}/releases/download/v${version}/Yakala-Setup-${version}.exe`, size: installer.size, sha256: installer.sha256, unpacked },
     requires: { windows: notes.windows, ...(notes.from ? { yakala: notes.from } : {}) }
   }

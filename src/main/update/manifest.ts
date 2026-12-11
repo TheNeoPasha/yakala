@@ -22,11 +22,22 @@ export interface TrustedKey {
   publicKey: string
 }
 
+/**
+ * The languages whose notes a release may have besides tr and en (since 1.0.7; src/shared/languages.ts). Yakala 1.0.6
+ * reads tr and en only and leaves the rest alone, so tr and en stay required. A language that is missing is shown in
+ * English; one that is there is checked like tr and en. (No import of the list: Node reads this file as it is, and the
+ * process that signs a release runs nothing but this file and its own: tests/build/update-manifest.test.ts.)
+ */
+export const MORE_NOTES = ['de', 'es', 'id', 'it', 'pt-BR', 'ru'] as const
+
+/** What is new, by language: AppUpdateNotes of src/shared/app-update.ts, written out here for the same reason. */
+export type ReleaseNotes = { tr: string[]; en: string[] } & Partial<Record<(typeof MORE_NOTES)[number], string[]>>
+
 export interface UpdateManifest {
   version: string
   /** The day of the release, YYYY-MM-DD: only shown. */
   date: string
-  notes: { tr: string[]; en: string[] }
+  notes: ReleaseNotes
   installer: { url: string; size: number; sha256: string; unpacked: number }
   /** The Windows build it needs, and the oldest Yakala that can install it by itself. */
   requires: { windows: string; yakala?: string }
@@ -133,7 +144,7 @@ export function readManifest(raw: Uint8Array, keys: readonly TrustedKey[], o: { 
   return {
     version: str(m.version, VERSION, 'version'),
     date: str(m.date, /^\d{4}-\d\d-\d\d$/, 'date'),
-    notes: { tr: notes(n.tr, 'tr'), en: notes(n.en, 'en') },
+    notes: { tr: notes(n.tr, 'tr'), en: notes(n.en, 'en'), ...Object.fromEntries(MORE_NOTES.filter((l) => n[l] !== undefined).map((l) => [l, notes(n[l], l)])) },
     installer: {
       url: httpsUrl(i.url, o.allowLoopback)?.href ?? bad('the address of its installer is not https'),
       size: int(i.size, o.allowLoopback ? 1 : MIN_INSTALLER_BYTES, MAX_INSTALLER_BYTES, 'installer size'),

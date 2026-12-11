@@ -46,6 +46,16 @@
     })
   }
 
+  // The language menu closes like a menu: a click elsewhere or Escape (without this file it closes on its own button).
+  for (const menu of all('[data-langs]')) {
+    document.addEventListener('click', (e) => menu.open && !menu.contains(e.target) && (menu.open = false))
+    menu.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !menu.open) return
+      menu.open = false
+      menu.querySelector('summary').focus()
+    })
+  }
+
   // The live demo takes the picture's place where there is room for the app's smallest window; else the link opens it.
   for (const w of all('[data-window]')) {
     for (const link of [...all('[data-try]', w), ...all('[data-demo-link]')]) {

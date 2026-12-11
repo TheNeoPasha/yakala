@@ -18,6 +18,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { DefaultQuality, Settings } from '../../../../shared/types'
 import { COPYRIGHT, SOURCE_PUBLISHED, SOURCE_URL } from '../../../../shared/constants'
+import { LANGUAGES } from '../../../../shared/languages'
 import { Logo } from '../../components/Logo'
 import { Button } from '../../components/ui/Button'
 import { Select } from '../../components/ui/Controls'
@@ -97,15 +98,8 @@ function GeneralSection(): ReactElement {
   return (
     <Section id="general" title={t.settings.sections.general} icon={<Settings2 />}>
       <Row title={g.language} hint={g.languageHint}>
-        <SegmentedControl
-          value={s.language}
-          onChange={(language) => save({ language })}
-          label={g.language}
-          options={[
-            { value: 'tr', label: 'Türkçe' },
-            { value: 'en', label: 'English' }
-          ]}
-        />
+        {/* Each language by its own name, so that one that cannot be read is still found. */}
+        <Select value={s.language} onValueChange={(language) => save({ language })} label={g.language} options={LANGUAGES.map((l) => ({ value: l.code, label: l.name }))} />
       </Row>
       <Row title={g.theme} hint={g.themeHint}>
         <SegmentedControl

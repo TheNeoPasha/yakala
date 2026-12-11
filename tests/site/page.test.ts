@@ -1,11 +1,12 @@
 /** The HTML of the site as scripts/build-site.mjs makes it from the texts: whole, well linked, and quiet on the network. */
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error no type declarations
-import { renderNotFound, renderPage, rich } from '../../site/page.mjs'
+import { esc, pathOf, renderNotFound, renderPage, rich } from '../../site/page.mjs'
 // @ts-expect-error no type declarations
-import en from '../../site/text/en.mjs'
-// @ts-expect-error no type declarations
-import tr from '../../site/text/tr.mjs'
+import { TEXTS, tr } from '../../site/text/index.mjs'
+
+type Text = typeof tr
+const texts = TEXTS as Text[]
 
 const REPO = 'https://github.com/TheNeoPasha/yakala'
 const SITE = 'https://theneopasha.github.io/yakala/'
@@ -16,7 +17,7 @@ const options = {
   sizeMb: 123,
   download: `${REPO}/releases/latest/download/Yakala-Setup.exe`,
   sums: true,
-  files: { css: 'site-0.css', js: 'site-0.js', fonts: ['a.woff2', 'b.woff2'] }
+  files: { css: 'site-0.css', js: 'site-0.js', fonts: ['a.woff2', 'b.woff2'], cyrillic: 'c.woff2' }
 }
 /** The release from before the site: no constant name, no list of checksums (releaseOf in scripts/build-site.mjs). */
 const first = { version: '1.0.5', sizeMb: 222, download: `${REPO}/releases/download/v1.0.5/Yakala-Setup-1.0.5.exe`, sums: false }
@@ -26,10 +27,14 @@ const page = (text: { lang: string }, release = {}): string => renderPage(text, 
 describe.each(
   [{}, first].flatMap((release) => {
     const { version, sizeMb } = { ...options, ...release }
-    return [
-      { lang: 'tr', version, sizeMb, self: SITE, html: page(tr, release), ids: ['indir', 'ai', 'guvenli-mi', 'gizlilik'] },
-      { lang: 'en', version, sizeMb, self: `${SITE}en/`, html: page(en, release), ids: ['download', 'ai', 'safe', 'privacy'] }
-    ]
+    return texts.map((t) => ({
+      lang: t.lang,
+      version,
+      sizeMb,
+      self: `${SITE}${pathOf(t.lang)}`,
+      html: page(t, release),
+      ids: t.lang === 'tr' ? ['indir', 'ai', 'guvenli-mi', 'gizlilik'] : ['download', 'ai', 'safe', 'privacy']
+    }))
   })
 )('the $lang page for $version', ({ lang, version, sizeMb, self, html, ids: promised }) => {
   it('has one heading of the first level and no gaps below it', () => {
@@ -41,7 +46,8 @@ describe.each(
   it('says what it is, in which language and where', () => {
     expect(html).toContain(`<html lang="${lang}">`)
     expect(html).toContain(`<link rel="canonical" href="${self}">`)
-    expect(all(html, /hreflang="([\w-]+)" href="https/g)).toEqual(['tr', 'en', 'x-default'])
+    expect(all(html, /hreflang="([\w-]+)" href="https/g)).toEqual([...texts.map((t) => t.lang), 'x-default'])
+    expect(all(html, /<link rel="alternate" hreflang="[\w-]+" href="([^"]+)">/g)).toEqual([...texts.map((t) => `${SITE}${pathOf(t.lang)}`), `${SITE}en/`])
     for (const p of ['type', 'site_name', 'locale', 'url', 'title', 'description', 'image', 'image:width', 'image:height', 'image:alt']) {
       expect(html, p).toMatch(new RegExp(`<meta property="og:${p}" content="[^"]+">`))
     }
@@ -51,7 +57,18 @@ describe.each(
     expect(html.replace(/<script type="application\/ld\+json">.*?<\/script>/s, '').replace(/<pre[\s\S]*?<\/pre>/, '')).not.toMatch(/[{}]/)
     expect(html).not.toMatch(/undefined|\[object|>null<|false|\*\*|\]\(/)
     expect(html).toContain(version)
-    expect(html).toContain(`${sizeMb} MB`)
+    expect(html).toMatch(new RegExp(`${sizeMb}(&nbsp;| )(MB|МБ)`))
+  })
+
+  it('leads to every language under its own name, its own marked', () => {
+    const menu = /<details class="langs" data-langs>[\s\S]*?<\/details>/.exec(html)![0]
+    const root = lang === 'tr' ? './' : '../'
+    expect(all(menu, /<a href="([^"]+)"/g)).toEqual(texts.map((t) => `${root}${pathOf(t.lang)}`))
+    expect(all(menu, /hreflang="([\w-]+)" lang=/g)).toEqual(texts.map((t) => t.lang))
+    expect(all(menu, /<a [^>]*>([^<]+)<\/a>/g)).toEqual(texts.map((t) => t.name))
+    expect(all(menu, /hreflang="([\w-]+)"[^>]*aria-current="page"/g)).toEqual([lang])
+    // The Cyrillic letters are loaded first only where the page is written in them.
+    expect(html.includes('assets/c.woff2')).toBe(lang === 'ru')
   })
 
   it('links only to its own parts, its own files and the repository', () => {
@@ -95,7 +112,7 @@ describe('the page is about the release the button gives', () => {
   const button = (html: string): string[] => all(html, /<a class="btn" href="([^"]+)" data-download>/g)
   const answers = (html: string): string[] => all(html, /<details><summary>(.+?)<svg/g)
 
-  it.each([tr, en])('$lang: 1.0.5 gives its own file, and nothing is said about what came later', (t) => {
+  it.each(texts)('$lang: 1.0.5 gives its own file, and nothing is said about what came later', (t) => {
     const html = page(t, first)
     expect(button(html)).toEqual([first.download, first.download])
     expect(html).not.toMatch(/SHA256SUMS|Get-FileHash|data-copy\b/)
@@ -109,7 +126,7 @@ describe('the page is about the release the button gives', () => {
   })
 
   it.each(['1.0.6', '1.0.10', '1.1.0', '2.0.0'])('%s: all of it', (version) => {
-    for (const t of [tr, en]) {
+    for (const t of texts) {
       const html = page(t, { version })
       expect(html).toContain(`${REPO}/releases/latest/download/SHA256SUMS.txt`)
       for (const [title, text] of [t.safe.updates, ...t.privacy.items, ...t.faq.items]) {
@@ -138,11 +155,13 @@ it('keeps together what belongs together, outside of addresses', () => {
   expect(rich('[x](https://a.b/yt-dlp/yt-dlp)')).toBe('<a href="https://a.b/yt-dlp/yt-dlp">x</a>')
 })
 
-it('the page for unknown addresses works at any depth', () => {
-  const html = renderNotFound(tr, en, options) as string
+it('the page for unknown addresses works at any depth, in every language, Turkish and English first', () => {
+  const html = renderNotFound(options) as string
   expect(html).toContain('<meta name="robots" content="noindex">')
-  expect(html).toContain(tr.notFound.title)
-  expect(html).toContain(en.notFound.title)
+  const parts = all(html, /<div lang="([\w-]+)">/g)
+  expect(parts.slice(0, 2)).toEqual(['tr', 'en'])
+  expect([...parts].sort()).toEqual(texts.map((t) => t.lang).sort())
+  for (const t of texts) expect(html, t.lang).toContain(`<div lang="${t.lang}"><h1 class="lost-h">${esc(t.notFound.title)}</h1>`)
   const addresses = all(html, /(?:href|src)="([^"]+)"/g)
   expect(addresses.length).toBeGreaterThan(5)
   for (const a of addresses) expect(a).toMatch(/^\/yakala\//)

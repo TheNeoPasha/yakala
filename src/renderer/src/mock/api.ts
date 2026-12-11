@@ -6,7 +6,7 @@
  * (runs under Node).
  */
 import { AI_APP_IDS, type BridgeTarget } from '../../../shared/ai-setup'
-import { browserFamily, DEFAULT_SETTINGS, EXTENSION_ID, EXTENSIONS_PAGE } from '../../../shared/constants'
+import { browserFamily, DEFAULT_SETTINGS, defaultSettingsFor, EXTENSION_ID, EXTENSIONS_PAGE } from '../../../shared/constants'
 import type {
   AiAppId,
   AiAppLink,
@@ -259,7 +259,8 @@ export function createMockApi(opts: MockOptions = {}): { api: YakalaAPI; control
   let engineBusy: Promise<EngineStatus> | null = null
 
   let settings: Settings = {
-    ...DEFAULT_SETTINGS,
+    // As a first start in the window's language (subtitles in it and in English).
+    ...defaultSettingsFor(opts.settings?.language ?? DEFAULT_SETTINGS.language),
     downloadDir: 'C:\\Users\\Kullanici\\Downloads\\Yakala',
     onboarded: opts.onboarded ?? true,
     ...opts.settings

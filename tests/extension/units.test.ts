@@ -51,7 +51,7 @@ interface UtilApi {
   isHttpUrl(v: string): boolean
   extOf(url: string): string
   fileNameOf(url: string): string
-  mediaBadge(c: { kind: string; url: string; ext?: string; mime?: string }): string
+  mediaBadge(c: { kind: string; url: string; ext?: string; mime?: string }, words?: { audio: string; video: string }): string
   heightLabel(h: number): string
   truncate(s: string, n: number): string
   cleanText(s: string, n?: number): string
@@ -97,11 +97,17 @@ interface LayoutApi {
   placeFromSpot(spot: Spot, r: Rect | null, w: number, h: number, vp: Viewport): Place
 }
 interface I18nApi {
-  STRINGS: { tr: Record<string, string>; en: Record<string, string> }
+  STRINGS: { tr: Record<string, string>; en: Record<string, string> } & Record<string, Record<string, string>>
   t(key: string, vars?: Record<string, unknown>): string
   setLang(l: string): void
+  getLang(): string
+  has(l: unknown): boolean
+  browserDefault(): string
   errorText(code: string): { title: string; body: string }
 }
+
+/** The app's languages (src/shared/languages.ts) and the folders of _locales that hold their texts. */
+const LOCALE_FOLDER: Record<string, string> = { tr: 'tr', en: 'en', de: 'de', es: 'es', id: 'id', it: 'it', 'pt-BR': 'pt_BR', ru: 'ru' }
 
 type FileResult = { type: 'file'; file: { url: string; finalUrl?: string; filename?: string; size?: number; headers?: Record<string, string> } }
 interface ViewApi {
@@ -424,6 +430,15 @@ describe('formatting (lib/util.js)', () => {
     expect(U.formatPercent(45.7, 'tr')).toBe('%45')
     expect(U.formatPercent(45.7, 'en')).toBe('45%')
   })
+  test('and in the other languages of the app, as each writes them', () => {
+    expect(U.formatBytes(1_288_490_188, 'de')).toBe('1,2 GB')
+    expect(U.formatBytes(1_288_490_188, 'pt-BR')).toBe('1,2 GB')
+    expect(U.formatBytes(1_288_490_188, 'ru')).toBe('1,2 ГБ')
+    expect(U.formatPercent(45.7, 'de')).toBe('45\u00a0%')
+    expect(U.formatPercent(45.7, 'id')).toBe('45%')
+    // A language the extension does not know is written like Turkish, as before.
+    expect(U.formatPercent(45.7, 'xx')).toBe('%45')
+  })
   test('URL helpers and labels', () => {
     expect(U.isHttpUrl('https://a.example/x')).toBe(true)
     expect(U.isHttpUrl('javascript:alert(1)')).toBe(false)
@@ -431,6 +446,9 @@ describe('formatting (lib/util.js)', () => {
     expect(U.fileNameOf('https://a.example/d/%C5%9Fark%C4%B1%20%C3%A7%C3%B6p.mp4')).toBe('şarkı çöp.mp4')
     expect(U.mediaBadge({ kind: 'hls', url: 'https://a/x' })).toBe('HLS')
     expect(U.mediaBadge({ kind: 'video', url: 'https://a/x.webm' })).toBe('WEBM')
+    // Neither a type nor an extension: the words of the extension's language.
+    expect(U.mediaBadge({ kind: 'audio', url: 'https://a/x' }, { audio: 'АУДИО', video: 'ВИДЕО' })).toBe('АУДИО')
+    expect(U.mediaBadge({ kind: 'video', url: 'https://a/x' })).toBe('VIDEO')
     expect(U.heightLabel(2160)).toBe('4K')
     expect(U.heightLabel(1080)).toBe('1080p')
     expect(U.truncate('😀😀😀😀', 3)).toBe('😀…') // never cuts a surrogate pair
@@ -673,10 +691,42 @@ describe('strings (lib/i18n.js)', () => {
     expect(locale('en').downloadTip?.message).toBe(en.downloadTip)
   })
 
-  test('Turkish and English have exactly the same keys, none empty', () => {
-    const { tr, en } = I18N.STRINGS
-    expect(Object.keys(en).sort()).toEqual(Object.keys(tr).sort())
-    for (const [k, v] of [...Object.entries(tr), ...Object.entries(en)]) expect(v.trim(), k).not.toBe('')
+  test('every language has exactly the Turkish keys, none empty', () => {
+    const { tr } = I18N.STRINGS
+    expect(Object.keys(I18N.STRINGS).sort()).toEqual(Object.keys(LOCALE_FOLDER).sort())
+    for (const [lang, strings] of Object.entries(I18N.STRINGS)) {
+      expect(Object.keys(strings).sort(), lang).toEqual(Object.keys(tr).sort())
+      for (const [k, v] of Object.entries(strings)) expect(v.trim(), `${lang} ${k}`).not.toBe('')
+      if (lang !== 'en') expect(strings, lang).not.toBe(I18N.STRINGS.en)
+    }
+  })
+
+  test('_locales has a folder for every language, with the pill’s tooltip of lib/i18n.js', () => {
+    const locale = (l: string): Record<string, { message: string }> => JSON.parse(readFileSync(join(EXT, '_locales', l, 'messages.json'), 'utf8'))
+    expect(readdirSync(join(EXT, '_locales')).sort()).toEqual(Object.values(LOCALE_FOLDER).sort())
+    for (const [lang, folder] of Object.entries(LOCALE_FOLDER)) {
+      const m = locale(folder)
+      expect(Object.keys(m).sort(), lang).toEqual(Object.keys(locale('en')).sort())
+      expect(m.downloadTip.message, lang).toBe(I18N.STRINGS[lang].downloadTip)
+    }
+  })
+
+  test('it speaks the app’s language, else the browser’s, else English', () => {
+    const chrome = g.chrome as { i18n: { getUILanguage: () => string } }
+    const before = chrome.i18n.getUILanguage
+    try {
+      const pick = (ui: string): string => ((chrome.i18n.getUILanguage = () => ui), I18N.browserDefault())
+      expect(['tr', 'de-AT', 'es-419', 'it-CH', 'pt-PT', 'pt-BR', 'ru', 'id', 'in', 'en-GB', 'fr', 'zh-CN'].map(pick)).toEqual(['tr', 'de', 'es', 'it', 'pt-BR', 'pt-BR', 'ru', 'id', 'id', 'en', 'en', 'en'])
+    } finally {
+      chrome.i18n.getUILanguage = before
+    }
+    expect([I18N.has('pt-BR'), I18N.has('fr'), I18N.has('constructor'), I18N.has(undefined)]).toEqual([true, false, false, false])
+    I18N.setLang('tr')
+    I18N.setLang('fr')
+    expect(I18N.getLang()).toBe('tr')
+    I18N.setLang('ru')
+    expect(I18N.getLang()).toBe('ru')
+    I18N.setLang('tr')
   })
 
   test('every user-facing error code has a title and a body', () => {
@@ -716,6 +766,13 @@ describe('strings (lib/i18n.js)', () => {
     const { en: appEn } = await import('../../src/renderer/src/i18n/en')
     expect(I18N.STRINGS.tr.badgeCompat).toBe(appTr.add.compatible)
     expect(I18N.STRINGS.en.badgeCompat).toBe(appEn.add.compatible)
+    const { dicts } = await import('../../src/renderer/src/i18n')
+    for (const [lang, app] of Object.entries(dicts)) {
+      expect(I18N.STRINGS[lang].badgeCompat, lang).toBe(app.add.compatible)
+      // The Lossless chip's tooltip is the app's.
+      expect(I18N.STRINGS[lang].badgeLosslessTip, lang).toBe(app.row.losslessTip)
+      expect(`${I18N.STRINGS[lang]['err.link-expired.title']}.`, lang).toBe(app.errors['link-expired'].title)
+    }
   })
 
   test('a link that no longer works: the title of the app, and neither of the two reasons is claimed to be the one', async () => {
@@ -735,9 +792,11 @@ describe('strings (lib/i18n.js)', () => {
   test('a finished video that lacks pieces: what that means, in the words of the app', async () => {
     const { tr: appTr } = await import('../../src/renderer/src/i18n/tr')
     const { en: appEn } = await import('../../src/renderer/src/i18n/en')
+    const { dicts } = await import('../../src/renderer/src/i18n')
     for (const [ext, app] of [
       [I18N.STRINGS.tr, appTr],
-      [I18N.STRINGS.en, appEn]
+      [I18N.STRINGS.en, appEn],
+      ...Object.entries(dicts).map(([lang, d]) => [I18N.STRINGS[lang], d] as const)
     ] as const) {
       expect(ext.popupMissingTipOne).toBe(app.row.missingPiecesTip(1))
       expect(ext.popupMissingTip).toBe(app.row.missingPiecesTip(2))

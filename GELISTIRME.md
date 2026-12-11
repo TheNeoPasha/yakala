@@ -19,7 +19,7 @@ Bu dosya Yakala'yı kaynak kodundan derlemek, test etmek ve geliştirmek isteyen
 | `docs/` | Mimari ve protokol belgeleri |
 | `build/`, `resources/` | Uygulama ve tepsi simgeleri, kurulum programına eklenenler (`build/installer.nsh`), yt-dlp'nin indirdiği her dosyayı denetleyen küçük yt-dlp eklentisi (`resources/plugins/`), imzalı Firefox eklentisinin yeri (`resources/extension-firefox/`) |
 | `engines.lock.json` | Kurulumla dağıtılan video motorlarının (yt-dlp, FFmpeg, deno) sabit sürümleri ve SHA-256 değerleri |
-| `update-keys.json`, `release-notes.json` | Yakala'nın kendi güncellemeleri için: imzayı denetleyen genel anahtarlar (gizli bir şey yok) ve sürümün iki dildeki yenilikleri. İkisi de uygulamaya derlenir |
+| `update-keys.json`, `release-notes.json` | Yakala'nın kendi güncellemeleri için: imzayı denetleyen genel anahtarlar (gizli bir şey yok) ve sürümün yenilikleri (Türkçe ve İngilizce her zaman, diğer diller istersen). İkisi de uygulamaya derlenir |
 | `package.json`, `package-lock.json` | Kullanılan npm paketleri. `package-lock.json` hepsinin birebir sürümünü ve özetini tutar, `npm ci` bunları kurar |
 | `LICENSE` | GPL-3.0 lisans metni |
 
@@ -79,7 +79,7 @@ PowerShell ya da VS Code'un terminali "running scripts is disabled on this syste
 | `npm run licenses` | Lisans klasörünü yeniler (`npm run fetch-bin` ve `npm run dist` bunu kendisi yapar) |
 | `node scripts\smoke-app.mjs --build --probe "<link>" --download "<link>#<kalite>"` | Gerçek uygulamayı ayrı bir profille açar (kurulu Yakala'ya dokunmaz), linki okur, videoyu indirir ve ekran görüntüsü alır. `<link>` yerine videonun adresini tırnak içinde yaz, yoksa Komut İstemi adresi `&` işaretinden böler. `#<kalite>` isteğe bağlıdır (ör. `#compat-best`). Önce `npx install-electron` gerekir |
 | `npm run site -- --offline --serve` | Web sitesini canlı demosuyla üretir ve http://localhost:5175/yakala/ adresinde gösterir. `--offline` sürüm numarasını `package.json`'dan alır: yeni sürümle gelen soruları ve notları görmek için önce sürümü artır. `--offline` yazmazsan numara ve boyut GitHub'daki son sürümden gelir, yayımlanan site hep öyle üretilir |
-| `npm run site:pictures` | README'nin ve sitenin resimlerini ve kısa filmini, Türkçe ve İngilizce, örnek verilerle yeniden çeker (bir buçuk dakika sürer). `npx playwright install chromium`, eklentinin resmi için bir de `npm run fetch-bin` gerekir. `-- pencere`, `-- film`, `-- eklenti` ya da `-- baglanti` yalnızca o türü çeker |
+| `npm run site:pictures` | README'nin ve sitenin resimlerini ve kısa filmini, sitenin her dilinde, örnek verilerle yeniden çeker (dil başına bir dakika kadar sürer). `npx playwright install chromium`, eklentinin resmi için bir de `npm run fetch-bin` gerekir. `-- pencere`, `-- film`, `-- eklenti` ya da `-- baglanti` yalnızca o türü, `-- --lang=de,ru` yalnızca o dillerin resimlerini çeker |
 | `npm run mcpb` | MCP köprüsünü tek dosya yapar (`out\mcpb\Yakala.mcpb`) ve yanına resmî MCP kaydının dosyasını yazar (`server.json`). Denemek içindir, sürüme konan paketi `npm run yayin` üretir |
 
 ### Sürüm çıkarırken kullanılan komutlar
@@ -167,6 +167,7 @@ Yakala'nın değiştirilmiş bir sürümünü kendi hesabından yayımlayacaksan
 3. **Yenilikleri yaz.** `release-notes.json` dosyasındaki cümleleri Yakala'yı güncelleyen herkes görür. Dosyayı bir metin düzenleyicisiyle aç:
    - `version`: yeni numara. `date`: yayımlayacağın gün, `2026-12-15` biçiminde.
    - `tr` ve `en`: aynı yenilikler iki dilde, aynı sayıda. Dil başına en çok 12 cümle, cümle başına en çok 300 karakter. Kullanıcıya seslen, artık ne yapabildiğini ya da neyin düzeldiğini anlat.
+   - `de`, `es`, `id`, `it`, `pt-BR`, `ru` (isteğe bağlı): aynı yenilikler Almanca, İspanyolca, Endonezce, İtalyanca, Portekizce (Brezilya) ve Rusça. Yazmadığın dilde Yakala İngilizcesini gösterir. 1.0.6 yalnızca `tr` ve `en`'i okur, onun için bu ikisi her zaman gerekir. Sekiz dilin hepsi birden güncelleme dosyasını 64 KB'tan büyük yapmamalı; büyük olursa `npm run update:sign` bunu söyler ve imzalamaz.
    - `windows`: olduğu gibi kalır. Yakala'nın çalıştığı en eski Windows'tur.
 
    Tırnak ya da virgül eksik kalırsa 6. adımdaki testler bunu söyler. Geliştiriciler için olan [Sürüm geçmişi](#sürüm-geçmişi) bölümünde de bu sürümün maddesi bulunmalı.
@@ -191,7 +192,7 @@ Yakala'nın değiştirilmiş bir sürümünü kendi hesabından yayımlayacaksan
 
    Çekmek bir buçuk dakika sürer. Sonra `site\img` klasöründeki her resme tek tek bak: hiçbirinde gerçek bir video, kanal, kişi, dosya adı ya da klasör yolu olmamalı. Kısa filmler her çekimde birkaç kare, eklentinin resimleri de gözle görülmeyecek kadar değişebilir. Görünen bir fark yoksa eskilerini geri al: `git checkout -- site/img`.
 
-   `README.md`, `README.en.md`, `site/text/tr.mjs` ve `site/text/en.mjs` dosyalarını da oku. Yazdıkları bu sürüm için doğru mu? Çabuk eskiyen yerler: hangi yapay zekâ uygulamalarının desteklendiği, Yakala'nın neleri yapamadığı, Firefox ve kurulumun boyutu. Siteyi `npm run site -- --offline --serve` ile http://localhost:5175/yakala/ adresinde görürsün, Ctrl+C durdurur.
+   `README.md`, `README.en.md` ve `site/text` içindeki dosyaları da oku (her dilin bir dosyası var). Yazdıkları bu sürüm için doğru mu? Çabuk eskiyen yerler: hangi yapay zekâ uygulamalarının desteklendiği, Yakala'nın neleri yapamadığı, Firefox ve kurulumun boyutu. Siteyi `npm run site -- --offline --serve` ile http://localhost:5175/yakala/ adresinde görürsün, Ctrl+C durdurur.
 6. **Testleri çalıştır.**
 
    ```
@@ -278,7 +279,7 @@ Yakala'nın değiştirilmiş bir sürümünü kendi hesabından yayımlayacaksan
     git push
     ```
 
-    Bu ilk imzalı eklentiyse `git add`'den önce bir iş daha var: `README.md`, `README.en.md`, `site/text/tr.mjs` ve `site/text/en.mjs` Firefox sürümünün yakında çıkacağını söylüyor. Bu cümleyi çıkar ve yerine Firefox'un da desteklendiğini yaz. Eski cümle kaldıkça `npm test` hata verir.
+    Bu ilk imzalı eklentiyse `git add`'den önce bir iş daha var: `README.md`, `README.en.md` ve `site/text` içindeki her dilin dosyası Firefox sürümünün yakında çıkacağını söylüyor. Bu cümleyi çıkar ve yerine Firefox'un da desteklendiğini yaz (`tests/site/text.test.ts` her dilin cümlesini biliyor, oradan da çıkar). Eski cümle kaldıkça `npm test` hata verir.
 15. **Siteyi yenile.** GitHub'da **Actions → Site → Run workflow**. Dal (**Branch**) `main` kalsın, yeşil **Run workflow** düğmesine bas. Birkaç dakika sonra yeşil işaret çıkar ve https://theneopasha.github.io/yakala/ yeni numarayı gösterir. Kırmızı işaret çıkarsa üstüne basıp son satırları oku: sürümde `Yakala-Setup.exe` ya da `SHA256SUMS.txt` yoksa site üretilmez. Sitenin yazıları yayımlanmış son sürümü anlatır, resimleri ve demosu `main` dalındaki arayüzü gösterir. Bu yüzden önce sürüm, sonra site gelir.
 16. **Özel yedeği sakla.** `Paketler\Yakala-1.0.6-Gelistirme-OZEL-YEDEK.zip` yalnızca senin içindir, hiçbir yere yükleme ([Yedekleme](#yedekleme-bakımcılar-için)).
 
@@ -465,7 +466,7 @@ Bir kez yapılacaklar (GitHub'da, depo sahibinin hesabıyla):
 
 Resimler `site/img/` içindedir ve depoda durur. Onları elle çekme: `npm run site:pictures` hepsini aynı örnek verilerle yeniden üretir. Ekran görüntüsünde gerçek bir video, kanal, kişi ya da başka bir ürünün simgesi olmaz.
 
-Sitedeki bir soru ya da not yeni bir sürümle gelen bir şeyi anlatıyorsa sonuna o sürümü yaz (`site/text/tr.mjs` ve `en.mjs`: `['…', '…', '1.0.6']`). Daha eski bir sürüm için üretilen site o maddeyi göstermez.
+Sitedeki bir soru ya da not yeni bir sürümle gelen bir şeyi anlatıyorsa sonuna o sürümü yaz (`site/text` içindeki her dilin dosyasında: `['…', '…', '1.0.6']`). Daha eski bir sürüm için üretilen site o maddeyi göstermez.
 
 ## MCP kaydı
 
@@ -527,6 +528,11 @@ Sunucuları kendi bilgisayarında başlatıp araç listesini okuyan dizinlere Ya
 
 ## Sürüm geçmişi
 
+- **1.0.7:**
+  - **Sekiz dil:** Uygulama, tarayıcı eklentisi, site ve yapay zekâ paketi Almanca, İspanyolca, İtalyanca, Portekizce (Brezilya), Rusça ve Endonezce de konuşuyor (`src/renderer/src/i18n/`, `extension/_locales/`, `site/text/`, `src/shared/languages.ts`). Yakala ilk açılışta Windows'un dilini seçiyor, Ayarlar'da dil artık bir liste. Çevirileri her dil için ayrı bir gözden geçirme düzeltti, ama ana dili olan biri okumadı: neye bakılacağı `docs/translations.md` dosyasında.
+  - **Güncelleme dosyasındaki yenilikler:** Türkçe ve İngilizceden başka diller isteğe bağlı (`MORE_NOTES`, `src/main/update/manifest.ts`). 1.0.6 yalnızca o ikisini okuduğu için 1.0.7'nin dosyasını da kabul ediyor.
+  - **Altyazılar:** Yeni dillerde altyazı seçimi arayüzün dilini izliyor (`src/shared/languages.ts`, `src/main/engine/ytdlp/qualities.ts`).
+  - **Claude köprüsü 1.5.0:** Pencerenin düğme adlarını her dilde biliyor.
 - **1.0.6:**
   - **Yakala kendini güncelliyor:** Yeni sürümü açıldıktan biraz sonra ve günde bir kez GitHub'dan öğreniyor, yenilikleri gösteriyor ve **Güncelle**'ye basılınca indirip kuruyor (`src/main/update/`). Güncelleme dosyası projenin Ed25519 anahtarıyla imzalı. Anahtarları `npm run update:key` yapıyor, yedek anahtar USB bellekte ya da kilitli olarak bir bulut klasöründe duruyor. Süren indirmeler bekleniyor ya da duraklatılıp güncellemeden sonra sürdürülüyor. Yakala kapanmadan hemen önce kurulum dosyasına ve boş yere bir daha bakılıyor. Kurulum başlamazsa Yakala kendini yeniden açıyor ve bunu söylüyor. Açık bir yapay zekâ oturumu yüzünden `%TEMP%` içinde kalan eski sürümü sonradan siliyor.
   - **Videonun bir kısmı:** Kalite penceresindeki **Bir kısmını indir** yalnızca yazılan aralığı ya da seçilen bölümü kaydediyor (`src/main/engine/ytdlp/clip/`). Gereken parçaları yt-dlp indiriyor, sonra tek bir ffmpeg komutu kısmı yeniden kodlamadan kesiyor. Her kesim kaynağıyla karşılaştırılıyor. Tutmayan bir kesim dosya olarak kalmıyor, indirme nedenini söyleyip başarısız oluyor. Videoyu parça parça vermeyen sitelerde önce tamamı iniyor. Pencere bunu önceden söylemediyse bu en fazla 1 GB'lık, bir programın isteğinde en fazla 300 MB'lık bir videoda oluyor. Daha büyüğü `no-parts` hatası veriyor. Videonun tamamını indiren yt-dlp komutlarını bu özellik değiştirmedi (`tests/engine/whole-video.test.ts`). Ayrıntısı `docs/specs/engine-media.md` dosyasının 2c bölümünde.

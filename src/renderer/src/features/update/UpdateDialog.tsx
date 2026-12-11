@@ -16,7 +16,9 @@ import { updates, useAppUpdate, useUpdateUi } from './store'
 
 function Notes({ release }: { release: AppRelease }): ReactElement {
   const t = useT().update
-  const notes = release.notes[useLang()]
+  // A release may have no notes in the newer languages of the interface: then the English ones.
+  const lang = useLang()
+  const notes = release.notes[lang] ?? release.notes.en
   return (
     <div>
       <p className="text-13 font-semibold text-fg">{t.dialog.list}</p>

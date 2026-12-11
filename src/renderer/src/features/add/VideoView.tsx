@@ -105,7 +105,7 @@ export function VideoView({ info, ctx, submitRef, onDone, top }: VideoViewProps)
   const settings = useData((s) => s.settings)
   const videoOpts = useMemo(() => info.qualities.filter((q) => q.kind !== 'audio'), [info])
   const audioOpts = useMemo(() => info.qualities.filter((q) => q.kind === 'audio'), [info])
-  const tracks = useMemo(() => sortSubtitleTracks(info.subtitles), [info])
+  const tracks = useMemo(() => sortSubtitleTracks(info.subtitles, settings.language), [info, settings.language])
   // Follows the current default (the badge moves after "Varsayılan yap"); the selection does not.
   const pick = useMemo(() => pickDefaultQuality(info, settings), [info, settings])
 

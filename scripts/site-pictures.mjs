@@ -1,16 +1,18 @@
 /**
- * Makes every picture of the README and the site anew, in Turkish and English (npm run site:pictures):
+ * Makes every picture of the README and the site anew, in each language of the site (npm run site:pictures):
  *
  *   site/img/pencere-<lang>-<theme>.webp   the main window (and .1x.webp at half the size)
  *   site/img/film-<lang>.webp              the short film (and .still.webp, its first picture)
  *   site/img/eklenti-<lang>-<theme>.webp   the browser extension on a sample page
  *   site/og-<lang>.png                     what a shared link shows; site/github.png for the repository's settings
- *   site/img/dugme-<lang>.png              the download button of the README
+ *   site/img/dugme-<lang>.png              the download button of the README (Turkish and English: the READMEs')
+ *
+ * <lang> is the language's part of addresses (slugOf in site/page.mjs: tr, en, de, pt-br …).
  *
  * Everything in them is the real interface with made-up data (src/renderer/src/mock/showcase.ts), filmed in
  * Playwright's Chromium from a local server. Nothing from this computer gets into a picture, and nothing goes
  * online. Run it when the interface has visibly changed, look at every picture, then commit them.
- * `-- pencere` (or film, eklenti, baglanti) makes only that kind.
+ * `-- pencere` (or film, eklenti, baglanti) makes only that kind; `-- --lang=de,ru` only those languages' pictures.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
@@ -19,14 +21,19 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import sharp from 'sharp'
-import en from '../site/text/en.mjs'
-import tr from '../site/text/tr.mjs'
+import { slugOf } from '../site/page.mjs'
+import { TEXTS } from '../site/text/index.mjs'
 import { buildSite, thisRelease } from './build-site.mjs'
 import { addressesOf, serveSite } from './lib/site.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const img = join(root, 'site', 'img')
-const LANGS = ['tr', 'en']
+/** The site's languages, Turkish and English first (they are the READMEs'), as the demo's ?lang= names them. */
+const ALL_LANGS = TEXTS.map((t) => t.lang).sort((a, b) => (['tr', 'en'].indexOf(a) >>> 0) - (['tr', 'en'].indexOf(b) >>> 0))
+/** The languages this run makes pictures of (makePictures' `langs`). */
+let LANGS = ALL_LANGS
+/** The locale Chromium is started in: the page's numbers and dates are the app's own anyway. */
+const LOCALE = { tr: 'tr-TR', en: 'en-US', de: 'de-DE', es: 'es-ES', id: 'id-ID', it: 'it-IT', 'pt-BR': 'pt-BR', ru: 'ru-RU' }
 const THEMES = ['dark', 'light']
 const KINDS = ['pencere', 'film', 'eklenti', 'baglanti']
 /** When every picture is taken, so that the rows say "9 dk önce" and "dün" in every run. */
@@ -73,7 +80,7 @@ async function openPage(browser, o, errors) {
 
 /** The demo without its note: the app's window alone. */
 async function openDemo(browser, url, { lang, theme, width, height, scale }, errors) {
-  const page = await openPage(browser, { viewport: { width, height }, colorScheme: theme, deviceScaleFactor: scale, locale: lang === 'tr' ? 'tr-TR' : 'en-US' }, errors)
+  const page = await openPage(browser, { viewport: { width, height }, colorScheme: theme, deviceScaleFactor: scale, locale: LOCALE[lang] ?? 'en-US' }, errors)
   await page.clock.install({ time: TIME })
   await page.clock.setFixedTime(TIME) // it stays that moment however long the page takes to load
   await page.goto(`${url}demo/?lang=${lang}&theme=${theme}&freeze=1&latency=700`)
@@ -147,8 +154,8 @@ async function windows(browser, url, errors) {
       const move = await holdTime(page)
       for (let ms = 0; ms < 1000; ms += 100) await move(100)
       const png = await page.screenshot({ animations: 'allow' })
-      await windowPicture(png, join(img, `pencere-${lang}-${theme}.webp`), theme, 2360)
-      await windowPicture(png, join(img, `pencere-${lang}-${theme}.1x.webp`), theme, 1180)
+      await windowPicture(png, join(img, `pencere-${slugOf(lang)}-${theme}.webp`), theme, 2360)
+      await windowPicture(png, join(img, `pencere-${slugOf(lang)}-${theme}.1x.webp`), theme, 1180)
       await page.close()
     }
   }
@@ -211,6 +218,8 @@ async function film(browser, url, lang, errors) {
   }
   const firstRow = () => page.locator('[role=row]').first().getAttribute('data-status')
   const dialog = page.getByRole('dialog')
+  // The window's own word for its Download button, in the language it is filmed in.
+  const download = await page.evaluate(() => window.__yakalaMock.words().add.download)
 
   await roll(700, { to: { x: 420, y: 74 } })
   await click()
@@ -226,7 +235,7 @@ async function film(browser, url, lang, errors) {
   await roll(650, { to: await spot(dialog.getByRole('radio').filter({ hasText: 'H.264' }).first()) })
   await click()
   await roll(800)
-  await roll(600, { to: await spot(dialog.getByRole('button', { name: lang === 'tr' ? 'İndir' : 'Download', exact: true })) })
+  await roll(600, { to: await spot(dialog.getByRole('button', { name: download, exact: true })) })
   await roll(160)
   await click()
   await roll(500)
@@ -241,13 +250,13 @@ async function film(browser, url, lang, errors) {
   await roll(1900)
   await page.close()
 
-  const file = join(img, `film-${lang}.webp`)
+  const file = join(img, `film-${slugOf(lang)}.webp`)
   await sharp(pictures, { join: { animated: true } }).webp({ quality: 75, effort: 5, smartSubsample: true, loop: 0, delay: delays }).toFile(file)
   done(file)
-  const still = join(img, `film-${lang}.still.webp`)
+  const still = join(img, `film-${slugOf(lang)}.still.webp`)
   await sharp(pictures[0]).webp({ quality: 80, effort: 6 }).toFile(still)
   done(still)
-  console.log(`[pictures] film-${lang}: ${delays.reduce((a, b) => a + b, 0) / 1000} s, ${pictures.length} pictures`)
+  console.log(`[pictures] film-${slugOf(lang)}: ${delays.reduce((a, b) => a + b, 0) / 1000} s, ${pictures.length} pictures`)
 }
 
 /** What links to the site and the repository show, and the README's button: drawn with the site's own files. */
@@ -274,17 +283,18 @@ async function links(browser, url, errors) {
     await page.close()
   }
   const card = (title, text, lang) =>
-    `<div class="t"><div class="b"><img src="./favicon.svg" width="46" height="46">Yakala</div><h1>${title}${mark}</h1><p>${text}</p></div><img class="w" src="./img/pencere-${lang}-dark.webp">`
+    `<div class="t"><div class="b"><img src="./favicon.svg" width="46" height="46">Yakala</div><h1>${title}${mark}</h1><p>${text}</p></div><img class="w" src="./img/pencere-${slugOf(lang)}-dark.webp">`
   const css = `body{background:#0b0b10;color:#f4f4f6}
 .t{position:absolute;left:64px;top:56px}.b{display:flex;align-items:center;gap:14px;font-size:30px;font-weight:620;letter-spacing:-.02em}
 h1{margin-top:34px;max-width:none;font-size:92px;line-height:.98;font-weight:680;letter-spacing:-.05em}h1 svg{width:.5em;height:.62em;margin-left:.1em;vertical-align:-.02em;overflow:visible}
 p{margin-top:22px;font-size:27px;line-height:1.4;color:#a1a1aa}.w{position:absolute;left:64px;top:392px;width:1072px;height:auto;max-width:none}`
-  for (const [t, title] of [
-    [tr, 'Gördüğün<br>videoyu yakala'],
-    [en, 'See a video,<br>catch it']
-  ]) {
-    const text = t.lang === 'tr' ? 'Windows için ücretsiz, açık kaynak video indirici' : 'A free, open-source video downloader for Windows'
-    await draw({ width: 1200, height: 630, css, body: card(title, text, t.lang), file: join(root, 'site', `og-${t.lang}.png`) })
+  const text = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
+  for (const t of TEXTS.filter((x) => LANGS.includes(x.lang))) {
+    // The headline of the page in two lines (the Turkish one breaks after its first word), and the line under it.
+    const title = t.lang === 'tr' ? 'Gördüğün<br>videoyu yakala' : `${text(t.hero.line1)}<br>${text(t.hero.line2)}`
+    await draw({ width: 1200, height: 630, css, body: card(title, text(t.meta.card), t.lang), file: join(root, 'site', `og-${slugOf(t.lang)}.png`) })
+    // The buttons are the READMEs', which are in Turkish and English.
+    if (t.lang !== 'tr' && t.lang !== 'en') continue
     const label = t.lang === 'tr' ? 'Windows için indir' : 'Download for Windows'
     const width = t.lang === 'tr' ? 252 : 284
     await draw({
@@ -297,6 +307,7 @@ p{margin-top:22px;font-size:27px;line-height:1.4;color:#a1a1aa}.w{position:absol
       file: join(img, `dugme-${t.lang}.png`)
     })
   }
+  if (!LANGS.includes('tr')) return
   await draw({
     width: 1280,
     height: 640,
@@ -311,25 +322,28 @@ async function extension(tmp) {
   // Vitest's caches stay out of node_modules, which another folder of the project may be using at this moment.
   const r = spawnSync(process.execPath, [join(root, 'node_modules', 'vitest', 'vitest.mjs'), 'run', '--fsModuleCachePath=test-output/.fsm', '--cache=false', 'tests/site/extension-picture.test.ts'], {
     cwd: root,
-    env: { ...process.env, YAKALA_PICTURES: tmp },
+    env: { ...process.env, YAKALA_PICTURES: tmp, YAKALA_PICTURE_LANGS: LANGS.join(',') },
     stdio: 'inherit',
     windowsHide: true
   })
   if (r.status !== 0) throw new Error('the pictures of the extension could not be taken (see above)')
-  if (!existsSync(join(tmp, 'eklenti-tr-dark.png')))
+  if (!existsSync(join(tmp, `eklenti-${slugOf(LANGS[0])}-dark.png`)))
     throw new Error("the pictures of the extension were skipped: Playwright's Chromium (npx playwright install chromium) or ffmpeg (npm run fetch-bin) is missing")
   for (const lang of LANGS) {
     for (const theme of THEMES) {
-      const file = join(img, `eklenti-${lang}-${theme}.webp`)
-      await sharp(join(tmp, `eklenti-${lang}-${theme}.png`)).webp({ quality: 80, effort: 6, smartSubsample: true }).toFile(file)
+      const file = join(img, `eklenti-${slugOf(lang)}-${theme}.webp`)
+      await sharp(join(tmp, `eklenti-${slugOf(lang)}-${theme}.png`)).webp({ quality: 80, effort: 6, smartSubsample: true }).toFile(file)
       done(file)
     }
   }
 }
 
-/** @param {{ only?: string, vite?: object }} o */
-export async function makePictures({ only = '', vite } = {}) {
+/** @param {{ only?: string, langs?: string[], vite?: object }} o */
+export async function makePictures({ only = '', langs = ALL_LANGS, vite } = {}) {
   if (only && !KINDS.includes(only)) throw new Error(`there is no kind "${only}", only ${KINDS.join(', ')}`)
+  const unknown = langs.filter((l) => !ALL_LANGS.includes(l))
+  if (unknown.length || !langs.length) throw new Error(`no such language: ${unknown.join(', ')} (there are ${ALL_LANGS.join(', ')})`)
+  LANGS = ALL_LANGS.filter((l) => langs.includes(l))
   const wanted = (kind) => !only || kind === only
   mkdirSync(img, { recursive: true })
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
@@ -357,6 +371,8 @@ export async function makePictures({ only = '', vite } = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  await makePictures({ only: process.argv[2] })
+  const args = process.argv.slice(2)
+  const langs = args.find((a) => a.startsWith('--lang='))?.slice('--lang='.length).split(',')
+  await makePictures({ only: args.find((a) => !a.startsWith('--')), ...(langs ? { langs } : {}) })
   console.log('[pictures] look at every one of them before committing: no real video, channel, person, file name or path may be in them')
 }

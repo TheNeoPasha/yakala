@@ -7,12 +7,17 @@ import { existsSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { en as appEn } from '../../src/renderer/src/i18n/en'
-import { tr as appTr } from '../../src/renderer/src/i18n/tr'
+import { dicts } from '../../src/renderer/src/i18n'
+import { CHAPTERS } from '../../src/renderer/src/mock/showcase'
+import { LANGS } from '../../src/shared/languages'
 // @ts-expect-error no type declarations
 import { buildSite, thisRelease } from '../../scripts/build-site.mjs'
 // @ts-expect-error no type declarations
 import { serveSite } from '../../scripts/lib/site.mjs'
+// @ts-expect-error no type declarations
+import { pathOf } from '../../site/page.mjs'
+// @ts-expect-error no type declarations
+import { TEXTS } from '../../site/text/index.mjs'
 
 const root = resolve(__dirname, '..', '..')
 const out = join(root, 'test-output', `site-e2e-${process.pid}`)
@@ -56,11 +61,10 @@ const paste = (page: Page, link: string): Promise<unknown> =>
     document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
   }`)
 
-/** The demo in each language, with the app's own words. */
-const demos = [
-  { lang: 'tr', t: appTr, part: ['Dalgalar', '1:20–1:50'] },
-  { lang: 'en', t: appEn, part: ['The waves', '1:20–1:50'] }
-]
+/** The demo in each language, with the app's own words: its third chapter runs from 1:20 to 1:50. */
+const demos = LANGS.map((lang) => ({ lang, t: dicts[lang], part: [CHAPTERS[lang][2], '1:20–1:50'] }))
+/** The site's pages, from its root: '' (Turkish), 'en/', 'pt-br/' … */
+const pages = (TEXTS as { lang: string; name: string }[]).map((t) => ({ path: pathOf(t.lang) as string, ...t }))
 
 describe.skipIf(!hasChromium)('the site in a browser', () => {
   beforeAll(async () => {
@@ -74,7 +78,11 @@ describe.skipIf(!hasChromium)('the site in a browser', () => {
     rmSync(out, { recursive: true, force: true })
   })
 
-  it.each(['', 'en/', 'demo/', 'demo/?lang=en'].flatMap((path) => (['dark', 'light'] as const).map((colorScheme) => ({ path, colorScheme }))))(
+  it.each(
+    [...pages.map((p) => p.path), 'demo/', ...LANGS.filter((l) => l !== 'tr').map((l) => `demo/?lang=${l}`)].flatMap((path) =>
+      (['dark', 'light'] as const).map((colorScheme) => ({ path, colorScheme }))
+    )
+  )(
     '/$path, $colorScheme: quiet, and as wide as the window',
     async ({ path, colorScheme }) => {
       const { page, problems, close } = await open(path, { colorScheme })
@@ -90,7 +98,7 @@ describe.skipIf(!hasChromium)('the site in a browser', () => {
     }
   )
 
-  it.each(['', 'en/'])('/%s: the first screen of a small laptop has the button and the edge of the picture', async (path) => {
+  it.each(pages.map((p) => p.path))('/%s: the first screen of a small laptop has the button and the edge of the picture', async (path) => {
     // 1366 × 768 with the browser's own bars.
     const { page, close } = await open(path, { viewport: { width: 1366, height: 657 } })
     const button = (await page.locator('[data-download]').first().boundingBox())!
@@ -184,12 +192,35 @@ describe.skipIf(!hasChromium)('the site in a browser', () => {
     await close()
   })
 
-  it('an unknown address answers in both languages and leads home', async () => {
+  it('every page leads to every other language through its menu, which closes like a menu', async () => {
+    const { page, problems, close } = await open('de/')
+    const menu = page.locator('[data-langs]')
+    const summary = menu.locator('summary')
+    expect(await summary.innerText()).toContain('Deutsch')
+    expect(await menu.getByRole('link').count()).toBe(0)
+    await summary.click()
+    expect(await menu.getByRole('link').allInnerTexts()).toEqual(pages.map((p) => p.name))
+    await page.keyboard.press('Escape')
+    const isOpen = (): Promise<boolean> => menu.evaluate((d) => d.hasAttribute('open'))
+    expect(await isOpen()).toBe(false)
+    await summary.click()
+    await page.locator('h1').click()
+    expect(await isOpen()).toBe(false)
+    await summary.click()
+    await menu.getByRole('link', { name: 'Русский' }).click()
+    await page.waitForURL(`${server.url}ru/`)
+    expect(await page.locator('html').getAttribute('lang')).toBe('ru')
+    expect(problems).toEqual([])
+    await close()
+  })
+
+  it('an unknown address answers in every language and leads home', async () => {
     const context = await browser.newContext()
     const page = await context.newPage()
     const answer = await page.goto(`${server.url}olmayan/bir/sayfa`)
     expect(answer!.status()).toBe(404)
     expect(await page.locator('main').innerText()).toMatch(/Bu sayfa yok[\s\S]*There is no such page/)
+    for (const t of TEXTS as { lang: string; notFound: { title: string } }[]) expect(await page.locator(`main [lang="${t.lang}"] h1`).innerText()).toBe(t.notFound.title)
     await page.getByRole('link', { name: 'Ana sayfaya dön' }).click()
     await page.waitForURL(server.url)
     await context.close()
@@ -273,6 +304,11 @@ describe.skipIf(!hasChromium)('the site in a browser', () => {
     expect(await page.locator('#yk-demo a').getAttribute('target')).toBe('_top')
     await page.evaluate(`window.__yakalaMock.api.updateSettings({ language: 'tr' })`)
     await expect.poll(() => page.locator('#yk-demo p').innerText()).toMatch(/^Canlı demo\./)
+    // Each language's bar leads to its own page.
+    for (const p of pages) {
+      await page.evaluate(`window.__yakalaMock.api.updateSettings({ language: '${p.lang}' })`)
+      await expect.poll(() => page.locator('#yk-demo a').getAttribute('href')).toBe(`../${p.path}`)
+    }
     await close()
   })
 })

@@ -21,6 +21,7 @@ import { createAiLink } from '../../src/main/core/ai-link'
 import { addArgs, claudeCommandLine, claudeReplaceCommand, createClaudeLink, REMOVE_ARGS } from '../../src/main/core/claude-link'
 import { serverEntry, tomlString, type BridgeTarget } from '../../src/shared/ai-setup'
 import type { AiAppLink } from '../../src/shared/types'
+import { dicts } from '../../src/renderer/src/i18n'
 import { en } from '../../src/renderer/src/i18n/en'
 import { tr } from '../../src/renderer/src/i18n/tr'
 import { aiButtonLabel, aiButtons } from '../../src/renderer/src/lib/ai'
@@ -103,7 +104,7 @@ describe('an entry for this install without ELECTRON_RUN_AS_NODE=1 is incomplete
   it('what the row says: its own words in both languages, not “another install”', () => {
     expect(tr.settings.connections.aiIncomplete).toBe('Bağlantı eksik · yeniden bağla')
     expect(en.settings.connections.aiIncomplete).toBe('Incomplete · reconnect')
-    for (const d of [tr, en]) {
+    for (const d of Object.values(dicts)) {
       expect(d.settings.connections.aiIncomplete).not.toBe(d.settings.connections.aiStates['other-install'])
       expect(d.settings.connections.aiIncomplete).not.toBe(d.settings.connections.aiStates.connected)
     }

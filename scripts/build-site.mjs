@@ -1,6 +1,7 @@
 /**
- * Builds the project's site (https://<account>.github.io/yakala/) into out/site: the Turkish and the English
- * page from site/, and the live demo, which is the real interface with the mock API (vite.web.config.ts).
+ * Builds the project's site (https://<account>.github.io/yakala/) into out/site: a page in each language of the app
+ * from site/ (the Turkish one at the root, the others in folders such as en/ and pt-br/), and the live demo, which is
+ * the real interface with the mock API (vite.web.config.ts).
  *
  *   npm run site                 for the latest published release (asks GitHub for its version and size)
  *   npm run site -- --offline    with package.json's version: for working on the page, never to publish
@@ -14,9 +15,8 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writ
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { build } from 'vite'
-import { hasSince, renderNotFound, renderPage } from '../site/page.mjs'
-import en from '../site/text/en.mjs'
-import tr from '../site/text/tr.mjs'
+import { hasSince, pathOf, renderNotFound, renderPage, slugOf } from '../site/page.mjs'
+import { TEXTS } from '../site/text/index.mjs'
 import { bundledPackages, noticesText } from './collect-licenses.mjs'
 import { addressesOf, INSTALLER_ASSET, serveSite, SUMS_ASSET } from './lib/site.mjs'
 
@@ -124,7 +124,6 @@ export async function buildSite({ outDir, release, demo = true, draft = false, v
   const { repo, site } = addressesOf(pkg)
   rmSync(outDir, { recursive: true, force: true })
   mkdirSync(join(outDir, 'assets'), { recursive: true })
-  mkdirSync(join(outDir, 'en'), { recursive: true })
 
   /** Files whose name changes with their content: browsers may keep them for ever. */
   const hashed = (name, ext, data) => {
@@ -135,22 +134,28 @@ export async function buildSite({ outDir, release, demo = true, draft = false, v
   const inter = join(root, 'node_modules', '@fontsource-variable', 'inter')
   const latin = hashed('inter-latin', 'woff2', readFileSync(join(inter, 'files', 'inter-latin-wght-normal.woff2')))
   const latinExt = hashed('inter-latin-ext', 'woff2', readFileSync(join(inter, 'files', 'inter-latin-ext-wght-normal.woff2')))
+  // The Russian page's letters; the other pages fetch it only for the name in their language menu.
+  const cyrillic = hashed('inter-cyrillic', 'woff2', readFileSync(join(inter, 'files', 'inter-cyrillic-wght-normal.woff2')))
   const app = readFileSync(join(root, 'src', 'renderer', 'src', 'styles', 'index.css'), 'utf8')
   const tokens = `:root {\n${themeTokens(app, ":root[data-theme='dark']")}\n}\n@media (prefers-color-scheme: light) {\n:root {\n${themeTokens(app, ":root[data-theme='light']")}\n}\n}`
   const css = readFileSync(join(root, 'site', 'site.css'), 'utf8')
     .replace('/* @tokens */', () => tokens)
     .replace('{inter-latin-ext}', latinExt)
     .replace('{inter-latin}', latin)
+    .replace('{inter-cyrillic}', cyrillic)
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\n\s*\n+/g, '\n')
-  const files = { css: hashed('site', 'css', css), js: hashed('site', 'js', readFileSync(join(root, 'site', 'site.js'))), fonts: [latin, latinExt] }
+  const files = { css: hashed('site', 'css', css), js: hashed('site', 'js', readFileSync(join(root, 'site', 'site.js'))), fonts: [latin, latinExt], cyrillic }
 
   const o = { site, repo, ...release, files }
-  writeFileSync(join(outDir, 'index.html'), renderPage(tr, { ...o, root: './' }))
-  writeFileSync(join(outDir, 'en', 'index.html'), renderPage(en, { ...o, root: '../' }))
-  writeFileSync(join(outDir, '404.html'), renderNotFound(tr, en, o))
+  for (const t of TEXTS) {
+    const dir = join(outDir, pathOf(t.lang))
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'index.html'), renderPage(t, { ...o, root: pathOf(t.lang) ? '../' : './' }))
+  }
+  writeFileSync(join(outDir, '404.html'), renderNotFound(o))
 
-  for (const name of ['img', 'og-tr.png', 'og-en.png']) {
+  for (const name of ['img', ...TEXTS.map((t) => `og-${slugOf(t.lang)}.png`)]) {
     const from = join(root, 'site', name)
     if (existsSync(from) || !draft) cpSync(from, join(outDir, name), { recursive: true })
   }
@@ -158,12 +163,15 @@ export async function buildSite({ outDir, release, demo = true, draft = false, v
   copyFileSync(join(root, 'resources', 'icon.png'), join(outDir, 'icon-512.png'))
   // Optional: files that go to the site's root as they are, such as the proof of ownership a search engine asks for.
   if (existsSync(join(root, 'site', 'root'))) cpSync(join(root, 'site', 'root'), outDir, { recursive: true })
-  const alternates = `<xhtml:link rel="alternate" hreflang="tr" href="${site}"/><xhtml:link rel="alternate" hreflang="en" href="${site}en/"/>`
+  const pages = TEXTS.map((t) => [t.lang, `${site}${pathOf(t.lang)}`])
+  const alternates = [...pages, ['x-default', `${site}en/`]].map(([lang, href]) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`).join('')
   const day = new Date().toISOString().slice(0, 10)
+  // The Turkish page first: it is the site's root.
+  const first = (a, b) => Number(b[0] === 'tr') - Number(a[0] === 'tr')
   writeFileSync(
     join(outDir, 'sitemap.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n` +
-      [site, `${site}en/`].map((loc) => `<url><loc>${loc}</loc><lastmod>${day}</lastmod>${alternates}</url>\n`).join('') +
+      [...pages].sort(first).map(([, loc]) => `<url><loc>${loc}</loc><lastmod>${day}</lastmod>${alternates}</url>\n`).join('') +
       '</urlset>\n'
   )
   // The notices of what the site carries: the font, the icons and the packages in the demo. The same list as the app's.

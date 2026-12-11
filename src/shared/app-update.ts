@@ -1,4 +1,5 @@
 /** What the window knows about Yakala's own updates (src/main/update, docs/specs/app-update.md). Types only. */
+import type { Lang } from './types'
 
 /**
  *   'off'          this build never updates itself (see `off`)
@@ -27,10 +28,11 @@ export type AppUpdateProblem =
   | 'install-failed' // the installer ran, but this is still the old version
   | 'inside-package' // Yakala runs inside another app's package
 
-export interface AppUpdateNotes {
-  tr: string[]
-  en: string[]
-}
+/**
+ * What is new, in the languages of the interface. Turkish and English are always there: Yakala 1.0.6 reads only
+ * those two. The others came with 1.0.7 and are there when the release has them; without, the window shows English.
+ */
+export type AppUpdateNotes = { tr: string[]; en: string[] } & Partial<Record<Exclude<Lang, 'tr' | 'en'>, string[]>>
 
 export interface AppRelease {
   version: string

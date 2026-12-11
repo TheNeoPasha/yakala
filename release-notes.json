@@ -1,29 +1,45 @@
 {
-  "version": "1.0.6",
+  "version": "1.0.7",
   "date": "2026-12-11",
   "windows": "10.0.10240",
   "tr": [
-    "Yakala artık kendini güncelliyor. Yeni bir sürüm çıkınca penceresinin üstünde haber verir. Sen Güncelle’ye basınca onu indirir, kurar ve yeniden açılır. Ayarların ve indirme listen olduğu gibi kalır.",
-    "Artık bir videonun yalnızca bir kısmını indirebilirsin. Bir kısmını indir’e bas, başlangıcı ve bitişi yaz ya da videonun bölümlerinden birini seç.",
-    "Tarayıcı eklentisini kullanıyorsan bu kez tarayıcını kapatıp aç. Eklenti yine eski kalırsa bilgisayarını yeniden başlat ya da uzantılar sayfasında Yakala’nın yenile düğmesine bas. Yakala’ya bağlı bir yapay zekâ uygulaman varsa onu da yeniden başlat.",
-    "Duraklatıp sürdürdüğün bir videoda bazen bir parça eksik kalıyor ya da iki kez bulunuyordu. Artık video eksiksiz iniyor. Eski bir videonda atlama görürsen onu yeniden indir. Site bir parçayı hiç vermezse Yakala bunu listede yazıyor.",
-    "Birden çok videosu olan bir Instagram ya da X gönderisinde hangi videoyu seçersen seç ilki inebiliyordu. Artık her satır kendi videosunu indiriyor.",
-    "İndirmeler daha sağlam. İndirdiklerin artık elektrik kesilse bile bozulmuyor. Site dosya yerine giriş ya da denetim sayfası gönderirse Yakala onu kaydetmiyor ve sana söylüyor.",
-    "Bir güvenlik açığı kapandı. Kötü niyetli bir site, video diye gönderdiği bir dosyayla bilgisayarını başka bir bilgisayara bağlanmaya zorlayabiliyordu. Yakala artık böyle dosyaları açmadan siliyor.",
-    "İndirmelerin sürerken de güncelleyebilirsin. Yakala bitmelerini bekler ya da onları duraklatıp yeniden açılınca sürdürür.",
-    "Kurulum artık önce boş yere bakıyor. Yer yetmezse bunu söylüyor ve bilgisayarında hiçbir şeyi değiştirmiyor.",
-    "Windows’un İndirilenler klasörü silinmişse ya da takılı olmayan bir diskteyse Yakala hiç açılmıyordu. Artık açılıyor."
+    "Yakala artık sekiz dilde: Almanca, İspanyolca, İtalyanca, Portekizce (Brezilya), Rusça ve Endonezce eklendi. İlk açılışta Windows’un dilini seçer; Ayarlar › Genel › Dil’den değiştirebilirsin.",
+    "Yeni dillerde altyazı seçimi de arayüzün dilini izliyor.",
+    "Tarayıcı eklentisi de uygulamanın dilini kullanıyor; uygulama kapalıysa tarayıcının dilini."
   ],
   "en": [
-    "Yakala now updates itself. It tells you at the top of its window when a new version is out. Press Update and it downloads it, installs it and opens again. Your settings and your download list stay as they are.",
-    "You can now download only a part of a video. Press Download a part, type where it starts and ends, or pick one of the video’s chapters.",
-    "If you use the browser extension, close your browser and open it again this time. If the extension is still the old one, restart the computer or press Yakala’s reload button on the extensions page. If an AI app is connected to Yakala, restart that as well.",
-    "A video that you paused and resumed could lack a piece or have one twice. Now it comes whole. If an older video jumps somewhere, download it again. When a site does not have a piece at all, the list says so.",
-    "In an Instagram or X post with several videos you could get the first one, whichever you chose. Now each row downloads its own video.",
-    "Downloads are sturdier. A power cut no longer damages what you download. If a site sends a login or check page instead of the file, Yakala does not save it and tells you.",
-    "A security hole is closed. With a file disguised as a video, a malicious site could make your computer connect to another one. Yakala now deletes such files without opening them.",
-    "You can update while downloads are running. Yakala waits until they are done, or pauses them and goes on with them when it opens again.",
-    "The installer now looks at the free space first. If there is not enough, it says so and changes nothing on your computer.",
-    "Yakala did not open at all when the Windows Downloads folder was deleted or on a drive that is not connected. Now it does."
+    "Yakala now speaks eight languages: German, Spanish, Italian, Portuguese (Brazil), Russian and Indonesian are new. It starts in the language of your Windows; change it in Settings › General › Language.",
+    "In the new languages, the subtitle choice follows the language of the interface.",
+    "The browser extension uses the app’s language too, or your browser’s when the app is closed."
+  ],
+  "de": [
+    "Yakala spricht jetzt acht Sprachen: Deutsch, Spanisch, Italienisch, Portugiesisch (Brasilien), Russisch und Indonesisch sind neu. Yakala startet in der Sprache deines Windows; ändern kannst du sie unter Einstellungen › Allgemein › Sprache.",
+    "In den neuen Sprachen richtet sich die Auswahl der Untertitel nach der Sprache der Oberfläche.",
+    "Auch die Browsererweiterung spricht die Sprache der App, oder die deines Browsers, wenn die App geschlossen ist."
+  ],
+  "es": [
+    "Yakala ahora habla ocho idiomas: alemán, español, italiano, portugués (Brasil), ruso e indonesio son nuevos. Se abre en el idioma de tu Windows; puedes cambiarlo en Configuración › General › Idioma.",
+    "En los nuevos idiomas, la elección de subtítulos sigue el idioma de la interfaz.",
+    "La extensión del navegador también usa el idioma de la aplicación, o el de tu navegador cuando la aplicación está cerrada."
+  ],
+  "id": [
+    "Yakala kini tersedia dalam delapan bahasa: Jerman, Spanyol, Italia, Portugis (Brasil), Rusia, dan Indonesia adalah yang baru. Yakala terbuka dalam bahasa Windows Anda; ubah di Pengaturan › Umum › Bahasa.",
+    "Dalam bahasa-bahasa baru, pilihan subtitle mengikuti bahasa antarmuka.",
+    "Ekstensi browser juga menggunakan bahasa aplikasi, atau bahasa browser Anda saat aplikasi ditutup."
+  ],
+  "it": [
+    "Yakala ora parla otto lingue: tedesco, spagnolo, italiano, portoghese (Brasile), russo e indonesiano sono nuovi. Si apre nella lingua del tuo Windows; puoi cambiarla in Impostazioni › Generali › Lingua.",
+    "Nelle nuove lingue, la scelta dei sottotitoli segue la lingua dell’interfaccia.",
+    "Anche l’estensione del browser usa la lingua dell’app, o quella del tuo browser quando l’app è chiusa."
+  ],
+  "pt-BR": [
+    "O Yakala agora fala oito idiomas: alemão, espanhol, italiano, português (Brasil), russo e indonésio são novos. Ele abre no idioma do seu Windows; você pode mudar em Configurações › Geral › Idioma.",
+    "Nos novos idiomas, a escolha das legendas segue o idioma da interface.",
+    "A extensão do navegador também usa o idioma do app, ou o do seu navegador quando o app está fechado."
+  ],
+  "ru": [
+    "Yakala теперь говорит на восьми языках: добавлены немецкий, испанский, итальянский, португальский (Бразилия), русский и индонезийский. Приложение открывается на языке вашей Windows; изменить его можно в разделе Настройки › Общие › Язык.",
+    "В новых языках выбор субтитров следует языку интерфейса.",
+    "Расширение для браузера тоже использует язык приложения, а когда приложение закрыто, — язык браузера."
   ]
 }

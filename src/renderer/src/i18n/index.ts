@@ -1,10 +1,18 @@
+import { localeOf } from '../../../shared/languages'
 import type { ErrorCode, Lang } from '../../../shared/types'
+import { de } from './de'
 import { en } from './en'
+import { es } from './es'
+import { id } from './id'
+import { it } from './it'
+import { ptBR } from './pt-BR'
+import { ru } from './ru'
 import { tr, type Dict } from './tr'
 
 export type { Dict }
 
-export const dicts: Record<Lang, Dict> = { tr, en }
+/** Every language of the interface (src/shared/languages.ts). Each mirrors tr.ts exactly (the Dict type and tests/ui/i18n.test.ts). */
+export const dicts: Record<Lang, Dict> = { tr, en, de, es, id, it, 'pt-BR': ptBR, ru }
 
 export function getDict(lang: Lang | undefined): Dict {
   return (lang && dicts[lang]) || tr
@@ -22,7 +30,7 @@ export function languageName(uiLang: Lang, code: string): string {
   if (dn === undefined) {
     try {
       // fallback 'none' → undefined for unknown codes instead of a synthetic "Zz (UNKNOWN)".
-      dn = new Intl.DisplayNames([uiLang === 'tr' ? 'tr-TR' : 'en-US'], { type: 'language', fallback: 'none' })
+      dn = new Intl.DisplayNames([localeOf(uiLang)], { type: 'language', fallback: 'none' })
     } catch {
       dn = null
     }
@@ -37,7 +45,7 @@ export function languageName(uiLang: Lang, code: string): string {
   }
   const name = lookup(code.replace(/_/g, '-')) ?? lookup(code.split(/[-_]/)[0])
   if (name && name.toLowerCase() !== code.toLowerCase()) {
-    return name.charAt(0).toLocaleUpperCase(uiLang === 'tr' ? 'tr-TR' : 'en-US') + name.slice(1)
+    return name.charAt(0).toLocaleUpperCase(localeOf(uiLang)) + name.slice(1)
   }
   return code
 }

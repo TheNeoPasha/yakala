@@ -1,12 +1,13 @@
 /**
  * What the public demo (site/, /demo/) and the pictures of the README and the site show. Everything is
  * made up for this purpose: no real video, channel, person or file, no other product's mark, and the
- * thumbnails are the drawn scenes of thumbs.ts. In both languages, so the English pictures have English
- * titles. The list for developers (seedDemo in api.ts, with its failed and missing rows) stays as it is.
+ * thumbnails are the drawn scenes of thumbs.ts. In every language of the interface, so the English pictures have
+ * English titles. The list for developers (seedDemo in api.ts, with its failed and missing rows) stays as it is.
  */
 import releaseNotes from '../../../../release-notes.json'
 import type { AppRelease } from '../../../shared/app-update'
 import { EXTENSIONS_PAGE, SOURCE_URL } from '../../../shared/constants'
+import { isLang } from '../../../shared/languages'
 import type { Lang, MediaInfo, ProbeResult, Settings, YakalaAPI } from '../../../shared/types'
 import type { MockSeed } from './api'
 import { probeFixture } from './fixtures'
@@ -16,7 +17,20 @@ const MB = 1024 * 1024
 const GB = 1024 * MB
 const MIN = 60_000
 
-const TEXT = {
+const EN = {
+  balloons: 'Sunrise Balloons over Cappadocia',
+  night: 'The Bosphorus at Night',
+  sailing: 'Sailing the Aegean, Day One',
+  podcast: 'How to Record the Sounds of Nature (Episode 12)',
+  morning: 'A Morning in the Highlands',
+  lights: 'Northern Lights',
+  zip: 'Camping_Photos.zip',
+  sample: 'Sample video: Sunset over the Cliffs',
+  channel: 'Sample channel',
+  list: 'Sample playlist'
+}
+
+const TEXT: Record<Lang, Record<keyof typeof EN, string>> = {
   tr: {
     balloons: 'Kapadokya’da Gün Doğumu: Balonlar',
     night: 'İstanbul Boğazı’nda Gece',
@@ -29,24 +43,93 @@ const TEXT = {
     channel: 'Örnek kanal',
     list: 'Örnek oynatma listesi'
   },
-  en: {
-    balloons: 'Sunrise Balloons over Cappadocia',
-    night: 'The Bosphorus at Night',
-    sailing: 'Sailing the Aegean, Day One',
-    podcast: 'How to Record the Sounds of Nature (Episode 12)',
-    morning: 'A Morning in the Highlands',
-    lights: 'Northern Lights',
-    zip: 'Camping_Photos.zip',
-    sample: 'Sample video: Sunset over the Cliffs',
-    channel: 'Sample channel',
-    list: 'Sample playlist'
+  en: EN,
+  de: {
+    balloons: 'Ballons bei Sonnenaufgang über Kappadokien',
+    night: 'Der Bosporus bei Nacht',
+    sailing: 'Segeln in der Ägäis, Tag eins',
+    podcast: 'Wie man Naturgeräusche aufnimmt (Folge 12)',
+    morning: 'Ein Morgen im Hochland',
+    lights: 'Nordlichter',
+    zip: 'Camping_Fotos.zip',
+    sample: 'Beispielvideo: Sonnenuntergang über den Klippen',
+    channel: 'Beispielkanal',
+    list: 'Beispiel-Playlist'
+  },
+  es: {
+    balloons: 'Globos al amanecer sobre Capadocia',
+    night: 'El Bósforo de noche',
+    sailing: 'Navegando por el Egeo, día uno',
+    podcast: 'Cómo grabar los sonidos de la naturaleza (episodio 12)',
+    morning: 'Una mañana en las tierras altas',
+    lights: 'Auroras boreales',
+    zip: 'Fotos_del_campamento.zip',
+    sample: 'Vídeo de ejemplo: Atardecer en los acantilados',
+    channel: 'Canal de ejemplo',
+    list: 'Lista de reproducción de ejemplo'
+  },
+  id: {
+    balloons: 'Balon Udara di Kapadokia saat Matahari Terbit',
+    night: 'Selat Bosporus di Malam Hari',
+    sailing: 'Berlayar di Laut Aegea, Hari Pertama',
+    podcast: 'Cara Merekam Suara Alam (Episode 12)',
+    morning: 'Suatu Pagi di Dataran Tinggi',
+    lights: 'Cahaya Utara',
+    zip: 'Foto_Berkemah.zip',
+    sample: 'Video contoh: Matahari Terbenam di Tebing',
+    channel: 'Channel contoh',
+    list: 'Playlist contoh'
+  },
+  it: {
+    balloons: 'Mongolfiere all’alba in Cappadocia',
+    night: 'Il Bosforo di notte',
+    sailing: 'In barca a vela nell’Egeo, primo giorno',
+    podcast: 'Come registrare i suoni della natura (Episodio 12)',
+    morning: 'Una mattina sull’altopiano',
+    lights: 'Aurora boreale',
+    zip: 'Foto_campeggio.zip',
+    sample: 'Video di esempio: Tramonto sulle scogliere',
+    channel: 'Canale di esempio',
+    list: 'Playlist di esempio'
+  },
+  'pt-BR': {
+    balloons: 'Balões ao nascer do sol na Capadócia',
+    night: 'O Bósforo à noite',
+    sailing: 'Velejando pelo Egeu, primeiro dia',
+    podcast: 'Como gravar os sons da natureza (episódio 12)',
+    morning: 'Uma manhã na serra',
+    lights: 'Aurora boreal',
+    zip: 'Fotos_do_Acampamento.zip',
+    sample: 'Vídeo de exemplo: Pôr do sol nas falésias',
+    channel: 'Canal de exemplo',
+    list: 'Playlist de exemplo'
+  },
+  ru: {
+    balloons: 'Воздушные шары над Каппадокией на рассвете',
+    night: 'Ночной Босфор',
+    sailing: 'Под парусом по Эгейскому морю, день первый',
+    podcast: 'Как записать звуки природы (выпуск 12)',
+    morning: 'Утро в горах',
+    lights: 'Северное сияние',
+    zip: 'Фото_из_похода.zip',
+    sample: 'Пример видео: Закат над скалами',
+    channel: 'Пример канала',
+    list: 'Пример плейлиста'
   }
-} as const satisfies Record<Lang, Record<string, string>>
+}
 
 /** The sample video's chapters, as many as the mock's video has. */
-const CHAPTERS: Record<Lang, readonly string[]> = {
+const CHAPTERS_EN = ['Intro', 'Down the path', 'The waves', 'On top of the cliffs', 'The sun goes down', 'The end']
+
+export const CHAPTERS: Record<Lang, readonly string[]> = {
   tr: ['Giriş', 'Patikadan iniş', 'Dalgalar', 'Kayalıkların üstünde', 'Güneş batarken', 'Kapanış'],
-  en: ['Intro', 'Down the path', 'The waves', 'On top of the cliffs', 'The sun goes down', 'The end']
+  en: CHAPTERS_EN,
+  de: ['Intro', 'Den Pfad hinunter', 'Die Wellen', 'Oben auf den Klippen', 'Die Sonne geht unter', 'Das Ende'],
+  es: ['Introducción', 'Bajando por el sendero', 'Las olas', 'En lo alto de los acantilados', 'Se pone el sol', 'Final'],
+  id: ['Pembuka', 'Menyusuri jalan setapak', 'Ombak', 'Di atas tebing', 'Matahari terbenam', 'Penutup'],
+  it: ['Introduzione', 'Giù per il sentiero', 'Le onde', 'In cima alle scogliere', 'Il sole tramonta', 'Fine'],
+  'pt-BR': ['Abertura', 'Descendo a trilha', 'As ondas', 'No alto das falésias', 'O sol se põe', 'Fim'],
+  ru: ['Вступление', 'Вниз по тропе', 'Волны', 'На вершине скал', 'Солнце садится', 'Финал']
 }
 
 /** The rows the demo starts with, newest first: two running, one paused, four finished, none failed. */
@@ -198,8 +281,10 @@ export function showcaseProbe(lang: () => Lang): (url: string) => ProbeResult {
 }
 
 /** The Yakala the demo shows: the version the site was built for. The repository's notes may already be about the next one. */
-export function demoRelease(version: string, notes: typeof releaseNotes = releaseNotes): AppRelease {
-  return notes.version === version ? { version, date: notes.date, notes: { tr: notes.tr, en: notes.en } } : { version, date: '', notes: { tr: [], en: [] } }
+export function demoRelease(version: string, notes: { version: string; date: string; tr: string[]; en: string[] } = releaseNotes): AppRelease {
+  // The other languages are there when the release has notes in them (src/shared/app-update.ts).
+  const more = Object.fromEntries(Object.entries(notes).filter(([k, v]) => k !== 'tr' && k !== 'en' && isLang(k) && Array.isArray(v)))
+  return notes.version === version ? { version, date: notes.date, notes: { tr: notes.tr, en: notes.en, ...more } } : { version, date: '', notes: { tr: [], en: [] } }
 }
 
 /** What the demo page is told when a click would have reached the visitor's computer in the installed app. */

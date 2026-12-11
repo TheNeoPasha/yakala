@@ -524,13 +524,55 @@ describe.skipIf(!hasChromium)('renderer e2e (mock API)', () => {
     await page.getByRole('heading', { level: 1, name: 'Ayarlar' }).waitFor()
     await page.getByRole('radio', { name: 'Açık' }).click()
     await expect.poll(() => page.locator('html').getAttribute('data-theme')).toBe('light')
-    await page.getByRole('radio', { name: 'English' }).click()
+    // Every language under its own name, Turkish among them.
+    await page.getByRole('combobox', { name: 'Dil' }).click()
+    expect(await page.getByRole('option').allInnerTexts()).toEqual(['Bahasa Indonesia', 'Deutsch', 'English', 'Español', 'Italiano', 'Português (Brasil)', 'Türkçe', 'Русский'])
+    await page.getByRole('option', { name: 'English' }).click()
     await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor()
     expect(await page.locator('html').getAttribute('lang')).toBe('en')
     const settings = await page.evaluate('window.__yakalaMock.api.getSettings()')
     expect(settings).toMatchObject({ theme: 'light', language: 'en' })
+    // A language whose name the reader may not know is found in it all the same: the window speaks it at once.
+    await page.getByRole('combobox', { name: 'Language' }).click()
+    await page.getByRole('option', { name: 'Português (Brasil)' }).click()
+    await expect.poll(() => page.locator('html').getAttribute('lang')).toBe('pt-BR')
     await page.close()
     expect(errors).toEqual([])
+  })
+
+  it('subtitles follow the window’s language: a first start’s Settings › Subtitles and the order in the download window', async () => {
+    // Brazilian: Brazilian Portuguese, YouTube's Portuguese and English are taken; an untaken "pt-br" is still offered.
+    // (The list first: open() waits for Settings by its Turkish and English names only.)
+    const settings = await open('lang=pt-BR', { width: 900, height: 600 })
+    await settings.page.keyboard.press('Control+,')
+    await settings.page.getByRole('heading', { level: 1, name: 'Configurações' }).waitFor()
+    const chips = settings.page.locator('#settings-subtitles button[aria-pressed]')
+    await chips.first().waitFor()
+    const taken = (): Promise<string[]> => chips.evaluateAll((all) => all.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent ?? ''))
+    expect(await taken()).toEqual(['1Português (Brasil)', '2Português', '3Inglês'])
+    await chips.filter({ hasText: 'Português (Brasil)' }).click()
+    await expect.poll(taken).toEqual(['1Português', '2Inglês'])
+    expect(await chips.filter({ hasText: 'Português (Brasil)' }).count()).toBe(1)
+    expect(await settings.page.evaluate('window.__yakalaMock.api.getSettings()')).toMatchObject({ language: 'pt-BR', subtitles: { langs: ['pt', 'en'] } })
+    await settings.page.close()
+    expect(settings.errors).toEqual([])
+
+    // The download window: the window's language first, then English; Turkish and English windows as before.
+    const order = {
+      de: ['Deutsch', 'Englisch', 'Englisch· auto', 'Japanisch', 'Türkisch', 'Türkisch· auto'],
+      tr: ['Türkçe', 'Türkçe· otomatik', 'İngilizce', 'İngilizce· otomatik', 'Almanca', 'Japonca'],
+      en: ['Turkish', 'Turkish· auto', 'English', 'English· auto', 'German', 'Japanese']
+    }
+    for (const [lang, names] of Object.entries(order)) {
+      const { page, errors } = await open(`latency=100&lang=${lang}&probe=${encodeURIComponent('https://www.youtube.com/watch?v=Kapadokya4K')}`, { width: 900, height: 600 })
+      const dialog = page.getByRole('dialog')
+      const embed = (await page.evaluate('window.__yakalaMock.words().add.embed')) as string
+      const picker = dialog.locator('div.bg-sunken', { has: page.getByRole('switch', { name: embed }) }).last()
+      await picker.getByRole('button').first().waitFor()
+      expect(await picker.getByRole('button').allTextContents(), lang).toEqual(names)
+      await page.close()
+      expect(errors).toEqual([])
+    }
   })
 
   it('extension guide celebrates when the extension connects', async () => {

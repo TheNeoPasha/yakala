@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMockApi } from '../../src/renderer/src/mock/api'
 import { probeFixture } from '../../src/renderer/src/mock/fixtures'
 import { demoActions, demoRelease, showcaseProbe, showcaseSeeds, type DemoNote } from '../../src/renderer/src/mock/showcase'
+import { LANGS } from '../../src/shared/languages'
 import type { Lang, YakalaAPI } from '../../src/shared/types'
 
 beforeEach(() => {
@@ -29,7 +30,7 @@ async function now<T>(p: Promise<T>): Promise<T> {
 }
 
 describe('the rows', () => {
-  it.each(['tr', 'en'] as const)('%s: seven, newest first, none failed or incomplete', async (lang) => {
+  it.each(LANGS)('%s: seven, newest first, none failed or incomplete', async (lang) => {
     const items = await now(showcase(lang).api.list())
     expect(items).toHaveLength(7)
     const states = items.map((i) => i.status)
@@ -39,10 +40,13 @@ describe('the rows', () => {
     expect(items.some((i) => i.fileMissing || i.missingPieces || i.error)).toBe(false)
   })
 
-  it('have titles in both languages', async () => {
-    const [tr, en] = [await now(showcase('tr').api.list()), await now(showcase('en').api.list())]
-    expect(tr.map((i) => i.id)).toEqual(en.map((i) => i.id))
-    tr.forEach((item, i) => expect(item.title, item.id).not.toBe(en[i].title))
+  it('have titles in every language', async () => {
+    const en = await now(showcase('en').api.list())
+    for (const lang of LANGS.filter((l) => l !== 'en')) {
+      const other = await now(showcase(lang).api.list())
+      expect(other.map((i) => i.id), lang).toEqual(en.map((i) => i.id))
+      other.forEach((item, i) => expect(item.title, `${lang} ${item.id}`).not.toBe(en[i].title))
+    }
     expect(en.map((i) => i.title).join(' ')).not.toMatch(/[çğıöşüÇĞİÖŞÜ]/)
   })
 

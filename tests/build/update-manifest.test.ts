@@ -61,6 +61,13 @@ describe('signing a release', () => {
     expect(() => read([keys[1]])).toThrow(/no trusted key/)
   })
 
+  it('the notes in the other languages of the app go along when release-notes.json has them', async () => {
+    const { keys, phrase } = await lockedKeys()
+    notes({ de: ['Das ist neu'], 'pt-BR': ['Isto mudou'], fr: ['Ceci a changé'] })
+    await signRelease({ root, ask: ask(phrase) })
+    expect(read(keys).notes).toEqual({ tr: ['Şu değişti'], en: ['This changed'], de: ['Das ist neu'], 'pt-BR': ['Isto mudou'] })
+  })
+
   it('the pass phrase: typed from paper, or from the environment of a build service', async () => {
     const { keys, phrase } = await lockedKeys()
     await signRelease({ root, ask: ask(phrase.toLowerCase().replaceAll('-', '')) })
@@ -97,7 +104,9 @@ describe('signing a release', () => {
     ['a note that is far too long', { tr: ['a'.repeat(301)] }, /notes \(tr\)/],
     ['no Windows version', { windows: undefined }, /Windows version/],
     ['a day that is none', { date: '15.12.2026' }, /date/],
-    ['an oldest version that is none', { from: '1.0' }, /oldest version/]
+    ['an oldest version that is none', { from: '1.0' }, /oldest version/],
+    ['notes in another language that are no short list', { ru: ['x'.repeat(301)] }, /notes \(ru\)/],
+    ['notes so long that the file would be too large', Object.fromEntries(['tr', 'en', 'de', 'es', 'id', 'it', 'pt-BR', 'ru'].map((l) => [l, Array.from({ length: 12 }, () => 'я'.repeat(300))])), /too large/]
   ])('never signs what installed Yakalas would refuse: %s', async (_what, o, said) => {
     await p.keys()
     notes(o)

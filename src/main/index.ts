@@ -7,8 +7,9 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { APP_ID, DEFAULT_SETTINGS, EXTENSION_ID, EXTENSION_ORIGINS, FIREFOX_ADDON_FILE, PAIRED_BROWSERS_FILE, PROTOCOL } from '../shared/constants'
+import { APP_ID, defaultSettingsFor, EXTENSION_ID, EXTENSION_ORIGINS, FIREFOX_ADDON_FILE, PAIRED_BROWSERS_FILE, PROTOCOL } from '../shared/constants'
 import { IPC } from '../shared/ipc'
+import { langOf } from '../shared/languages'
 import type {
   AppInfo,
   BrowserInfo,
@@ -210,7 +211,7 @@ async function main(insidePackage: string | undefined): Promise<void> {
     (which: 'settings' | 'list' | 'pairings') =>
     (kind: SavedFileProblemKind, detail: SavedFileProblem): void => {
       if (kind === 'moved-aside' && !detail.backup) return
-      let lang: Lang = app.getLocale().toLowerCase().startsWith('tr') ? 'tr' : 'en'
+      let lang: Lang = langOf(app.getLocale())
       try {
         // Problems found while loading arrive after the store is made; this only guards a future change.
         lang = settings.get().language
@@ -218,9 +219,7 @@ async function main(insidePackage: string | undefined): Promise<void> {
         /* the store is not made yet: the system language */
       }
       const T = strings(lang)
-      // paired-browsers.json in the words of Settings › Bağlantılar ("Eşleştirilen tarayıcılar").
-      const pairings = lang === 'en' ? 'The list of paired browsers' : 'Eşleştirilen tarayıcıların listesi'
-      const what = which === 'settings' ? T.savedSettings : which === 'list' ? T.savedList : pairings
+      const what = which === 'settings' ? T.savedSettings : which === 'list' ? T.savedList : T.savedPairings
       const backup = detail.backup ?? ''
       const [title, body] =
         kind === 'unreadable'
@@ -234,11 +233,8 @@ async function main(insidePackage: string | undefined): Promise<void> {
     }
   const settings = createSettingsStore({
     filePath: join(userData, 'settings.json'),
-    defaults: {
-      ...DEFAULT_SETTINGS,
-      downloadDir: join(downloadsFolder(), 'Yakala'),
-      language: app.getLocale().toLowerCase().startsWith('tr') ? 'tr' : 'en'
-    },
+    // Until something is saved: the language of Windows, with subtitles in it and in English.
+    defaults: { ...defaultSettingsFor(langOf(app.getLocale())), downloadDir: join(downloadsFolder(), 'Yakala') },
     log: log.child('settings'),
     onProblem: savedFileNotice('settings')
   })

@@ -1,4 +1,5 @@
-import type { BrowserFamily, BrowserInfo, Settings } from './types'
+import { subtitleLangsOf } from './languages'
+import type { BrowserFamily, BrowserInfo, Lang, Settings } from './types'
 
 export const APP_NAME = 'Yakala'
 /**
@@ -130,6 +131,15 @@ export const DEFAULT_SETTINGS: Settings = {
   proxy: '',
   apiPort: API_PORT_DEFAULT,
   onboarded: false
+}
+
+/**
+ * The defaults of a profile that has saved no settings yet, in a language of the interface (the one of Windows at
+ * a first start, langOf): subtitles in that language and in English (subtitleLangsOf). DEFAULT_SETTINGS are the
+ * Turkish ones, and the English ones are the same apart from the language.
+ */
+export function defaultSettingsFor(language: Lang): Settings {
+  return { ...DEFAULT_SETTINGS, language, subtitles: { ...DEFAULT_SETTINGS.subtitles, langs: subtitleLangsOf(language) } }
 }
 
 /** Status groups used by the UI and the manager. */

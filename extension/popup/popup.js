@@ -241,7 +241,7 @@ function mediaRow(item) {
   return h(
     'div',
     { class: `media-row${item.older ? ' older' : ''}`, 'data-media': item.id },
-    h('span', { class: 'kind', 'data-kind': item.kind }, item.label || U.mediaBadge(item)),
+    h('span', { class: 'kind', 'data-kind': item.kind }, item.label || U.mediaBadge(item, { audio: t('kindAudio'), video: t('kindVideo') })),
     h('span', { class: 'media-text' }, title, h('span', { class: 'media-sub', title: item.url }, `${U.truncate(name, 40)} · ${U.hostOf(item.url)}`)),
     h('button', { class: 'small-btn', type: 'button', onclick: () => void downloadMedia(item) }, icon('download', 13, 2.4), t('download'))
   )
@@ -683,7 +683,7 @@ function connectionOf(res) {
 async function refreshStatus() {
   const res = await send({ type: 'yk:app-status' })
   const next = connectionOf(res)
-  if (res.ok && res.info && (res.info.language === 'tr' || res.info.language === 'en') && res.info.language !== I18N.getLang()) {
+  if (res.ok && res.info && I18N.has(res.info.language) && res.info.language !== I18N.getLang()) {
     I18N.setLang(res.info.language)
     setConnection(next)
     render()
@@ -749,7 +749,7 @@ async function openApp() {
 async function start() {
   try {
     const s = await chrome.storage.local.get(['appLang', 'showButton', 'handoff', 'disabledSites', 'buttonSpots'])
-    I18N.setLang(s.appLang === 'tr' || s.appLang === 'en' ? s.appLang : I18N.browserDefault())
+    I18N.setLang(I18N.has(s.appLang) ? s.appLang : I18N.browserDefault())
     // "on" only counts with the permission (it may have been denied after the popup closed, or revoked)
     const handoff = s.handoff === true && (await downloadsGranted())
     if (s.handoff === true && !handoff) chrome.storage.local.set({ handoff: false }).catch(() => {})
@@ -799,7 +799,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     settingsChanged = true
   }
   const lang = changes.appLang && changes.appLang.newValue
-  if ((lang === 'tr' || lang === 'en') && lang !== I18N.getLang()) {
+  if (I18N.has(lang) && lang !== I18N.getLang()) {
     I18N.setLang(lang)
     if (!state.detail) render() // every label changes
   } else if (settingsChanged) {

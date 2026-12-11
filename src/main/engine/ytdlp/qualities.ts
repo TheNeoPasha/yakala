@@ -8,6 +8,7 @@
 import type { Chapter, MediaInfo, QualityOption, RawFormat, Settings, SubtitleTrack } from '../../../shared/types'
 import { chapterTitle } from '../../../shared/clip'
 import { HEIGHT_QUALITIES } from '../../../shared/constants'
+import { subtitleLangsOf, subtitleOrderOf } from '../../../shared/languages'
 import { siteNameFromUrl, isHttpUrl } from '../../util/url'
 import {
   displayAcodec,
@@ -453,14 +454,21 @@ export function isGenericTitle(title: string | undefined, id?: string, url?: str
 
 const SKIP_SUB_LANGS = new Set(['live_chat', 'rechat', 'danmaku', 'comments'])
 
-function langOrder(lang: string): number {
+/** Place of a track among the languages that come first (subtitleOrderOf); the others after them. */
+function langOrder(lang: string, first: readonly string[]): number {
   const l = lang.toLowerCase()
-  if (l === 'tr' || l.startsWith('tr-')) return 0
-  if (l === 'en' || l.startsWith('en-')) return 1
-  return 2
+  const i = first.findIndex((f) => l === f || l.startsWith(`${f}-`))
+  return i < 0 ? first.length : i
 }
 
-export function buildSubtitles(json: YtInfo): SubtitleTrack[] {
+/**
+ * The subtitles a video offers. Every manual one; of the automatic captions (YouTube translates into ~150 languages,
+ * plain codes such as "pt" while probing) the original ones ("-orig"), the video's own language and the languages that
+ * go with the interface's (subtitleLangsOf), plus those picked in Settings › Subtitles. Turkish and English
+ * interfaces keep exactly what Yakala always offered them: tr and en only. Manual first, the interface's languages
+ * first among each.
+ */
+export function buildSubtitles(json: YtInfo, settings: Pick<Settings, 'language' | 'subtitles'>): SubtitleTrack[] {
   const tracks: SubtitleTrack[] = []
   const manual = json.subtitles && typeof json.subtitles === 'object' ? json.subtitles : {}
   for (const [lang, entries] of Object.entries(manual)) {
@@ -468,18 +476,19 @@ export function buildSubtitles(json: YtInfo): SubtitleTrack[] {
     tracks.push({ lang, name: str(entries.find((e) => str(e?.name))?.name), auto: false })
   }
   const auto = json.automatic_captions && typeof json.automatic_captions === 'object' ? json.automatic_captions : {}
-  const keys = Object.keys(auto)
+  const asBefore = settings.language === 'tr' || settings.language === 'en'
+  // Codes in any case: Settings › Subtitles writes "pt-br", sites say "pt-BR".
+  const keep = new Set([...subtitleLangsOf(settings.language), ...(asBefore ? [] : settings.subtitles.langs)].map((l) => l.toLowerCase()))
   const videoLang = str(json.language)
-  const keep = new Set<string>(['tr', 'en'])
-  for (const k of keys) if (k.endsWith('-orig')) keep.add(k)
-  if (videoLang) keep.add(videoLang)
-  for (const lang of keys) {
+  if (videoLang) keep.add(videoLang.toLowerCase())
+  for (const lang of Object.keys(auto)) {
     const entries = auto[lang]
-    if (!keep.has(lang) || !Array.isArray(entries) || !entries.length) continue
+    if (!(lang.endsWith('-orig') || keep.has(lang.toLowerCase())) || !Array.isArray(entries) || !entries.length) continue
     tracks.push({ lang, name: str(entries.find((e) => str(e?.name))?.name), auto: true })
   }
+  const first = subtitleOrderOf(settings.language)
   return tracks.sort(
-    (a, b) => Number(a.auto) - Number(b.auto) || langOrder(a.lang) - langOrder(b.lang) || a.lang.localeCompare(b.lang)
+    (a, b) => Number(a.auto) - Number(b.auto) || langOrder(a.lang, first) - langOrder(b.lang, first) || a.lang.localeCompare(b.lang)
   )
 }
 
@@ -650,7 +659,7 @@ export function buildMedia(json: YtInfo, settings: Settings, hints: BuildHints =
     isLive: json.is_live === true || json.live_status === 'is_live' || json.live_status === 'is_upcoming' || undefined,
     qualities: options,
     formats: rawFormats(all),
-    subtitles: buildSubtitles(json),
+    subtitles: buildSubtitles(json, settings),
     ...(chapters ? { chapters } : {}),
     headers: hints.headers && Object.keys(hints.headers).length ? { ...hints.headers } : undefined
   }

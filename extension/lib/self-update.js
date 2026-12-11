@@ -36,6 +36,9 @@ async function fromDisk(file) {
   return res.text()
 }
 
+/** The folders of _locales: one for each language of the app, in the browser's spelling (pt_BR). */
+const LOCALE_FOLDERS = ['tr', 'en', 'de', 'es', 'id', 'it', 'pt_BR', 'ru']
+
 /** What a module imports: our files say it at the start of a line. */
 const IMPORT = /^(?:import|export)\b(?:[^'"`;()=]*\bfrom)?\s*['"]([^'"]+)['"]/gm
 
@@ -56,7 +59,7 @@ export async function neededFiles(m, read) {
     if (typeof icon === 'string') add(icon)
     else Object.values(icon || {}).forEach(add)
   }
-  if (m.default_locale) for (const lang of [m.default_locale, 'tr', 'en']) add(`_locales/${lang}/messages.json`)
+  if (m.default_locale) for (const lang of [m.default_locale, ...LOCALE_FOLDERS]) add(`_locales/${lang}/messages.json`)
   // The list grows while it is walked through.
   for (const file of files) {
     const text = await read(file)

@@ -96,7 +96,9 @@ window 1180×760, minimum 900×600 — everything must look good at both.
      Separate "Sadece ses" group; `lossless === false` options get a clear "Dönüştürülür" tag.
      "Tüm formatlar" expander → compact table of `formats` (id, resolution, fps, codecs, size,
      protocol) where picking a row uses `qualityId: 'fmt:<id>'`. Subtitles: chips for available
-     languages (tr/en first) + "Videoya göm" switch — defaults from settings. Destination folder
+     languages (the interface's language first, then English; Turkish and English: tr, then en —
+     `subtitleOrderOf`) + "Videoya göm" switch — defaults from settings, whose subtitle languages a
+     first start takes from the interface's language (`defaultSettingsFor`). Destination folder
      row with "Değiştir". Footer: primary **"İndir"** (Enter), "İptal" (Esc). Selected card shows
      a gradient ring. Everything must fit at 900×600 (scroll inside).
    * **A part of the video** (`ClipPanel.tsx`, `clip.ts`): the small button **"Bir kısmını indir"**
@@ -200,8 +202,9 @@ window 1180×760, minimum 900×600 — everything must look good at both.
   sync with `onItems` (upsert batch), `onItemsRemoved`, `onStats`, `onSettings`,
   `onEngineStatus`, `onExtensionStatus`, `onClipboard`, `onIntent`. Avoid re-rendering the
   whole list on every progress tick (select per-row by id; memo rows).
-* `i18n`: `src/renderer/src/i18n/tr.ts` + `en.ts` (the updater's texts: `update.tr.ts` +
-  `update.en.ts`), `useT()` hook, language from settings.
+* `i18n`: `src/renderer/src/i18n/tr.ts` (the original) and one file of the same shape for each other language of
+  `src/shared/languages.ts`: `en.ts`, `de.ts`, `es.ts`, `id.ts`, `it.ts`, `pt-BR.ts`, `ru.ts` (the updater's texts:
+  `update.<lang>.ts`), `useT()` hook, language from settings (at first start Windows' language, `langOf`).
   Error messages per `ErrorCode` live here. Formatting helpers with `Intl` (tr-TR): bytes
   ("1,2 GB"), speed ("12,3 MB/sn"), ETA ("1 sa 2 dk", "45 sn"), duration ("3:45", "1:02:03"),
   relative time ("2 dk önce").
@@ -223,7 +226,7 @@ the Extension view), clipboard hit toast after ~4 s once. Settings persisted in 
 Also expose `window.__yakalaMock` helpers (e.g. `emitIntent`, `setTheme`) for screenshots.
 
 The public showcase (`mock/showcase.ts`, `?scenario=showcase`, or `<meta name="yakala-demo">` in the
-page) is another list for people who do not know Yakala yet: seven made-up rows in Turkish or English,
+page) is another list for people who do not know Yakala yet: seven made-up rows in the window's language,
 none failed, no real video and no other product's mark. The site's live demo and every picture of the
 READMEs and the site are made from it (docs/specs/site.md). A new call of `YakalaAPI` that opens or
 changes something on the computer also gets an answer in `demoActions()` there.

@@ -1,12 +1,13 @@
 /**
  * Every word of the Turkish page, which is the original. Plain text; **bold** and [link](address) are the only
- * marks (page.mjs turns them into HTML, everything else is escaped). en.mjs has exactly the same shape
- * (tests/site/text.test.ts). {version} and {size} come from the release the page is built for, {repo} is the
+ * marks (page.mjs turns them into HTML, everything else is escaped). Every other language's file has exactly the
+ * same shape (tests/site/text.test.ts); index.mjs lists them all. {version} and {size} come from the release the page is built for, {repo} is the
  * repository's address and {root} the site's own, as the page reaches it. A question or a note may have a third
  * part, the version that brought what it says: the page of an older release leaves it out.
  */
 export default {
   lang: 'tr',
+  name: 'Türkçe',
   locale: 'tr_TR',
   meta: {
     title: 'Yakala: Windows için ücretsiz video indirme programı',
@@ -14,10 +15,12 @@ export default {
       'Linki yapıştır, videoyu orijinal kalitede bilgisayarına kaydet. YouTube, Instagram, X, TikTok ve başka birçok sitede çalışır. Ücretsiz, reklamsız, açık kaynak.',
     ogTitle: 'Yakala: gördüğün videoyu yakala',
     ogDescription: 'Windows için ücretsiz ve açık kaynak video indirici. Linkle, tarayıcıdaki düğmeyle ya da yapay zekâ uygulamanla çalışır.',
-    ogAlt: 'Yakala’nın penceresinde örnek videolar orijinal kalitede iniyor'
+    ogAlt: 'Yakala’nın penceresinde örnek videolar orijinal kalitede iniyor',
+    // Under the headline in the picture a shared link shows (scripts/site-pictures.mjs).
+    card: 'Windows için ücretsiz, açık kaynak video indirici'
   },
   skip: 'İçeriğe geç',
-  nav: { label: 'Sayfa', demo: 'Canlı demo', ai: 'Yapay zekâ', safe: 'Güvenli mi?', source: 'GitHub', other: 'English', otherLang: 'en' },
+  nav: { label: 'Sayfa', demo: 'Canlı demo', ai: 'Yapay zekâ', safe: 'Güvenli mi?', source: 'GitHub', languages: 'Dil' },
   hero: {
     line1: 'Gördüğün videoyu',
     line2: 'yakala',

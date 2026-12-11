@@ -6,6 +6,7 @@
  * safely on disk it is moved aside as `settings.json.unreadable-<time>` (never deleted).
  */
 import { isAbsolute } from 'node:path'
+import { LANGS } from '../../shared/languages'
 import type { DefaultQuality, Settings, SubtitleOptions } from '../../shared/types'
 import type { CreateSettingsStore, SettingsStore } from '../contracts'
 import {
@@ -25,7 +26,7 @@ import {
 
 const SAVE_DEBOUNCE_MS = 300
 
-const LANGUAGES: readonly Settings['language'][] = ['tr', 'en']
+const LANGUAGES: readonly Settings['language'][] = LANGS
 const THEMES: readonly Settings['theme'][] = ['system', 'dark', 'light']
 const QUALITIES: readonly DefaultQuality[] = ['ask', 'best', 'compat-best', 'h2160', 'h1440', 'h1080', 'h720', 'h480', 'audio', 'audio-mp3']
 const CONTAINERS: readonly Settings['container'][] = ['auto', 'mp4', 'mkv']

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AI_APP_IDS } from '../../src/shared/ai-setup'
 import type { AiAppId, AiAppLink, AiLinkFailure, AiLinks, AiLinkState, YakalaAPI } from '../../src/shared/types'
 import { setApi } from '../../src/renderer/src/api'
+import { dicts } from '../../src/renderer/src/i18n'
 import { en } from '../../src/renderer/src/i18n/en'
 import { tr } from '../../src/renderer/src/i18n/tr'
 import { aiButtonLabel, aiButtons, aiHint, aiManual, aiOutcome, aiReason, aiStateText, manualOpenByDefault, withAiApp } from '../../src/renderer/src/lib/ai'
@@ -103,10 +104,10 @@ describe('an AI app’s row', () => {
     expect(withAiApp(list, row('cursor', 'not-connected', { errorCode: 'not-found', error: 'x' })).apps.map((a) => a.id)).toEqual(['claude-code'])
   })
 
-  it('has a name, a state text, an after-connecting hint and a reason for every app, state and failure, in both languages', () => {
+  it('has a name, a state text, an after-connecting hint and a reason for every app, state and failure, in every language', () => {
     const states: AiLinkState[] = ['connected', 'restart', 'not-connected', 'other-install', 'unreadable', 'no-cli']
     const failures: AiLinkFailure[] = ['unavailable', 'not-found', 'no-cli', 'unsafe-path', 'start-failed', 'timeout', 'cli-failed', 'not-applied', 'unreadable', 'write-failed', 'app-running', 'foreign-entry']
-    for (const d of [tr, en]) {
+    for (const d of Object.values(dicts)) {
       const cc = d.settings.connections
       expect(Object.keys(cc.aiApps).sort()).toEqual([...AI_APP_IDS].sort())
       expect(Object.keys(cc.aiAfter).sort()).toEqual([...AI_APP_IDS].sort())
@@ -157,7 +158,7 @@ describe('the manual setup', () => {
   })
 
   it('says which apps cannot start programs, and how the apps that are not in the list take it', () => {
-    for (const d of [tr, en]) {
+    for (const d of Object.values(dicts)) {
       const m = d.settings.connections.manual
       expect(m.web).toMatch(/ChatGPT/)
       expect(m.web).toMatch(/Gemini/)

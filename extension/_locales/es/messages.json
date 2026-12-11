@@ -1,0 +1,6 @@
+{
+  "extName": { "message": "Yakala: descargador de vídeos" },
+  "extDescription": { "message": "Descarga con Yakala el vídeo que ves en su calidad original." },
+  "cmdDownload": { "message": "Abrir en Yakala el vídeo de esta página" },
+  "downloadTip": { "message": "Descargar (arrastra para moverlo)" }
+}

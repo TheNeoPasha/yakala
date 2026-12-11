@@ -1,4 +1,6 @@
 /** How a release's day and the Windows it needs are written. */
+import { localeOf } from '../../../../shared/languages'
+import type { Lang } from '../../../../shared/types'
 
 /** "10.0.22000" as people know it: "11", or "10 (19045)" when only the build tells versions apart. */
 export function windowsName(version: string | undefined): string {
@@ -8,7 +10,7 @@ export function windowsName(version: string | undefined): string {
 }
 
 /** "15 Aralık 2026"; nothing for a day that is none. */
-export function longDate(day: string, lang: 'tr' | 'en'): string {
+export function longDate(day: string, lang: Lang): string {
   const d = new Date(`${day}T12:00:00Z`)
-  return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat(lang === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d)
+  return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat(localeOf(lang), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d)
 }

@@ -104,6 +104,7 @@ vi.mock('../../src/main/update/leftovers', () => ({ clearLeftovers: async (folde
 
 import { createAppUpdate, installerAtWork, leaveForInstaller, relaunch } from '../../src/main/core/app-update'
 import { AT_WORK_MS } from '../../src/main/update/updater'
+import { strings } from '../../src/main/core/strings'
 
 const root = resolve(__dirname, '..', '..')
 /** What electron-builder calls the uninstaller that it puts next to the program. */
@@ -440,7 +441,17 @@ describe('it goes, and says why', () => {
   })
 
   it('settings that cannot be read: in the language of Windows', async () => {
-    for (const [text, locale, said] of [['{', 'tr-TR', TR], ['null', 'en-US', EN], ['{"language":"de"}', 'de', EN]]) {
+    // Every language of the interface has its own words; one Yakala does not know is English.
+    const own = (lang: 'de' | 'pt-BR'): string => `${strings(lang).updateInstallingTitle}: ${strings(lang).updateInstallingBody}`
+    const cases: [string, string, string][] = [
+      ['{', 'tr-TR', TR],
+      ['null', 'en-US', EN],
+      ['{"language":"fr"}', 'fr', EN],
+      ['{"language":"de"}', 'en-US', own('de')],
+      ['{', 'pt-PT', own('pt-BR')]
+    ]
+    expect(own('de')).not.toBe(EN)
+    for (const [text, locale, said] of cases) {
       settings(text)
       h.locale = locale
       expect((await after(10)).slice(2), text).toEqual([said, 'exit 0'])

@@ -1,8 +1,9 @@
 /**
- * Number / size / time formatting for the UI (pure, no DOM). Turkish rules: decimal comma
- * ("1,2 GB"), percent sign first ("%45"), short units ("12,3 MB/sn", "1 dk 20 sn", "2 dk önce").
+ * Number / size / time formatting for the UI (pure, no DOM), in each language's own way. Turkish rules: decimal
+ * comma ("1,2 GB"), percent sign first ("%45"), short units ("12,3 MB/sn", "1 dk 20 sn", "2 dk önce").
  * Sizes use binary multiples (1 KB = 1024 B) like Windows Explorer.
  */
+import { localeOf } from '../../../shared/languages'
 import type { Lang } from '../../../shared/types'
 
 /**
@@ -73,10 +74,88 @@ const WORDS: Record<Lang, UnitWords> = {
     ago: (s) => `${s} ago`,
     days: (n) => (n === 1 ? '1 day' : `${n} days`),
     yesterday: 'yesterday'
+  },
+  // As Chrome's download list says it: "vor 2 Min.", "noch 1 Std.".
+  de: {
+    units: ['B', 'KB', 'MB', 'GB', 'TB'],
+    perSec: '/s',
+    sec: 'Sek.',
+    min: 'Min.',
+    hour: 'Std.',
+    day: 'Tg.',
+    justNow: 'gerade eben',
+    ago: (s) => `vor ${s}`,
+    days: (n) => (n === 1 ? '1 Tag' : `${n} Tagen`),
+    yesterday: 'gestern'
+  },
+  es: {
+    units: ['B', 'KB', 'MB', 'GB', 'TB'],
+    perSec: '/s',
+    sec: 's',
+    min: 'min',
+    hour: 'h',
+    day: 'd',
+    justNow: 'ahora mismo',
+    ago: (s) => `hace ${s}`,
+    days: (n) => (n === 1 ? '1 día' : `${n} días`),
+    yesterday: 'ayer'
+  },
+  id: {
+    units: ['B', 'KB', 'MB', 'GB', 'TB'],
+    perSec: '/dtk',
+    sec: 'dtk',
+    min: 'mnt',
+    hour: 'jam',
+    day: 'hari',
+    justNow: 'baru saja',
+    ago: (s) => `${s} yang lalu`,
+    days: (n) => `${n} hari`,
+    yesterday: 'kemarin'
+  },
+  it: {
+    units: ['B', 'KB', 'MB', 'GB', 'TB'],
+    perSec: '/s',
+    sec: 's',
+    min: 'min',
+    hour: 'h',
+    day: 'g',
+    justNow: 'adesso',
+    ago: (s) => `${s} fa`,
+    days: (n) => (n === 1 ? '1 giorno' : `${n} giorni`),
+    yesterday: 'ieri'
+  },
+  'pt-BR': {
+    units: ['B', 'KB', 'MB', 'GB', 'TB'],
+    perSec: '/s',
+    sec: 's',
+    min: 'min',
+    hour: 'h',
+    day: 'd',
+    justNow: 'agora mesmo',
+    ago: (s) => `há ${s}`,
+    days: (n) => (n === 1 ? '1 dia' : `${n} dias`),
+    yesterday: 'ontem'
+  },
+  // Russian Windows and browsers write the units in Cyrillic: "1,2 МБ", "12 МБ/с".
+  ru: {
+    units: ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'],
+    perSec: '/с',
+    sec: 'сек.',
+    min: 'мин.',
+    hour: 'ч',
+    day: 'дн.',
+    justNow: 'только что',
+    ago: (s) => `${s} назад`,
+    days: (n) => `${n} ${ruCount(n, 'день', 'дня', 'дней')}`,
+    yesterday: 'вчера'
   }
 }
 
-const LOCALES: Record<Lang, string> = { tr: 'tr-TR', en: 'en-US' }
+/** The Russian form for a count: 1, 21 день · 2–4, 22 дня · 5–20, 25 дней. */
+function ruCount(n: number, one: string, few: string, many: string): string {
+  const [ten, hundred] = [n % 10, n % 100]
+  return ten === 1 && hundred !== 11 ? one : ten >= 2 && ten <= 4 && (hundred < 12 || hundred > 14) ? few : many
+}
 
 const cache = new Map<Lang, Formatter>()
 
@@ -95,7 +174,7 @@ function isNum(n: unknown): n is number {
 
 export function createFormatter(lang: Lang): Formatter {
   const w = WORDS[lang] ?? WORDS.tr
-  const locale = LOCALES[lang] ?? LOCALES.tr
+  const locale = localeOf(lang)
   const nf0 = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 })
   const nf01 = new Intl.NumberFormat(locale, { minimumFractionDigits: 0, maximumFractionDigits: 1 })
   const nf11 = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })

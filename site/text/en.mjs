@@ -1,6 +1,7 @@
 /** Every word of the English page: the same shape as tr.mjs, which is the original. */
 export default {
   lang: 'en',
+  name: 'English',
   locale: 'en_US',
   meta: {
     title: 'Yakala: free, open-source video downloader for Windows',
@@ -8,10 +9,11 @@ export default {
       'Paste a link and save the video to your Windows PC in its original quality. Works on YouTube, Instagram, X, TikTok and many more sites. No ads, no account.',
     ogTitle: 'Yakala: see a video, catch it',
     ogDescription: 'A free, open-source video downloader for Windows. It works with a link, with a button in your browser, or through your AI app.',
-    ogAlt: 'The Yakala window with sample videos downloading in their original quality'
+    ogAlt: 'The Yakala window with sample videos downloading in their original quality',
+    card: 'A free, open-source video downloader for Windows'
   },
   skip: 'Skip to content',
-  nav: { label: 'Page', demo: 'Live demo', ai: 'AI apps', safe: 'Is it safe?', source: 'GitHub', other: 'Türkçe', otherLang: 'tr' },
+  nav: { label: 'Page', demo: 'Live demo', ai: 'AI apps', safe: 'Is it safe?', source: 'GitHub', languages: 'Language' },
   hero: {
     line1: 'See a video,',
     line2: 'catch it',

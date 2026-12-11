@@ -174,7 +174,7 @@ quoted, only for a file that exists (else Explorer opens the Documents folder), 
 2. the manifest in the extension's own folder says the same version (another folder is not Yakala's);
 3. it has not tried this version before (`storage.local.reloadedFor`, written before the reload);
 4. the browser can load what lies there: it is new enough for `minimum_chrome_version`, every file the
-   manifest names is there, the texts of both languages are readable JSON, and so are all modules the
+   manifest names is there, the texts of every language are readable JSON, and so are all modules the
    background imports. Measured in Chromium: a missing script, icon or language file and a browser that is
    too old switch the extension **off**, a missing module leaves it without its background. A new permission
    does no harm;
@@ -286,8 +286,11 @@ folder, or a locked one into the repository. Where the cloud folders are, the sc
 
 ## Releasing
 
-`release-notes.json` (version = package.json's, short notes in both languages) is part of the app and of
-the signed file.
+`release-notes.json` (version = package.json's, short notes in Turkish and English, and optionally in the other
+languages of the app: `de`, `es`, `id`, `it`, `pt-BR`, `ru`) is part of the app and of the signed file. Yakala 1.0.6 reads
+`tr` and `en` only and leaves other fields alone, so those two stay required; from 1.0.7 on the window shows the
+notes in its language and the English ones where a language has none. A language that is there is checked like
+`tr` and `en`, and the whole file must stay under 64 KB (`MAX_MANIFEST_BYTES`), which signing checks.
 
 1. `npm run dist` builds the keys and the notes into the app.
 2. `npm run paket` asks for the Yayın parolası and writes `Paketler\yakala-update.json` (it starts

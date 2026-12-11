@@ -198,7 +198,7 @@
     if (live) meta.append(h('span', { class: 'ykm-chip ykm-chip-live' }, h('i', { class: 'ykm-live-dot' }), t('badgeLive')))
     if (lossless) {
       meta.append(
-        h('span', { class: 'ykm-chip ykm-chip-lossless', title: lang === 'en' ? 'Original video and audio, saved without re-encoding.' : 'Orijinal görüntü ve ses, yeniden kodlanmadan kaydedilir.' }, t('badgeLossless'))
+        h('span', { class: 'ykm-chip ykm-chip-lossless', title: t('badgeLosslessTip') }, t('badgeLossless'))
       )
     }
     return h(

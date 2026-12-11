@@ -65,21 +65,31 @@ describe('the bundle', () => {
   it('is made of these files, the same bytes every time', async () => {
     expect(bytes.equals(makeBundle(pkg) as Buffer)).toBe(true)
     const files = await unzip(bytes)
-    expect([...files.keys()]).toEqual(['manifest.json', 'icon.png', 'LICENSE', 'mcpb-resources/tr-TR.json', 'server/index.mjs', 'server/yakala-mcp.mjs'])
+    const resources = ['tr-TR', 'de-DE', 'es-ES', 'id-ID', 'it-IT', 'pt-BR', 'ru-RU'].map((l) => `mcpb-resources/${l}.json`)
+    expect([...files.keys()]).toEqual(['manifest.json', 'icon.png', 'LICENSE', ...resources, 'server/index.mjs', 'server/yakala-mcp.mjs'])
     expect(files.get('server/yakala-mcp.mjs')!.toString()).toBe(read('mcp', 'yakala-mcp.mjs'))
     const icon = await sharp(files.get('icon.png')!).metadata()
     expect([icon.format, icon.width, icon.height]).toEqual(['png', 512, 512])
   })
 
-  it("describes the bridge's own tools, in English and Turkish", async () => {
+  it("describes the bridge's own tools, in English and every other language of the app", async () => {
     const files = await unzip(bytes)
     const manifest = JSON.parse(files.get('manifest.json')!.toString()) as ReturnType<typeof bundleManifest>
     expect(manifest).toMatchObject({ manifest_version: '0.3', name: 'yakala', version: '9.8.7', license: 'GPL-3.0-or-later', compatibility: { platforms: ['win32'] } })
     expect(files.has(manifest.server.entry_point)).toBe(true)
     expect(manifest.server.mcp_config.args).toEqual([`\${__dirname}/${manifest.server.entry_point}`])
-    const turkish = JSON.parse(files.get('mcpb-resources/tr-TR.json')!.toString()) as { description: string; long_description: string; tools: Tool[] }
+    type Resource = { description: string; long_description: string; tools: Tool[] }
+    const resource = (locale: string): Resource => JSON.parse(files.get(`mcpb-resources/${locale}.json`)!.toString()) as Resource
+    const turkish = resource('tr-TR')
+    const others = ['de-DE', 'es-ES', 'id-ID', 'it-IT', 'pt-BR', 'ru-RU'].map(resource)
     const names = bridgeTools().map((t) => t.name)
-    for (const tools of [manifest.tools as Tool[], turkish.tools]) {
+    for (const r of others) {
+      expect(r.long_description).toContain(SOURCE_URL)
+      // The sentence that says Yakala must be installed stands in bold, in every language.
+      expect(r.long_description).toMatch(/\*\*[^*]+\*\*/)
+      expect(r.description).not.toBe(manifest.description)
+    }
+    for (const tools of [manifest.tools as Tool[], turkish.tools, ...others.map((r) => r.tools)]) {
       expect(tools.map((t) => t.name)).toEqual(names)
       // A new tool of the bridge needs its sentence in TEXT (scripts/make-mcpb.mjs), in both languages.
       for (const t of tools) expect(t.description, t.name).toMatch(/\S{3}/)

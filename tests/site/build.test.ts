@@ -12,6 +12,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildSite, DEMO_CSP, demoHtml, releaseOf, themeTokens, thisRelease } from '../../scripts/build-site.mjs'
 // @ts-expect-error no type declarations
 import { serveSite } from '../../scripts/lib/site.mjs'
+// @ts-expect-error no type declarations
+import { pathOf, slugOf } from '../../site/page.mjs'
+// @ts-expect-error no type declarations
+import { TEXTS } from '../../site/text/index.mjs'
 
 const root = resolve(__dirname, '..', '..')
 const read = (...p: string[]): string => readFileSync(join(root, ...p), 'utf8')
@@ -19,6 +23,9 @@ const out = join(root, 'test-output', `site-build-${process.pid}`)
 const built = (file: string): string => readFileSync(join(out, file), 'utf8')
 const KB = 1024
 const REPO = 'https://github.com/TheNeoPasha/yakala'
+/** Every language of the site, and its page from the site's root ('' for Turkish, 'pt-br/' …). */
+const LANGS = (TEXTS as { lang: string }[]).map((t) => t.lang)
+const PAGES = LANGS.map((lang) => `${pathOf(lang)}index.html`)
 
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true, recursive: true })
@@ -36,7 +43,7 @@ beforeAll(async () => {
 afterAll(() => rmSync(out, { recursive: true, force: true }))
 
 describe('the built site', () => {
-  it.each(['index.html', 'en/index.html', '404.html', 'demo/index.html'])('%s: every address of its own leads to a file', (page) => {
+  it.each([...PAGES, '404.html', 'demo/index.html'])('%s: every address of its own leads to a file', (page) => {
     const html = built(page)
     const single = [...html.matchAll(/\s(?:href|src|data-src|data-still)="([^"#?]+)[^"]*"/g)].map((m) => m[1])
     const sets = [...html.matchAll(/\ssrcset="([^"]+)"/g)].flatMap((m) => m[1].split(',').map((s) => s.trim().split(' ')[0]))
@@ -50,12 +57,13 @@ describe('the built site', () => {
 
   it('stays small', () => {
     const size = (f: string): number => statSync(f).size
-    for (const page of ['index.html', 'en/index.html']) expect(size(join(out, page)), page).toBeLessThan(40 * KB)
+    for (const page of PAGES) expect(size(join(out, page)), page).toBeLessThan(40 * KB)
     for (const f of files(join(out, 'assets'))) {
       if (extname(f) === '.css') expect(size(f), f).toBeLessThan(30 * KB)
       if (extname(f) === '.js') expect(size(f), f).toBeLessThan(8 * KB)
     }
-    expect(files(out).reduce((sum, f) => sum + size(f), 0)).toBeLessThan(6 * KB * KB)
+    // Most of it is the pictures: about 1.3 MB for each language.
+    expect(files(out).reduce((sum, f) => sum + size(f), 0)).toBeLessThan((3 + 1.5 * LANGS.length) * KB * KB)
   })
 
   it("has the app's colours in both themes", () => {
@@ -71,6 +79,8 @@ describe('the built site', () => {
     }
     expect(css).not.toContain('@tokens')
     expect(css).not.toContain('{inter-')
+    // The Russian page's letters are there.
+    expect(css).toMatch(/url\('?inter-cyrillic-[0-9a-f]{10}\.woff2'?\)/)
   })
 
   it('the demo page turns the showcase on and lets nothing out', () => {
@@ -89,8 +99,14 @@ describe('the built site', () => {
     expect(built('lisanslar.txt')).toMatch(/fontsource-variable\/inter/)
     expect(built('lisanslar.txt')).toMatch(/lucide-react/)
     const map = built('sitemap.xml')
-    expect([...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])).toEqual(['https://theneopasha.github.io/yakala/', 'https://theneopasha.github.io/yakala/en/'])
+    const site = 'https://theneopasha.github.io/yakala/'
+    const pages = LANGS.map((lang) => `${site}${pathOf(lang)}`)
+    expect([...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])).toEqual([site, ...pages.filter((p) => p !== site)])
     expect(map).toMatch(/<lastmod>\d{4}-\d\d-\d\d<\/lastmod>/)
+    // Each page names every language's page, and the English one for everybody else.
+    for (const url of map.split('<url>').slice(1)) {
+      expect([...url.matchAll(/hreflang="([\w-]+)" href="([^"]+)"/g)].map((m) => [m[1], m[2]])).toEqual([...LANGS.map((l, i) => [l, pages[i]]), ['x-default', `${site}en/`]])
+    }
   })
 })
 
@@ -179,7 +195,7 @@ describe('the release the site is built for', () => {
     const old = `${out}-1.0.5`
     try {
       await buildSite({ outDir: old, release: releaseOf({ tag_name: 'v1.0.5', assets: [versioned] }, REPO), demo: false })
-      for (const page of ['index.html', 'en/index.html']) {
+      for (const page of PAGES) {
         const html = readFileSync(join(old, page), 'utf8')
         expect(html).toContain(`href="${REPO}/releases/download/v1.0.5/Yakala-Setup-1.0.5.exe"`)
         expect(html).not.toContain('releases/latest')
@@ -208,9 +224,11 @@ describe('the pictures', () => {
   const site = join(root, 'site')
   const wanted: [file: string, width: number, height: number, kb: number][] = [
     ['github.png', 1280, 640, 1000], // GitHub takes pictures under 1 MB
-    ...(['tr', 'en'] as const).flatMap((lang): [string, number, number, number][] => [
+    // The buttons are the READMEs', which are in Turkish and English.
+    ['img/dugme-tr.png', 504, 120, 20],
+    ['img/dugme-en.png', 568, 120, 20],
+    ...LANGS.map((l) => slugOf(l) as string).flatMap((lang): [string, number, number, number][] => [
       [`og-${lang}.png`, 1200, 630, 300],
-      [`img/dugme-${lang}.png`, lang === 'tr' ? 504 : 568, 120, 20],
       [`img/film-${lang}.webp`, 1000, 640, 1000],
       [`img/film-${lang}.still.webp`, 1000, 640, 80],
       ...(['dark', 'light'] as const).flatMap((theme): [string, number, number, number][] => [
@@ -236,8 +254,8 @@ describe('the pictures', () => {
     expect([m.exif, m.xmp, m.iptc, m.tifftagPhotoshop]).toEqual([undefined, undefined, undefined, undefined])
   })
 
-  it.each(['tr', 'en'])('the %s film moves, repeats and is short', async (lang) => {
-    const m = await sharp(join(site, 'img', `film-${lang}.webp`), { animated: true }).metadata()
+  it.each(LANGS)('the %s film moves, repeats and is short', async (lang) => {
+    const m = await sharp(join(site, 'img', `film-${slugOf(lang)}.webp`), { animated: true }).metadata()
     expect(m.pages).toBeGreaterThan(50)
     expect(m.loop).toBe(0)
     const seconds = m.delay!.reduce((a, b) => a + b, 0) / 1000

@@ -88,9 +88,22 @@
     ${If} $R4 == ""
       ${ExitDo}
     ${EndIf}
-    # Turkish or English, like the app. 112 is Windows' number for a full drive.
-    ${If} $LANGUAGE == 1055
+    # In the installer's language, which electron-builder picks from Windows' among its own: by the primary language
+    # of the LANGID (31 Turkish, 7 German, 10 Spanish, 16 Italian, 22 Portuguese, 25 Russian), else English
+    # (Indonesian it has not). 112 is Windows' number for a full drive.
+    IntOp $R6 $LANGUAGE & 0x3FF
+    ${If} $R6 == 31
       StrCpy $R5 "Yakala'yı kurmak için yeterli boş yer yok.$\n$\n$R0 diskinde $R4 MB boş yer var, kurulum sırasında $R2 MB gerekiyor.$\n$\nBiraz yer açıp yeniden dene ya da iptal et. Bilgisayarında hiçbir şey değişmedi."
+    ${ElseIf} $R6 == 7
+      StrCpy $R5 "Für die Installation von Yakala ist nicht genug freier Speicherplatz vorhanden.$\n$\nAuf Laufwerk $R0 sind $R4 MB frei, die Installation braucht während des Vorgangs $R2 MB.$\n$\nSchaffe etwas Platz und versuche es erneut, oder brich ab. Auf deinem Computer wurde nichts verändert."
+    ${ElseIf} $R6 == 10
+      StrCpy $R5 "No hay suficiente espacio libre para instalar Yakala.$\n$\nLa unidad $R0 tiene $R4 MB libres, y la instalación necesita $R2 MB mientras se ejecuta.$\n$\nLibera espacio y vuelve a intentarlo, o cancela. No se cambió nada en tu equipo."
+    ${ElseIf} $R6 == 16
+      StrCpy $R5 "Spazio libero insufficiente per installare Yakala.$\n$\nSul disco $R0 ci sono $R4 MB liberi, ma durante la procedura di installazione servono $R2 MB.$\n$\nLibera dello spazio e riprova, oppure annulla. Sul computer non è stato modificato nulla."
+    ${ElseIf} $R6 == 22
+      StrCpy $R5 "Não há espaço livre suficiente para instalar o Yakala.$\n$\nA unidade $R0 tem $R4 MB livres, e a instalação precisa de $R2 MB enquanto é executada.$\n$\nLibere espaço e tente de novo, ou cancele. Nada foi alterado no seu computador."
+    ${ElseIf} $R6 == 25
+      StrCpy $R5 "Недостаточно свободного места для установки Yakala.$\n$\nНа диске $R0 свободно $R4 МБ, а во время установки нужно $R2 МБ.$\n$\nОсвободите место и повторите попытку или отмените установку. На вашем компьютере ничего не изменено."
     ${Else}
       StrCpy $R5 "There is not enough free space to install Yakala.$\n$\nDrive $R0 has $R4 MB free, and the installation needs $R2 MB while it runs.$\n$\nMake some room and try again, or cancel. Nothing on your computer has been changed."
     ${EndIf}

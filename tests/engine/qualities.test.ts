@@ -160,7 +160,7 @@ describe('YouTube "Me at the zoo" (subtitles, progressive H.264 compat)', () => 
     expect(info.thumbnail).toMatch(/^https:\/\//)
   })
   it('subtitles: manual first, then auto captions (original + tr/en only)', () => {
-    const subs = buildSubtitles(json)
+    const subs = buildSubtitles(json, S())
     expect(subs.filter((s) => !s.auto).map((s) => s.lang)).toEqual(['en', 'de'])
     expect(subs.filter((s) => s.auto).every((s) => ['en', 'tr', 'en-orig'].includes(s.lang) || s.lang.endsWith('-orig'))).toBe(true)
   })

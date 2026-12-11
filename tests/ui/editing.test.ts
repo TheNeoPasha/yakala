@@ -8,8 +8,13 @@ import type { MediaInfo, QualityOption } from '../../src/shared/types'
 import { progressOffset } from '../../src/renderer/src/components/ui/progress'
 import { FLOATING_COLLISION_PADDING, TITLEBAR_HEIGHT } from '../../src/renderer/src/components/ui/safeArea'
 import { editFriendlyOption, pickDefaultQuality } from '../../src/renderer/src/features/add/requests'
+import { dicts } from '../../src/renderer/src/i18n'
 import { en } from '../../src/renderer/src/i18n/en'
 import { tr } from '../../src/renderer/src/i18n/tr'
+
+/** How each language quotes a label (the guide shows what stands between them in bold: emphasize in ExtensionView). */
+const QUOTES: Record<string, [string, string]> = { tr: ['“', '”'], en: ['“', '”'], de: ['„', '“'], es: ['«', '»'], id: ['“', '”'], it: ['“', '”'], 'pt-BR': ['“', '”'], ru: ['«', '»'] }
+const quoted = (lang: string, s: string): string => `${QUOTES[lang][0]}${s}${QUOTES[lang][1]}`
 import { friendlyVersion } from '../../src/renderer/src/lib/format'
 import { needsBrowserSession, searchHaystack } from '../../src/renderer/src/lib/items'
 import { youtubeVideo } from '../../src/renderer/src/mock/fixtures'
@@ -99,12 +104,13 @@ describe('copy', () => {
     expect(en.add.compatible).toBe('Most compatible')
     expect(tr.settings.general.qualities['compat-best']).toBe('En uyumlu (H.264 · AAC · MP4)')
     expect(en.settings.general.qualities['compat-best']).toBe('Most compatible (H.264 · AAC · MP4)')
-    for (const d of [tr, en]) {
+    for (const [lang, d] of Object.entries(dicts)) {
       // The card badge, the playlist chip and the texts that point to the default quality.
-      expect(d.add.playlist.presets.compat).toBe(d.add.compatible)
-      expect(d.settings.general.containerHints.mp4).toContain(`“${d.add.compatible}”`)
-      expect(d.add.fallbackCompat).toContain(`“${d.add.compatible}”`)
-      expect(d.add.editHint('1080p60')).toContain('1080p60 · H.264 · AAC')
+      expect(d.add.playlist.presets.compat, lang).toBe(d.add.compatible)
+      expect(d.settings.general.containerHints.mp4, lang).toContain(quoted(lang, d.add.compatible))
+      expect(d.add.fallbackCompat, lang).toContain(quoted(lang, d.add.compatible))
+      expect(d.add.editHint('1080p60'), lang).toContain('1080p60 · H.264 · AAC')
+      expect(d.settings.general.qualities['compat-best'], lang).toBe(`${d.add.compatible} (H.264 · AAC · MP4)`)
     }
     // Settings no longer call "best" the recommendation: the default depends on what you do.
     expect(tr.settings.general.qualities.best).not.toMatch(/önerilen/i)
@@ -165,13 +171,14 @@ describe('copy', () => {
     expect(en.onboarding.useTitle).toBe('What matters more to you?')
     expect(en.onboarding.useWatch).toBe('Highest quality')
     expect(en.onboarding.useEdit).toBe('Works everywhere')
-    for (const d of [tr, en]) {
-      expect(d.onboarding.useEditHint).toMatch(/H\.264 · AAC/)
-      expect(d.onboarding.useEditHint).toMatch(/1080p/)
+    for (const d of Object.values(dicts)) {
+      expect(d.onboarding.useEditHint, d.langName).toMatch(/H\.264 · AAC/)
+      expect(d.onboarding.useEditHint, d.langName).toMatch(/1080p/)
       // The other answer states its trade-off in plain words.
-      expect(d.onboarding.useWatchHint).toMatch(/AV1/)
-      expect(d.onboarding.useWatchHint).toMatch(/telefon|phones/)
+      expect(d.onboarding.useWatchHint, d.langName).toMatch(/AV1/)
     }
+    expect(tr.onboarding.useWatchHint).toMatch(/telefon/)
+    expect(en.onboarding.useWatchHint).toMatch(/phones/)
   })
 
   it('routes only session problems to the extension', () => {

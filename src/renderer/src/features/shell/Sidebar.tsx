@@ -210,7 +210,8 @@ function ExtensionCard({ compact }: { compact: boolean }): ReactElement {
         <Puzzle className="size-4" />
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-13 font-semibold text-fg">{t.sidebar.extInstall}</span>
+        {/* Wraps rather than cuts off: in some languages ("Erweiterung installieren") it is longer than the card. */}
+        <span className="block text-balance text-13 font-semibold text-fg">{t.sidebar.extInstall}</span>
         <span id={hintId} className="line-clamp-2 block text-11 leading-[14px] text-subtle">
           {t.sidebar.extInstallHint}
         </span>

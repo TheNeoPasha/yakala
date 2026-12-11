@@ -325,4 +325,28 @@ describe('probe reuse across the Add dialog, the extension and the queue', () =>
     await h.manager.probe({ url: URL_ })
     expect(h.engine.probeCalls).toHaveLength(4)
   })
+
+  it('a language / subtitle-language change is never answered with the subtitles offered for the old ones', async () => {
+    const h = await harness()
+    // The engine offers translated captions by the interface language and the picked ones (buildSubtitles).
+    h.engine.probe = async (req, s) => {
+      h.engine.probeCalls.push(req)
+      const i = info()
+      i.subtitles = [s.language, ...s.subtitles.langs].map((lang) => ({ lang, auto: true }))
+      return { type: 'video', info: i }
+    }
+    const offered = (r: ProbeResult): string[] => (r.type === 'video' ? r.info.subtitles.map((t) => t.lang) : [])
+    expect(offered(await h.manager.probe({ url: URL_ }))).toEqual(['tr', 'tr', 'en'])
+    await h.settings.update({ language: 'de' })
+    expect(offered(await h.manager.probe({ url: URL_ }))).toEqual(['de', 'tr', 'en'])
+    expect(h.engine.probeCalls).toHaveLength(2)
+    await h.settings.update({ subtitles: { ...h.settings.get().subtitles, langs: ['de', 'en', 'fr'] } })
+    expect(offered(await h.manager.probe({ url: URL_ }))).toEqual(['de', 'de', 'en', 'fr'])
+    expect(h.engine.probeCalls).toHaveLength(3)
+    // Same settings again → cached; switching subtitles on or off offers nothing else.
+    await h.manager.probe({ url: URL_ })
+    await h.settings.update({ subtitles: { ...h.settings.get().subtitles, enabled: true } })
+    await h.manager.probe({ url: URL_ })
+    expect(h.engine.probeCalls).toHaveLength(3)
+  })
 })

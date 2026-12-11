@@ -156,7 +156,7 @@
       const s = await chrome.storage.local.get(['showButton', 'disabledSites', 'appLang', 'buttonSpots'])
       settings.showButton = s.showButton !== false
       settings.disabledSites = Array.isArray(s.disabledSites) ? s.disabledSites : []
-      if (s.appLang === 'tr' || s.appLang === 'en') I18N.setLang(s.appLang)
+      if (I18N.has(s.appLang)) I18N.setLang(s.appLang)
       ui.relabel()
       applySpots(s.buttonSpots)
     } catch {
@@ -171,7 +171,7 @@
     if (changes.disabledSites) settings.disabledSites = Array.isArray(changes.disabledSites.newValue) ? changes.disabledSites.newValue : []
     if (changes.appLang) {
       const l = changes.appLang.newValue
-      I18N.setLang(l === 'tr' || l === 'en' ? l : I18N.browserDefault())
+      I18N.setLang(I18N.has(l) ? l : I18N.browserDefault())
       ui.relabel()
     }
     // a drop in another tab, or "Düğme konumunu sıfırla" in the popup: this page follows at once

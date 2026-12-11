@@ -43,7 +43,7 @@ export function UpdateRows(): ReactElement | null {
           <p className={cn('mt-0.5 text-12 leading-[17px]', failed ? 'text-warning-fg' : 'text-muted')}>{off ?? (failed ? `${s.offer ? `${failed.title}. ` : ''}${failed.hint} ${last}.` : last)}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {s.installed.notes[lang].length && s.installed.date ? (
+          {(s.installed.notes[lang] ?? s.installed.notes.en).length && s.installed.date ? (
             <Button variant="ghost" size="sm" onClick={() => updates.open('installed')}>
               {t.whatsNew}
             </Button>

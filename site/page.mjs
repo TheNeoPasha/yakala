@@ -4,6 +4,13 @@
  *
  * The page is built like the app's own download list: the offer to download Yakala is a row of that list.
  */
+import { TEXTS } from './text/index.mjs'
+
+/** A language's part of file names and addresses: "tr", "pt-br". */
+export const slugOf = (lang) => lang.toLowerCase()
+
+/** Where a language's page is, from the site's root: the Turkish one at the root, the others in a folder ("pt-br/"). */
+export const pathOf = (lang) => (lang === 'tr' ? '' : `${slugOf(lang)}/`)
 
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ENTITIES[c])
@@ -11,7 +18,7 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ENTITIES[c])
 /** What belongs together stays on one line: a number and its unit, an arrow and the step before it, the engine's name. */
 const together = (html) =>
   html
-    .replace(/(\d) (MB|GB)\b/g, '$1&nbsp;$2')
+    .replace(/(\d) (MB|GB|МБ|ГБ)(?![\p{L}\p{N}])/gu, '$1&nbsp;$2')
     .replaceAll(' › ', '&nbsp;› ')
     .replace(/(?<![/\w])yt-dlp(?:\.exe)?/g, '<span class="nb">$&</span>')
 
@@ -32,7 +39,8 @@ const ICON = {
   no: '<circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/>',
   send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
   play: '<path d="m7 4 13 8-13 8Z"/>',
-  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>'
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>'
 }
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`
 
@@ -58,15 +66,17 @@ const dialog = (d) =>
  * @property {number} sizeMb    its installer in MB, as Windows and the app count them (1024 × 1024)
  * @property {string} download  the installer's address
  * @property {boolean} sums     the release has the list of checksums, which the part about safety tells how to use
- * @property {{ css: string, js: string, fonts: string[] }} files  names under assets/
+ * @property {{ css: string, js: string, fonts: string[], cyrillic?: string }} files  names under assets/: the fonts every
+ *   page loads first, and the Cyrillic one that the Russian page does
  */
 
-/** @param {object} t a text file (text/tr.mjs, text/en.mjs)  @param {PageOptions} o */
+/** @param {object} t a text file (text/tr.mjs, text/en.mjs …)  @param {PageOptions} o */
 export function renderPage(t, o) {
   const { root, site, repo, version, sizeMb, download, sums } = o
   const tr = t.lang === 'tr'
-  const self = tr ? site : `${site}en/`
-  const demo = `${root}demo/${tr ? '' : '?lang=en'}`
+  const slug = slugOf(t.lang)
+  const self = `${site}${pathOf(t.lang)}`
+  const demo = `${root}demo/${tr ? '' : `?lang=${t.lang}`}`
   const fill = (s) => s.replaceAll('{version}', version).replaceAll('{size}', String(sizeMb)).replaceAll('{repo}', repo).replaceAll('{root}', root)
   const say = (s) => rich(fill(s))
   /** An entry may end with the version that brought what it says. The page is about the release it is built for. */
@@ -75,7 +85,7 @@ export function renderPage(t, o) {
 
   /** A picture with a dark and a light version (scripts/site-pictures.mjs makes them). */
   const shot = (name, { w, h, alt, small = false, lazy = true }) => {
-    const src = (theme, size = '') => `${root}img/${name}-${t.lang}-${theme}${size}.webp`
+    const src = (theme, size = '') => `${root}img/${name}-${slug}-${theme}${size}.webp`
     const set = (theme) => (small ? `${src(theme, '.1x')} ${w}w, ${src(theme)} ${w * 2}w` : src(theme))
     const sizes = small ? ' sizes="(max-width: 1220px) 92vw, 1120px"' : ''
     return (
@@ -111,7 +121,17 @@ export function renderPage(t, o) {
   const w = t.ways
   const questions = known(t.faq.items)
   const a = t.ai
-  const film = `${root}img/film-${t.lang}`
+  const film = `${root}img/film-${slug}`
+  // The headline's second line stays together, with the mark as its full stop. On a phone a long one ("langsung
+  // tangkap") may wrap before its last word, which keeps the mark (.hl in site.css).
+  const second = t.hero.line2.split(' ')
+  const last = `<span class="nb">${esc(second.at(-1))}<span class="sr">.</span>${MARK}</span>`
+  const headline = `<span class="nb hl">${second.length > 1 ? `${esc(second.slice(0, -1).join(' '))} ` : ''}${last}</span>`
+  // Every language under its own name: one that cannot be read is still found. A link, so it works without JavaScript.
+  const languages = `<details class="langs" data-langs>
+      <summary><span class="sr">${esc(t.nav.languages)}: </span>${icon('globe')}<span>${esc(t.name)}</span></summary>
+      <ul>${TEXTS.map((x) => `<li><a href="${root}${pathOf(x.lang)}" hreflang="${x.lang}" lang="${x.lang}"${x.lang === t.lang ? ' aria-current="page"' : ''}>${esc(x.name)}</a></li>`).join('')}</ul>
+    </details>`
   const body = `<a class="skip" href="#icerik">${esc(t.skip)}</a>
 <header class="top wrap">
   <a class="brand" href="./" aria-current="page">${logo(28)}<span>Yakala</span></a>
@@ -120,12 +140,12 @@ export function renderPage(t, o) {
     <a class="hide-s" href="#ai">${esc(t.nav.ai)}</a>
     <a class="hide-s" href="#${t.safe.id}">${esc(t.nav.safe)}</a>
     <a class="hide-s" href="${repo}">${esc(t.nav.source)}</a>
-    <a href="${tr ? `${root}en/` : root}" hreflang="${t.nav.otherLang}" lang="${t.nav.otherLang}">${esc(t.nav.other)}</a>
   </nav>
+  ${languages}
 </header>
 <main id="icerik">
   <section class="hero wrap">
-    <h1>${esc(t.hero.line1)} <span class="nb">${esc(t.hero.line2)}<span class="sr">.</span>${MARK}</span></h1>
+    <h1>${esc(t.hero.line1)} ${headline}</h1>
     <p class="lead">${say(t.hero.lead)}</p>
     ${getRow(true)}
     <p class="under"><a href="${demo}" data-demo-link>${esc(t.hero.demo)}</a><span class="facts">${t.hero.facts.map((f) => `<span>${esc(f)}</span>`).join('')}</span></p>
@@ -236,8 +256,7 @@ export function renderPage(t, o) {
   const m = t.meta
   const head = `<meta name="description" content="${esc(m.description)}">
 <link rel="canonical" href="${self}">
-<link rel="alternate" hreflang="tr" href="${site}">
-<link rel="alternate" hreflang="en" href="${site}en/">
+${TEXTS.map((x) => `<link rel="alternate" hreflang="${x.lang}" href="${site}${pathOf(x.lang)}">`).join('\n')}
 <link rel="alternate" hreflang="x-default" href="${site}en/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Yakala">
@@ -245,7 +264,7 @@ export function renderPage(t, o) {
 <meta property="og:url" content="${self}">
 <meta property="og:title" content="${esc(m.ogTitle)}">
 <meta property="og:description" content="${esc(m.ogDescription)}">
-<meta property="og:image" content="${site}og-${t.lang}.png">
+<meta property="og:image" content="${site}og-${slug}.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${esc(m.ogAlt)}">
@@ -269,11 +288,17 @@ export function renderPage(t, o) {
   return documentOf({ lang: t.lang, title: m.title, head, body, ...o })
 }
 
-/** GitHub Pages serves 404.html for every unknown address, at any depth: so its addresses start at the host (/yakala/…). */
-export function renderNotFound(tr, en, o) {
+/**
+ * GitHub Pages serves 404.html for every unknown address, at any depth: so its addresses start at the host (/yakala/…).
+ * It says it in every language: Turkish and English first, the others after them.
+ */
+export function renderNotFound(o) {
   const root = new URL(o.site).pathname
-  const part = (t, home) => `<div lang="${t.lang}"><h1 class="lost-h">${esc(t.notFound.title)}</h1><p>${esc(t.notFound.text)}</p><p><a href="${home}">${esc(t.notFound.home)}</a></p></div>`
-  return documentOf({ lang: 'tr', title: 'Yakala', head: '<meta name="robots" content="noindex">', body: `<main class="wrap lost">${part(tr, root)}${part(en, `${root}en/`)}</main>`, ...o, root })
+  const rank = (t) => ['tr', 'en'].indexOf(t.lang) >>> 0
+  const order = [...TEXTS].sort((a, b) => rank(a) - rank(b))
+  const part = (t) =>
+    `<div lang="${t.lang}"><h1 class="lost-h">${esc(t.notFound.title)}</h1><p>${esc(t.notFound.text)}</p><p><a href="${root}${pathOf(t.lang)}">${esc(t.notFound.home)}</a></p></div>`
+  return documentOf({ lang: 'tr', title: 'Yakala', head: '<meta name="robots" content="noindex">', body: `<main class="wrap lost">${order.map(part).join('')}</main>`, ...o, root })
 }
 
 /** Everything comes from this site: the policy makes the browser keep that promise too. */
@@ -290,7 +315,7 @@ function documentOf({ lang, title, head, body, root, files }) {
 <meta name="referrer" content="no-referrer">
 <title>${esc(title)}</title>
 <link rel="icon" href="${root}favicon.svg" type="image/svg+xml">
-${files.fonts.map((f) => `<link rel="preload" href="${root}assets/${f}" as="font" type="font/woff2" crossorigin>`).join('\n')}
+${[...files.fonts, ...(lang === 'ru' && files.cyrillic ? [files.cyrillic] : [])].map((f) => `<link rel="preload" href="${root}assets/${f}" as="font" type="font/woff2" crossorigin>`).join('\n')}
 <link rel="stylesheet" href="${root}assets/${files.css}">
 <script src="${root}assets/${files.js}" defer></script>
 ${head}

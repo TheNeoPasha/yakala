@@ -1,4 +1,8 @@
-/** The few strings the main process shows itself (tray, notifications, dialogs). */
+/**
+ * The few strings the main process shows itself (tray, notifications, dialogs, the menu of a text field). Every
+ * language of the interface (src/shared/languages.ts) has them; the window's own words are in src/renderer/src/i18n.
+ */
+import { localeOf } from '../../shared/languages'
 import type { Lang } from '../../shared/types'
 
 const tr = {
@@ -44,7 +48,16 @@ const tr = {
   corruptTitle: (what: string) => `${what} bozuktu`,
   corruptBody: (backup: string) => `Yakala baştan başladı. Bozuk dosyanın kopyası: ${backup}`,
   saveFailedTitle: (what: string) => `${what} kaydedilemiyor`,
-  saveFailedBody: (code: string) => `Değişiklikler kaydedilemiyor (${code}). Diskte yer olduğundan ve klasöre yazılabildiğinden emin ol.`
+  saveFailedBody: (code: string) => `Değişiklikler kaydedilemiyor (${code}). Diskte yer olduğundan ve klasöre yazılabildiğinden emin ol.`,
+  // paired-browsers.json in the words of Settings › Bağlantılar ("Eşleştirilen tarayıcılar").
+  savedPairings: 'Eşleştirilen tarayıcıların listesi',
+  // The menu of a text field (the paste bar above all): Electron has none of its own.
+  menuCut: 'Kes',
+  menuCopy: 'Kopyala',
+  menuPaste: 'Yapıştır',
+  menuSelectAll: 'Tümünü seç',
+  // The tray's speed: B, KB, MB and GB per second.
+  speedUnits: ['B/sn', 'KB/sn', 'MB/sn', 'GB/sn']
 }
 
 const en: typeof tr = {
@@ -85,23 +98,311 @@ const en: typeof tr = {
   corruptTitle: (what: string) => `${what} was damaged`,
   corruptBody: (backup: string) => `Yakala started afresh. A copy of the damaged file: ${backup}`,
   saveFailedTitle: (what: string) => `${what} cannot be saved`,
-  saveFailedBody: (code: string) => `Changes cannot be saved (${code}). Make sure there is disk space and the folder can be written to.`
+  saveFailedBody: (code: string) => `Changes cannot be saved (${code}). Make sure there is disk space and the folder can be written to.`,
+  savedPairings: 'The list of paired browsers',
+  menuCut: 'Cut',
+  menuCopy: 'Copy',
+  menuPaste: 'Paste',
+  menuSelectAll: 'Select all',
+  speedUnits: ['B/s', 'KB/s', 'MB/s', 'GB/s']
+}
+
+const de: typeof tr = {
+  trayOpen: 'Yakala öffnen',
+  trayExtension: 'Browsererweiterung einrichten',
+  trayPauseAll: 'Alle pausieren',
+  trayResumeAll: 'Alle fortsetzen',
+  trayQuit: 'Beenden',
+  trayIdle: 'Yakala: bereit',
+  trayActive: (n: number, speed: string) => `Yakala: ${n} Download${n === 1 ? '' : 's'} · ${speed}`,
+  doneTitle: (missing?: number): string => (missing ? `Heruntergeladen, aber ${missing} ${missing === 1 ? 'Teil fehlt' : 'Teile fehlen'}` : 'Download abgeschlossen'),
+  failedTitle: 'Download fehlgeschlagen',
+  clipboardTitle: 'Videolink in der Zwischenablage',
+  clipboardBody: 'Zum Herunterladen klicken',
+  extConnectedTitle: 'Erweiterung verbunden',
+  extConnectedBody: 'Zeige im Browser mit der Maus auf ein Video: Die Schaltfläche „Herunterladen“ erscheint direkt daneben.',
+  pairRequestTitle: 'Ein Browser möchte sich mit Yakala verbinden',
+  pairRequestBody: (browser: string, code: string) => `${browser} · Code: ${code}. Zum Prüfen klicken.`,
+  pairRequestUnknownBrowser: 'Browsererweiterung',
+  updateOfferTitle: (v: string) => `Yakala ${v} ist da`,
+  updateOfferBody: 'Klicke, um die Neuigkeiten zu sehen.',
+  updateInstallingTitle: 'Yakala wird aktualisiert',
+  updateInstallingBody: 'Es öffnet sich von selbst, wenn die Installation fertig ist.',
+  updateInstalledTitle: (v: string) => `Yakala ${v} ist installiert`,
+  updateInstalledBody: 'Klicke, um die Neuigkeiten zu sehen.',
+  backgroundTitle: 'Yakala läuft weiter',
+  backgroundBody: 'Die Downloads laufen im Hintergrund weiter. Über das Symbol im Infobereich öffnest du Yakala wieder.',
+  quitConfirmTitle: 'Downloads laufen noch',
+  quitConfirmBody: 'Beim Beenden werden sie pausiert; beim nächsten Start kannst du dort weitermachen, wo du aufgehört hast.',
+  quitConfirmQuit: 'Pausieren und beenden',
+  quitConfirmCancel: 'Abbrechen',
+  savedSettings: 'Die Einstellungsdatei',
+  savedList: 'Die Download-Liste',
+  unreadableTitle: (what: string) => `${what} konnte nicht geöffnet werden`,
+  unreadableBody: 'Vielleicht nutzt ein anderes Programm sie. Yakala läuft vorerst ohne sie; deine Datei wurde nicht angerührt.',
+  movedAsideTitle: (what: string) => `${what} wurde beiseitegelegt`,
+  movedAsideBody: (backup: string) => `Die Datei, die nicht geöffnet werden konnte, bleibt erhalten: ${backup}`,
+  corruptTitle: (what: string) => `${what} war beschädigt`,
+  corruptBody: (backup: string) => `Yakala hat neu angefangen. Eine Kopie der beschädigten Datei: ${backup}`,
+  saveFailedTitle: (what: string) => `${what} kann nicht gespeichert werden`,
+  saveFailedBody: (code: string) => `Änderungen können nicht gespeichert werden (${code}). Prüfe, ob auf dem Datenträger Platz ist und ob in den Ordner geschrieben werden kann.`,
+  savedPairings: 'Die Liste der gekoppelten Browser',
+  menuCut: 'Ausschneiden',
+  menuCopy: 'Kopieren',
+  menuPaste: 'Einfügen',
+  menuSelectAll: 'Alles auswählen',
+  speedUnits: ['B/s', 'KB/s', 'MB/s', 'GB/s']
+}
+const es: typeof tr = {
+  trayOpen: 'Abrir Yakala',
+  trayExtension: 'Configurar la extensión del navegador',
+  trayPauseAll: 'Pausar todo',
+  trayResumeAll: 'Reanudar todo',
+  trayQuit: 'Salir',
+  trayIdle: 'Yakala: listo',
+  trayActive: (n: number, speed: string) => `Yakala: ${n} descarga${n === 1 ? '' : 's'} · ${speed}`,
+  doneTitle: (missing?: number): string =>
+    missing ? (missing === 1 ? 'Descargado, pero falta 1 fragmento' : `Descargado, pero faltan ${missing} fragmentos`) : 'Descarga completada',
+  failedTitle: 'Error en la descarga',
+  clipboardTitle: 'Enlace de vídeo en el portapapeles',
+  clipboardBody: 'Haz clic para descargarlo',
+  extConnectedTitle: 'Extensión conectada',
+  extConnectedBody: 'Pasa el puntero sobre un vídeo en tu navegador: el botón Descargar aparece justo al lado.',
+  pairRequestTitle: 'Un navegador quiere conectarse a Yakala',
+  pairRequestBody: (browser: string, code: string) => `${browser} · Código: ${code}. Haz clic para revisarlo.`,
+  pairRequestUnknownBrowser: 'Extensión del navegador',
+  updateOfferTitle: (v: string) => `Ya está disponible Yakala ${v}`,
+  updateOfferBody: 'Haz clic para ver las novedades.',
+  updateInstallingTitle: 'Actualizando Yakala',
+  updateInstallingBody: 'Se vuelve a abrir automáticamente cuando termina la instalación.',
+  updateInstalledTitle: (v: string) => `Se instaló Yakala ${v}`,
+  updateInstalledBody: 'Haz clic para ver las novedades.',
+  backgroundTitle: 'Yakala sigue en marcha',
+  backgroundBody: 'Las descargas continúan en segundo plano. Puedes volver a abrirlo desde el icono de la bandeja del sistema.',
+  quitConfirmTitle: 'Hay descargas en curso',
+  quitConfirmBody: 'Si sales, se pausan; la próxima vez podrás reanudarlas donde se quedaron.',
+  quitConfirmQuit: 'Pausar y salir',
+  quitConfirmCancel: 'Cancelar',
+  savedSettings: 'El archivo de configuración',
+  savedList: 'La lista de descargas',
+  unreadableTitle: (what: string) => `${what} no se pudo abrir`,
+  unreadableBody: 'Puede que otro programa esté usando el archivo. Por ahora, Yakala funciona sin él; no se tocó tu archivo.',
+  movedAsideTitle: (what: string) => `${what} se guardó aparte`,
+  movedAsideBody: (backup: string) => `Se conserva el archivo que no se pudo abrir: ${backup}`,
+  corruptTitle: (what: string) => `${what} se dañó`,
+  corruptBody: (backup: string) => `Yakala empezó de cero. Una copia del archivo dañado: ${backup}`,
+  saveFailedTitle: (what: string) => `${what} no se puede guardar`,
+  saveFailedBody: (code: string) => `No se pueden guardar los cambios (${code}). Asegúrate de que hay espacio en el disco y de que se puede escribir en la carpeta.`,
+  savedPairings: 'La lista de navegadores emparejados',
+  menuCut: 'Cortar',
+  menuCopy: 'Copiar',
+  menuPaste: 'Pegar',
+  menuSelectAll: 'Seleccionar todo',
+  speedUnits: ['B/s', 'KB/s', 'MB/s', 'GB/s']
+}
+const id: typeof tr = {
+  trayOpen: 'Buka Yakala',
+  trayExtension: 'Siapkan ekstensi browser',
+  trayPauseAll: 'Jeda semua',
+  trayResumeAll: 'Lanjutkan semua',
+  trayQuit: 'Keluar',
+  trayIdle: 'Yakala: siap',
+  trayActive: (n: number, speed: string) => `Yakala: ${n} unduhan · ${speed}`,
+  doneTitle: (missing?: number): string => (missing ? `Sudah diunduh, tetapi ${missing} bagian hilang` : 'Unduhan selesai'),
+  failedTitle: 'Unduhan gagal',
+  clipboardTitle: 'Ada link video di papan klip',
+  clipboardBody: 'Klik untuk mengunduh',
+  extConnectedTitle: 'Ekstensi terhubung',
+  extConnectedBody: 'Arahkan kursor ke video di browser Anda: tombol Unduh muncul tepat di sampingnya.',
+  pairRequestTitle: 'Sebuah browser ingin terhubung ke Yakala',
+  pairRequestBody: (browser: string, code: string) => `${browser} · Kode: ${code}. Klik untuk memeriksa.`,
+  pairRequestUnknownBrowser: 'Ekstensi browser',
+  updateOfferTitle: (v: string) => `Yakala ${v} sudah tersedia`,
+  updateOfferBody: 'Klik untuk melihat yang baru.',
+  updateInstallingTitle: 'Memperbarui Yakala',
+  updateInstallingBody: 'Yakala akan terbuka lagi secara otomatis setelah instalasi selesai.',
+  updateInstalledTitle: (v: string) => `Yakala ${v} sudah terinstal`,
+  updateInstalledBody: 'Klik untuk melihat yang baru.',
+  backgroundTitle: 'Yakala tetap berjalan',
+  backgroundBody: 'Unduhan berlanjut di latar belakang. Buka lagi lewat ikon di baki sistem.',
+  quitConfirmTitle: 'Ada unduhan yang sedang berjalan',
+  quitConfirmBody: 'Jika Anda keluar, unduhan akan dijeda; lain kali Anda bisa melanjutkannya dari titik terakhir.',
+  quitConfirmQuit: 'Jeda dan keluar',
+  quitConfirmCancel: 'Batal',
+  savedSettings: 'File pengaturan',
+  savedList: 'Daftar unduhan',
+  unreadableTitle: (what: string) => `${what} tidak bisa dibuka`,
+  unreadableBody: 'Mungkin ada program lain yang sedang menggunakannya. Untuk sementara, Yakala berjalan tanpanya; file Anda tidak disentuh.',
+  movedAsideTitle: (what: string) => `${what} disisihkan`,
+  movedAsideBody: (backup: string) => `File yang tidak bisa dibuka tetap disimpan: ${backup}`,
+  corruptTitle: (what: string) => `${what} rusak`,
+  corruptBody: (backup: string) => `Yakala memulai dari awal. Salinan file yang rusak: ${backup}`,
+  saveFailedTitle: (what: string) => `${what} tidak bisa disimpan`,
+  saveFailedBody: (code: string) => `Perubahan tidak bisa disimpan (${code}). Pastikan ada ruang di disk dan folder itu bisa ditulisi.`,
+  savedPairings: 'Daftar browser yang dipasangkan',
+  menuCut: 'Potong',
+  menuCopy: 'Salin',
+  menuPaste: 'Tempel',
+  menuSelectAll: 'Pilih semua',
+  speedUnits: ['B/dtk', 'KB/dtk', 'MB/dtk', 'GB/dtk']
+}
+const it: typeof tr = {
+  trayOpen: 'Apri Yakala',
+  trayExtension: 'Configura l’estensione del browser',
+  trayPauseAll: 'Sospendi tutti',
+  trayResumeAll: 'Riprendi tutti',
+  trayQuit: 'Esci',
+  trayIdle: 'Yakala: pronto',
+  trayActive: (n: number, speed: string) => `Yakala: ${n} download · ${speed}`,
+  doneTitle: (missing?: number): string => (missing ? (missing === 1 ? 'Scaricato, ma manca 1 pezzo' : `Scaricato, ma mancano ${missing} pezzi`) : 'Download completato'),
+  failedTitle: 'Download non riuscito',
+  clipboardTitle: 'Link di un video negli appunti',
+  clipboardBody: 'Fai clic per scaricarlo',
+  extConnectedTitle: 'Estensione connessa',
+  extConnectedBody: 'Passa il mouse su un video nel browser: il pulsante Scarica compare proprio lì accanto.',
+  pairRequestTitle: 'Un browser vuole connettersi a Yakala',
+  pairRequestBody: (browser: string, code: string) => `${browser} · Codice: ${code}. Fai clic per controllare.`,
+  pairRequestUnknownBrowser: 'Estensione del browser',
+  updateOfferTitle: (v: string) => `È uscito Yakala ${v}`,
+  updateOfferBody: 'Fai clic per vedere le novità.',
+  updateInstallingTitle: 'Aggiornamento di Yakala',
+  updateInstallingBody: 'Si riapre da solo al termine dell’installazione.',
+  updateInstalledTitle: (v: string) => `Yakala ${v} è installato`,
+  updateInstalledBody: 'Fai clic per vedere le novità.',
+  backgroundTitle: 'Yakala resta in esecuzione',
+  backgroundBody: 'I download continuano in background. Puoi riaprirlo dall’icona nell’area di notifica.',
+  quitConfirmTitle: 'Download in corso',
+  quitConfirmBody: 'Se esci, vengono sospesi; la prossima volta puoi riprenderli da dove si erano fermati.',
+  quitConfirmQuit: 'Sospendi ed esci',
+  quitConfirmCancel: 'Annulla',
+  savedSettings: 'Il file delle impostazioni',
+  savedList: 'L’elenco dei download',
+  unreadableTitle: (what: string) => `${what} non si apre`,
+  unreadableBody: 'Forse lo sta usando un altro programma. Per ora Yakala funziona senza; il tuo file non è stato toccato.',
+  movedAsideTitle: (what: string) => `${what} è stato messo da parte`,
+  movedAsideBody: (backup: string) => `Il file che non si apriva è conservato qui: ${backup}`,
+  corruptTitle: (what: string) => `${what} era danneggiato`,
+  corruptBody: (backup: string) => `Yakala è ripartito da zero. Una copia del file danneggiato: ${backup}`,
+  saveFailedTitle: (what: string) => `${what} non si può salvare`,
+  saveFailedBody: (code: string) => `Impossibile salvare le modifiche (${code}). Assicurati che ci sia spazio sul disco e che nella cartella si possa scrivere.`,
+  savedPairings: 'L’elenco dei browser associati',
+  menuCut: 'Taglia',
+  menuCopy: 'Copia',
+  menuPaste: 'Incolla',
+  menuSelectAll: 'Seleziona tutto',
+  speedUnits: ['B/s', 'KB/s', 'MB/s', 'GB/s']
+}
+const ptBR: typeof tr = {
+  trayOpen: 'Abrir o Yakala',
+  trayExtension: 'Configurar a extensão do navegador',
+  trayPauseAll: 'Pausar tudo',
+  trayResumeAll: 'Retomar tudo',
+  trayQuit: 'Sair',
+  trayIdle: 'Yakala: pronto',
+  trayActive: (n: number, speed: string) => `Yakala: ${n} download${n === 1 ? '' : 's'} · ${speed}`,
+  doneTitle: (missing?: number): string => (missing ? (missing === 1 ? 'Baixado, mas falta 1 pedaço' : `Baixado, mas faltam ${missing} pedaços`) : 'Download concluído'),
+  failedTitle: 'Falha no download',
+  clipboardTitle: 'Link de vídeo na área de transferência',
+  clipboardBody: 'Clique para baixar',
+  extConnectedTitle: 'Extensão conectada',
+  extConnectedBody: 'Passe o mouse sobre um vídeo no navegador: o botão Baixar aparece bem ao lado dele.',
+  pairRequestTitle: 'Um navegador quer se conectar ao Yakala',
+  pairRequestBody: (browser: string, code: string) => `${browser} · Código: ${code}. Clique para conferir.`,
+  pairRequestUnknownBrowser: 'Extensão do navegador',
+  updateOfferTitle: (v: string) => `Saiu o Yakala ${v}`,
+  updateOfferBody: 'Clique para ver as novidades.',
+  updateInstallingTitle: 'Atualizando o Yakala',
+  updateInstallingBody: 'Ele abre sozinho quando a instalação terminar.',
+  updateInstalledTitle: (v: string) => `O Yakala ${v} foi instalado`,
+  updateInstalledBody: 'Clique para ver as novidades.',
+  backgroundTitle: 'O Yakala continua rodando',
+  backgroundBody: 'Os downloads continuam em segundo plano. Abra de novo pelo ícone na bandeja do sistema.',
+  quitConfirmTitle: 'Há downloads em andamento',
+  quitConfirmBody: 'Se você sair, eles serão pausados; da próxima vez, você pode retomá-los de onde pararam.',
+  quitConfirmQuit: 'Pausar e sair',
+  quitConfirmCancel: 'Cancelar',
+  savedSettings: 'O arquivo de configurações',
+  savedList: 'O arquivo da lista de downloads',
+  unreadableTitle: (what: string) => `${what} não pôde ser aberto`,
+  unreadableBody: 'Outro programa pode estar usando o arquivo. Por enquanto, o Yakala funciona sem ele; o seu arquivo não foi alterado.',
+  movedAsideTitle: (what: string) => `${what} foi guardado à parte`,
+  movedAsideBody: (backup: string) => `O arquivo que não pôde ser aberto foi mantido: ${backup}`,
+  corruptTitle: (what: string) => `${what} estava danificado`,
+  corruptBody: (backup: string) => `O Yakala começou do zero. Uma cópia do arquivo danificado: ${backup}`,
+  saveFailedTitle: (what: string) => `${what} não pode ser salvo`,
+  saveFailedBody: (code: string) => `Não é possível salvar as alterações (${code}). Confira se há espaço no disco e se a pasta permite gravação.`,
+  savedPairings: 'O arquivo dos navegadores pareados',
+  menuCut: 'Recortar',
+  menuCopy: 'Copiar',
+  menuPaste: 'Colar',
+  menuSelectAll: 'Selecionar tudo',
+  speedUnits: ['B/s', 'KB/s', 'MB/s', 'GB/s']
+}
+const ru: typeof tr = {
+  trayOpen: 'Открыть Yakala',
+  trayExtension: 'Установить расширение для браузера',
+  trayPauseAll: 'Приостановить все',
+  trayResumeAll: 'Продолжить все',
+  trayQuit: 'Выход',
+  trayIdle: 'Yakala: готова',
+  trayActive: (n: number, speed: string) =>
+    `Yakala: ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'загрузка' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'загрузки' : 'загрузок'} · ${speed}`,
+  doneTitle: (missing?: number): string =>
+    missing ? `Скачано, но не хватает ${missing} ${missing % 10 === 1 && missing % 100 !== 11 ? 'фрагмента' : 'фрагментов'}` : 'Загрузка завершена',
+  failedTitle: 'Ошибка загрузки',
+  clipboardTitle: 'В буфере обмена ссылка на видео',
+  clipboardBody: 'Щёлкните, чтобы скачать',
+  extConnectedTitle: 'Расширение подключено',
+  extConnectedBody: 'Наведите указатель на видео в браузере: кнопка «Скачать» появится прямо рядом с ним.',
+  pairRequestTitle: 'Браузер хочет подключиться к Yakala',
+  pairRequestBody: (browser: string, code: string) => `${browser} · Код: ${code}. Щёлкните, чтобы проверить.`,
+  pairRequestUnknownBrowser: 'Расширение для браузера',
+  updateOfferTitle: (v: string) => `Вышла Yakala ${v}`,
+  updateOfferBody: 'Щёлкните, чтобы узнать, что нового.',
+  updateInstallingTitle: 'Обновление Yakala',
+  updateInstallingBody: 'Когда установка завершится, Yakala откроется сама.',
+  updateInstalledTitle: (v: string) => `Установлена Yakala ${v}`,
+  updateInstalledBody: 'Щёлкните, чтобы узнать, что нового.',
+  backgroundTitle: 'Yakala продолжает работать',
+  backgroundBody: 'Загрузки продолжаются в фоне. Снова открыть Yakala можно через значок в трее.',
+  quitConfirmTitle: 'Есть незавершённые загрузки',
+  quitConfirmBody: 'При выходе они будут приостановлены; в следующий раз их можно будет продолжить с того же места.',
+  quitConfirmQuit: 'Приостановить и выйти',
+  quitConfirmCancel: 'Отмена',
+  savedSettings: 'Файл настроек',
+  savedList: 'Список загрузок',
+  unreadableTitle: (what: string) => `${what} не удалось открыть`,
+  unreadableBody: 'Возможно, файл использует другая программа. Пока Yakala работает без него; ваш файл не тронут.',
+  movedAsideTitle: (what: string) => `${what} отложен в сторону`,
+  movedAsideBody: (backup: string) => `Файл, который не удалось открыть, сохранён: ${backup}`,
+  corruptTitle: (what: string) => `${what} был повреждён`,
+  corruptBody: (backup: string) => `Yakala начала с чистого листа. Копия повреждённого файла: ${backup}`,
+  saveFailedTitle: (what: string) => `${what} не удаётся сохранить`,
+  saveFailedBody: (code: string) => `Не удаётся сохранить изменения (${code}). Убедитесь, что на диске есть место и в папку можно записывать.`,
+  savedPairings: 'Список подключённых браузеров',
+  menuCut: 'Вырезать',
+  menuCopy: 'Копировать',
+  menuPaste: 'Вставить',
+  menuSelectAll: 'Выделить все',
+  speedUnits: ['Б/с', 'КБ/с', 'МБ/с', 'ГБ/с']
 }
 
 export type Strings = typeof tr
 
+const ALL: Record<Lang, Strings> = { tr, en, de, es, id, it, 'pt-BR': ptBR, ru }
+
 export function strings(lang: Lang): Strings {
-  return lang === 'en' ? en : tr
+  return ALL[lang] ?? tr
 }
 
 export function formatSpeed(bytesPerSec: number, lang: Lang): string {
-  const units = lang === 'en' ? ['B/s', 'KB/s', 'MB/s', 'GB/s'] : ['B/sn', 'KB/sn', 'MB/sn', 'GB/sn']
+  const units = strings(lang).speedUnits
   let v = bytesPerSec
   let i = 0
   while (v >= 1024 && i < units.length - 1) {
     v /= 1024
     i++
   }
-  const nf = new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'tr-TR', { maximumFractionDigits: v < 10 ? 1 : 0 })
+  const nf = new Intl.NumberFormat(localeOf(lang), { maximumFractionDigits: v < 10 ? 1 : 0 })
   return `${nf.format(v)} ${units[i]}`
 }

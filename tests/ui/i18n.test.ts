@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { LANGS, LANGUAGES } from '../../src/shared/languages'
 import type { ErrorCode } from '../../src/shared/types'
 import { dicts, errorText, getDict, languageName } from '../../src/renderer/src/i18n'
 import { en } from '../../src/renderer/src/i18n/en'
@@ -52,13 +53,21 @@ const ERROR_CODES: ErrorCode[] = [
   'unknown'
 ]
 
+/** Every language but the original. */
+const others = LANGS.filter((l) => l !== 'tr').map((l) => [l, dicts[l]] as const)
+
 describe('dictionaries', () => {
-  it('English mirrors the Turkish structure exactly', () => {
-    expect(shape(en)).toEqual(shape(tr))
+  it.each(others)('%s mirrors the Turkish structure exactly', (_lang, d) => {
+    expect(shape(d)).toEqual(shape(tr))
+  })
+
+  it('there is one for every language of the interface, named as the list of languages names it', () => {
+    expect(Object.keys(dicts).sort()).toEqual([...LANGS].sort())
+    for (const { code, name } of LANGUAGES) expect(dicts[code].langName, code).toBe(name)
   })
 
   it('has no empty strings (except intentionally empty error hints)', () => {
-    for (const d of [tr, en]) {
+    for (const d of Object.values(dicts)) {
       for (const [path, s] of strings(d)) {
         if (/^errors\.(paused|canceled)\.hint$/.test(path)) continue
         expect(s.trim(), path).not.toBe('')
@@ -66,9 +75,9 @@ describe('dictionaries', () => {
     }
   })
 
-  it('has a friendly message for every ErrorCode in both languages', () => {
+  it('has a friendly message for every ErrorCode in every language', () => {
     for (const code of ERROR_CODES) {
-      for (const d of [tr, en]) {
+      for (const d of Object.values(dicts)) {
         expect(d.errors[code].title.length, code).toBeGreaterThan(3)
       }
     }
@@ -126,7 +135,7 @@ describe('dictionaries', () => {
     // The connection of any AI app, not of one.
     expect(tr.settings.connections.ai).toBe('Yapay zekâ bağlantısı')
     expect(en.settings.connections.ai).toBe('AI apps')
-    for (const d of [tr, en]) {
+    for (const d of Object.values(dicts)) {
       expect(Object.keys(d.settings.app).filter((k) => /extension|apiPort/.test(k)), d.langName).toEqual([])
       expect(d.settings.connections.apiPort.length).toBeGreaterThan(3)
     }
@@ -149,6 +158,23 @@ describe('dictionaries', () => {
   it('falls back to Turkish for unknown languages', () => {
     expect(getDict(undefined)).toBe(dicts.tr)
     expect(getDict('en')).toBe(dicts.en)
+    for (const lang of LANGS) expect(getDict(lang), lang).toBe(dicts[lang])
+  })
+
+  it('a text with a count says it the way the language counts', () => {
+    // German, Spanish, Italian and Portuguese: one and many. Russian: 1, 2–4 and 5+, with 11–14 among the many.
+    for (const lang of ['de', 'es', 'it', 'pt-BR', 'ru'] as const) {
+      const say = dicts[lang].row.connections
+      expect(say(1), lang).not.toBe(say(2).replace('2', '1'))
+    }
+    const ru = dicts.ru.row.connections
+    expect([1, 2, 5, 11, 21, 22, 25].map((n) => ru(n).replace(/^[\d\s\u00a0]+/, ''))).toEqual(
+      [1, 2, 5, 5, 1, 2, 5].map((n) => ru(n).replace(/^[\d\s\u00a0]+/, ''))
+    )
+    // Thousands as each language writes them.
+    expect(dicts.de.toolbar.selected(2000)).toMatch(/^2\.000\b/)
+    expect(dicts['pt-BR'].toolbar.selected(2000)).toMatch(/^2\.000\b/)
+    expect(dicts.id.toolbar.selected(2000)).toMatch(/^2\.000\b/)
   })
 
   it('localises subtitle language names', () => {
@@ -161,5 +187,12 @@ describe('dictionaries', () => {
     expect(languageName('tr', 'en-orig')).toBe('İngilizce')
     expect(languageName('tr', 'pt_BR')).toMatch(/Portekizce/)
     expect(languageName('tr', 'x-weird!')).toBe('x-weird!')
+    // In the language of the window, with a capital letter where the language writes it in a list.
+    expect(languageName('de', 'en')).toBe('Englisch')
+    expect(languageName('es', 'tr')).toBe('Turco')
+    expect(languageName('pt-BR', 'de')).toBe('Alemão')
+    expect(languageName('ru', 'en')).toBe('Английский')
+    expect(languageName('id', 'en')).toBe('Inggris')
+    expect(languageName('it', 'en')).toBe('Inglese')
   })
 })

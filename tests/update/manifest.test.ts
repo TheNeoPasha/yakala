@@ -7,7 +7,8 @@ import { generateKeyPairSync } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { httpsUrl, keyId, ManifestError, MAX_MANIFEST_BYTES, readManifest, SIGNED_PREFIX, type TrustedKey } from '../../src/main/update/manifest'
+import { httpsUrl, keyId, ManifestError, MAX_MANIFEST_BYTES, MORE_NOTES, readManifest, SIGNED_PREFIX, type TrustedKey } from '../../src/main/update/manifest'
+import { LANGS } from '../../src/shared/languages'
 import { APP, envelope, newSigner } from './helpers'
 
 const release = newSigner()
@@ -172,6 +173,29 @@ describe('a mistake in a signed file', () => {
       expect(outcome(changed({ notes: { tr, en: ['ok'] } })), JSON.stringify(tr).slice(0, 40)).toBe('invalid')
     }
     expect(outcome(changed({ notes: { tr: ['tamam'] } }))).toBe('invalid')
+  })
+
+  it('notes in the other languages of the app: read when they are there, checked like the two that must be', () => {
+    const read = (notes: object): object => readManifest(changed({ notes }), keys, { appId: APP }).notes
+    expect(read({ tr: ['a'], en: ['b'], de: ['Neu.'], 'pt-BR': ['Novo.'] })).toEqual({ tr: ['a'], en: ['b'], de: ['Neu.'], 'pt-BR': ['Novo.'] })
+    // Without them the window shows the English notes; one this Yakala does not know is left alone, as Yakala 1.0.6
+    // leaves all of them: it reads tr and en only, so those two stay required.
+    expect(read({ tr: ['a'], en: ['b'], fr: ['Nouveau.'] })).toEqual({ tr: ['a'], en: ['b'] })
+    expect(outcome(changed({ notes: { en: ['b'], de: ['Neu.'], es: ['c'], id: ['d'], 'pt-BR': ['e'], ru: ['f'] } }))).toBe('invalid')
+    for (const ru of [[], 'текст', [''], ['x'.repeat(301)], Array.from({ length: 13 }, () => 'x'), [7], null]) {
+      expect(outcome(changed({ notes: { tr: ['a'], en: ['b'], ru } })), JSON.stringify(ru)).toBe('invalid')
+    }
+    expect([...MORE_NOTES].sort()).toEqual(LANGS.filter((l) => l !== 'tr' && l !== 'en').sort())
+  })
+
+  it('notes as long as 1.0.6 had, in every language, fit into a file that every Yakala reads', () => {
+    // 1.0.6 had ten notes of about 220 letters; here 250, all in Cyrillic (two bytes a letter) to be sure. The
+    // longest that the rules allow in all of them would not fit: signing refuses those (tests/build/update-manifest.test.ts).
+    const notes = Object.fromEntries(['tr', 'en', ...MORE_NOTES].map((l) => [l, Array.from({ length: 10 }, () => 'я'.repeat(250))]))
+    const raw = changed({ notes })
+    expect(raw.length).toBeLessThan(MAX_MANIFEST_BYTES)
+    expect(outcome(raw)).toBe('1.0.7')
+    expect(outcome(changed({ notes: Object.fromEntries(Object.keys(notes).map((l) => [l, Array.from({ length: 12 }, () => 'я'.repeat(300))])) }))).toBe('unreadable')
   })
 
   it('what it needs is not said', () => {

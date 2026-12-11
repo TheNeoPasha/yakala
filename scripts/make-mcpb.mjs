@@ -27,10 +27,11 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const REPOSITORY_ID = { 'https://github.com/TheNeoPasha/yakala': '1476561537' }
 
 /**
- * The bundle's texts. English is the manifest's own language; Turkish goes into mcpb-resources/tr-TR.json. Like the
- * bridge (HOME_URL) they name the repository, which is there for sure: a bundle stays installed for years.
+ * The bundle's texts. English is the manifest's own language; each other language of the app goes into
+ * mcpb-resources/<locale>.json (LOCALES), which an AI app picks by its own language. Like the bridge (HOME_URL) they
+ * name the repository, which is there for sure: a bundle stays installed for years.
  */
-const TEXT = {
+export const TEXT = {
   en: {
     description: 'Download videos with the Yakala app on this Windows computer.',
     long: (repo) =>
@@ -56,8 +57,89 @@ const TEXT = {
       status: 'Bu bağlantıyla istenen indirmelerin durumu ve sonucu.',
       info: 'İndirmeden sayfadaki videonun başlığı, süresi, bölümleri ve kaliteleri.'
     }
+  },
+  de: {
+    description: 'Lade Videos mit der Yakala-App auf diesem Windows-Computer herunter.',
+    long: (repo) =>
+      'Verbindet deine KI-App mit **Yakala**, einem kostenlosen Open-Source-Video-Downloader für Windows. Bitte deine App, ein Video herunterzuladen: Yakala speichert es so, wie die Website es hat, ohne es erneut zu komprimieren, und deine KI-App bekommt den Pfad der fertigen Datei.\n\n' +
+      `**Yakala muss auf diesem Computer installiert sein.** Du bekommst es unter ${repo} . Ohne Yakala sagen die Werkzeuge nur, wo es zu finden ist.\n\n` +
+      'Wenn du diese App schon in Yakala verbunden hast (Einstellungen › Verbindungen › KI-Apps), brauchst du dieses Paket nicht, denn es wäre dieselbe Verbindung zweimal.\n\n' +
+      'Lade nur Inhalte herunter, die du verwenden darfst. DRM-geschützte Dienste werden nicht unterstützt.',
+    tools: {
+      download: 'Lädt von einer Webseite das ganze Video oder einen Ausschnitt davon herunter, auf Wunsch nur den Ton, und gibt den Pfad der Datei zurück.',
+      status: 'Fortschritt und Ergebnis der Downloads, die über diese Verbindung angefordert wurden.',
+      info: 'Titel, Länge, Kapitel und verfügbare Qualitäten einer Seite, ohne etwas herunterzuladen.'
+    }
+  },
+  es: {
+    description: 'Descarga vídeos con la aplicación Yakala en este equipo con Windows.',
+    long: (repo) =>
+      'Conecta tu aplicación de IA con **Yakala**, un descargador de vídeos gratuito y de código abierto para Windows. Pídele que descargue un vídeo: Yakala lo guarda tal como lo tiene el sitio, sin volver a comprimirlo, y tu aplicación de IA recibe la ruta del archivo terminado.\n\n' +
+      `**Yakala tiene que estar instalado en este equipo.** Puedes descargarlo en ${repo} . Sin él, las herramientas solo dicen dónde encontrarlo.\n\n` +
+      'Si ya conectaste esta aplicación en Yakala (Configuración › Conexiones › Aplicaciones de IA), no necesitas este paquete: sería la misma conexión dos veces.\n\n' +
+      'Descarga solo contenido que tengas derecho a usar. Los servicios protegidos con DRM no son compatibles.',
+    tools: {
+      download: 'Descarga el vídeo completo o una parte de él, o solo el audio, de una página web y devuelve la ruta del archivo.',
+      status: 'Progreso y resultado de las descargas pedidas a través de esta conexión.',
+      info: 'Título, duración, capítulos y calidades disponibles de una página, sin descargar nada.'
+    }
+  },
+  id: {
+    description: 'Unduh video dengan aplikasi Yakala di komputer Windows ini.',
+    long: (repo) =>
+      'Menghubungkan aplikasi AI Anda ke **Yakala**, pengunduh video gratis dan open source untuk Windows. Minta aplikasi itu mengunduh sebuah video: Yakala menyimpannya seperti yang ada di situs, tanpa mengompresnya ulang, dan aplikasi AI Anda mendapatkan jalur file yang sudah selesai.\n\n' +
+      `**Yakala harus terinstal di komputer ini.** Dapatkan di ${repo} . Tanpa Yakala, alat-alat ini hanya memberi tahu di mana Yakala bisa didapatkan.\n\n` +
+      'Jika Anda sudah menghubungkan aplikasi ini di Yakala (Pengaturan › Koneksi › Aplikasi AI), Anda tidak memerlukan paket ini: koneksi yang sama akan terpasang dua kali.\n\n' +
+      'Unduh hanya konten yang berhak Anda gunakan. Layanan yang dilindungi DRM tidak didukung.',
+    tools: {
+      download: 'Mengunduh seluruh video atau sebagian, atau audionya saja, dari satu halaman web, lalu memberikan jalur file-nya.',
+      status: 'Progres dan hasil unduhan yang diminta lewat koneksi ini.',
+      info: 'Judul, durasi, bab, dan pilihan kualitas video di sebuah halaman, tanpa mengunduh.'
+    }
+  },
+  it: {
+    description: 'Scarica video con l’app Yakala su questo computer Windows.',
+    long: (repo) =>
+      'Connette la tua app di IA a **Yakala**, un programma gratuito e open source per scaricare video su Windows. Chiedile di scaricare un video: Yakala lo salva così come lo offre il sito, senza ricomprimerlo, e la tua app di IA riceve il percorso del file finito.\n\n' +
+      `**Yakala deve essere installato su questo computer.** Lo trovi su ${repo} . Senza Yakala, gli strumenti dicono solo dove trovarlo.\n\n` +
+      'Se hai già connesso questa app in Yakala (Impostazioni › Connessioni › App di IA), non ti serve questo pacchetto: sarebbe la stessa connessione due volte.\n\n' +
+      'Scarica solo contenuti che hai il diritto di usare. I servizi protetti da DRM non sono supportati.',
+    tools: {
+      download: 'Scarica tutto il video o una sua parte, oppure solo l’audio, da una pagina web e restituisce il percorso del file.',
+      status: 'Avanzamento e risultato dei download richiesti tramite questa connessione.',
+      info: 'Titolo, durata, capitoli e qualità disponibili di una pagina, senza scaricare nulla.'
+    }
+  },
+  'pt-BR': {
+    description: 'Baixa vídeos com o app Yakala neste computador com Windows.',
+    long: (repo) =>
+      'Conecta o seu app de IA ao **Yakala**, um programa gratuito e de código aberto para baixar vídeos no Windows. Peça ao app que baixe um vídeo: o Yakala salva o vídeo como o site o oferece, sem comprimir de novo, e o seu app de IA recebe o caminho do arquivo pronto.\n\n' +
+      `**O Yakala precisa estar instalado neste computador.** Baixe em ${repo} . Sem ele, as ferramentas só dizem onde encontrá-lo.\n\n` +
+      'Se você já conectou este app no Yakala (Configurações › Conexões › Apps de IA), não precisa deste pacote: seria a mesma conexão duas vezes.\n\n' +
+      'Só baixe conteúdo que você tem o direito de usar. Serviços protegidos por DRM não têm suporte.',
+    tools: {
+      download: 'Baixa o vídeo inteiro ou um trecho dele, ou só o áudio, de uma página da web e devolve o caminho do arquivo.',
+      status: 'Andamento e resultado dos downloads pedidos por esta conexão.',
+      info: 'Título, duração, capítulos e qualidades disponíveis de uma página, sem baixar nada.'
+    }
+  },
+  ru: {
+    description: 'Скачивает видео с помощью приложения Yakala на этом компьютере с Windows.',
+    long: (repo) =>
+      'Подключает ваше ИИ-приложение к **Yakala**, бесплатной программе с открытым исходным кодом для скачивания видео на Windows. Попросите его скачать видео: Yakala сохранит его в том виде, в каком оно есть на сайте, без повторного сжатия, а ваше ИИ-приложение получит путь к готовому файлу.\n\n' +
+      `**Yakala должна быть установлена на этом компьютере.** Скачать её можно здесь: ${repo} . Без неё инструменты только подскажут, где её найти.\n\n` +
+      'Если вы уже подключили это приложение в Yakala (Настройки › Подключения › ИИ-приложения), этот пакет вам не нужен: получилось бы одно и то же подключение дважды.\n\n' +
+      'Скачивайте только тот контент, который вы вправе использовать. Сервисы с защитой DRM не поддерживаются.',
+    tools: {
+      download: 'Скачивает с одной веб-страницы видео целиком или его часть либо только звук и возвращает путь к файлу.',
+      status: 'Ход и результат загрузок, запрошенных через это подключение.',
+      info: 'Название, длительность, главы и доступные варианты качества видео на странице, без скачивания.'
+    }
   }
 }
+
+/** The file of each language besides English, by the locale an AI app names it with (BCP 47, as tr-TR). */
+export const LOCALES = { tr: 'tr-TR', de: 'de-DE', es: 'es-ES', id: 'id-ID', it: 'it-IT', 'pt-BR': 'pt-BR', ru: 'ru-RU' }
 
 /** The bridge's own list of tools, asked the way a client asks. */
 function bridgeTools() {
@@ -96,16 +178,16 @@ export function makeBundle(pkg) {
   const { repo } = addressesOf(pkg)
   const json = (o) => Buffer.from(`${JSON.stringify(o, null, 2)}\n`)
   const manifest = bundleManifest(pkg)
-  const turkish = {
-    description: TEXT.tr.description,
-    long_description: TEXT.tr.long(repo),
-    tools: manifest.tools.map(({ name }) => ({ name, description: TEXT.tr.tools[name] }))
-  }
+  const resources = Object.entries(LOCALES).map(([lang, locale]) => {
+    const t = TEXT[lang]
+    const text = { description: t.description, long_description: t.long(repo), tools: manifest.tools.map(({ name }) => ({ name, description: t.tools[name] })) }
+    return { name: `mcpb-resources/${locale}.json`, data: json(text) }
+  })
   return zipFiles([
     { name: 'manifest.json', data: json(manifest) },
     { name: 'icon.png', data: readFileSync(join(root, 'resources', 'icon.png')) },
     { name: 'LICENSE', data: readFileSync(join(root, 'LICENSE')) },
-    { name: 'mcpb-resources/tr-TR.json', data: json(turkish) },
+    ...resources,
     { name: 'server/index.mjs', data: readFileSync(join(root, 'mcpb', 'server', 'index.mjs')) },
     { name: 'server/yakala-mcp.mjs', data: readFileSync(join(root, 'mcp', 'yakala-mcp.mjs')) }
   ])

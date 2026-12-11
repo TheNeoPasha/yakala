@@ -54,11 +54,11 @@ A form's labels have to exist in the repository (`bug` and `enhancement` do by d
 
 | Output | From |
 |---|---|
-| `index.html`, `en/index.html`, `404.html` | `site/page.mjs` (template functions, no framework) and the words in `site/text/tr.mjs` and `en.mjs` |
+| `index.html`, `<lang>/index.html`, `404.html` | `site/page.mjs` (template functions, no framework) and the words in `site/text/<lang>.mjs`: Turkish at the root, the others in `en/`, `de/`, `es/`, `id/`, `it/`, `pt-br/`, `ru/` (`site/text/index.mjs` lists them; a menu in the header leads to each) |
 | `assets/site-<hash>.css` | `site/site.css`; its `/* @tokens */` becomes the app's own colours, read from `src/renderer/src/styles/index.css`, so the site follows when they change |
 | `assets/site-<hash>.js` | `site/site.js` |
-| `assets/inter-*.woff2` | the installed `@fontsource-variable/inter`, the two Latin files |
-| `img/`, `og-tr.png`, `og-en.png` | `site/img`, `site/og-*.png` (§5) |
+| `assets/inter-*.woff2` | the installed `@fontsource-variable/inter`: the two Latin files, and the Cyrillic one for the Russian page |
+| `img/`, `og-<lang>.png` | `site/img`, `site/og-*.png` (§5) |
 | `demo/` | the renderer, built with `vite.web.config.ts` (§4) |
 | `lisanslar.txt` | the notices of every bundled package, from `scripts/collect-licenses.mjs` |
 | `sitemap.xml`, `favicon.svg`, `icon-512.png` | generated; `resources/` |
@@ -86,7 +86,8 @@ A form's labels have to exist in the repository (`bug` and `enhancement` do by d
 * **Everything works without JavaScript.** `site.js` adds comfort: what to do after the download click, "send
   the link" instead of a download on anything that is not Windows, the demo in place of the picture where
   there is room (900 px), the film's stop button, the copy button.
-* **Words:** Turkish is the original, informal "sen". Both files have the same shape. `**bold**` and
+* **Words:** Turkish is the original, informal "sen". Every language's file has the same shape (English, German "du",
+  Spanish "tú", Indonesian "kamu", Italian "tu", Portuguese (Brazil) "você", Russian "вы"; docs/translations.md). `**bold**` and
   `[text](address)` are the only marks. Words of the app (buttons, qualities, stages, what it says about live
   streams) are the app's own, from `src/renderer/src/i18n`, and the tests compare them. `{version}`, `{size}`,
   `{repo}` and `{root}` are filled in by the build.
@@ -97,7 +98,7 @@ A form's labels have to exist in the repository (`bug` and `enhancement` do by d
 * **Motion:** the mark lands once, the conversation and the three stages play once when they come into view,
   the film repeats and can be stopped. With `prefers-reduced-motion` nothing moves and the film is a still.
 * **Budgets:** HTML 40 KB, CSS 30 KB, JavaScript 8 KB, the first view without the film under 450 KB, the whole
-  site under 6 MB. WCAG AA contrast in both themes, no sideways scrolling from 320 px, at 200 % zoom too.
+  site under 3 MB and 1.5 MB more for each language (its pictures). WCAG AA contrast in both themes, no sideways scrolling from 320 px, at 200 % zoom too.
 
 ### Publishing
 
@@ -122,7 +123,7 @@ showcase on. It fails loudly when `src/renderer/index.html` no longer has what i
   `release-notes.json` is about it, and it is always up to date. An update is never offered.
 * Calls that would open or change something on the computer only say so in the note (`demoActions`); links
   open in a new tab. A new `open…`, `show…`, `start…` or `restart…` call of `YakalaAPI` gets an answer there too.
-* A link to the demo can choose the language and the look (`?lang=en&theme=light`). `freeze` and `latency` are
+* A link to the demo can choose the language and the look (`?lang=en&theme=light`, `?lang=pt-BR`). `freeze` and `latency` are
   for the pictures; the preview's other parameters, with which a developer sees its errors, do nothing here.
 * Nothing is downloaded and nothing leaves the page: a link typed into the demo is read by the mock only.
 * On a phone the page is 1000 px wide and zoomed out, because the app's window is never narrower than
@@ -138,10 +139,11 @@ are made by `scripts/site-pictures.mjs` from the showcase, never by hand:
 | `img/pencere-<lang>-<theme>.webp`, `….1x.webp` | the main window, 1180 × 760 at two sizes, with Windows 11's round corners |
 | `img/film-<lang>.webp`, `….still.webp` | the film: paste, choose "En uyumlu", download, done. 1000 × 640, 12.6 s, animated WebP |
 | `img/eklenti-<lang>-<theme>.webp` | the real extension on a sample page of our own (`tests/site/extension-picture.test.ts`) |
-| `img/dugme-<lang>.png` | the READMEs' download button |
+| `img/dugme-<lang>.png` | the READMEs' download button (Turkish and English, the READMEs' languages) |
 | `og-<lang>.png`, `github.png` | what a shared link and the repository show (1200 × 630, 1280 × 640) |
 
-The script needs about a minute and a half, opens no window, asks no other host for anything and writes nothing
+`<lang>` is the language's part of an address (`tr`, `en`, `de`, `es`, `id`, `it`, `pt-br`, `ru`). `-- --lang=de,ru` makes
+only those languages' pictures. The script needs about a minute for each language, opens no window, asks no other host for anything and writes nothing
 into `node_modules`. The page's time is in its hands while pictures are taken (`holdTime`): Playwright's clock for
 the scripts, each CSS animation moved on by itself. What neither of them holds, React's drawing and the decoding of
 a new `<img>`, is waited for. So the windows are the same in every run, byte for byte, and the film runs evenly on

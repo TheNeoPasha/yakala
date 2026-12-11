@@ -10,6 +10,7 @@ import releaseNotes from '../../../release-notes.json'
 import updateKeys from '../../../update-keys.json'
 import type { AppUpdateOff, AppUpdateStatus } from '../../shared/app-update'
 import { ACTIVE_STATUSES, APP_ID, SOURCE_PUBLISHED, SOURCE_URL } from '../../shared/constants'
+import { isLang, langOf } from '../../shared/languages'
 import type { Lang } from '../../shared/types'
 import type { DownloadManager, Logger, SettingsStore } from '../contracts'
 import { createChromiumFetch } from '../engine'
@@ -17,7 +18,7 @@ import { clearLeftovers } from '../update/leftovers'
 import { createUpdateStore, readState, since } from '../update/state'
 import { missingSpace } from '../update/space'
 import { AT_WORK_MS, createUpdater, installerName, type AppUpdater } from '../update/updater'
-import type { TrustedKey } from '../update/manifest'
+import { MORE_NOTES, type TrustedKey } from '../update/manifest'
 import { makeLink, openThroughExplorer } from './outside'
 import { isRunningSync, waitUntilRunning } from './running'
 import { strings } from './strings'
@@ -79,7 +80,7 @@ export async function leaveForInstaller(quiet: boolean): Promise<void> {
     app.setPath('sessionData', join(app.getPath('temp'), 'yakala', 'leaving'))
     await app.whenReady()
     if (!Notification.isSupported()) return leave()
-    const T = strings(savedLanguage() ?? (app.getLocale().toLowerCase().startsWith('tr') ? 'tr' : 'en'))
+    const T = strings(savedLanguage() ?? langOf(app.getLocale()))
     // Without an icon of its own: the file lies in the folder that is being replaced.
     notice = new Notification({ title: T.updateInstallingTitle, body: T.updateInstallingBody })
     notice.once('show', leave)
@@ -94,7 +95,7 @@ export async function leaveForInstaller(quiet: boolean): Promise<void> {
 function savedLanguage(): Lang | undefined {
   try {
     const { language } = JSON.parse(readFileSync(join(app.getPath('userData'), 'settings.json'), 'utf8')) as { language?: unknown }
-    return language === 'tr' || language === 'en' ? language : undefined
+    return isLang(language) ? language : undefined
   } catch {
     return undefined
   }
@@ -142,9 +143,10 @@ export function createAppUpdate(s: AppUpdateShell): AppUpdater {
   const dir = join(s.userData, 'updates')
   let chromium: ReturnType<typeof createChromiumFetch> | undefined
   const { version, date, tr, en } = releaseNotes
+  const more = Object.fromEntries(MORE_NOTES.flatMap((l) => (l in releaseNotes ? [[l, (releaseNotes as Record<string, unknown>)[l] as string[]]] : [])))
   const updater = createUpdater({
     off,
-    installed: { version: app.getVersion(), date: version === app.getVersion() ? date : '', notes: { tr, en } },
+    installed: { version: app.getVersion(), date: version === app.getVersion() ? date : '', notes: { tr, en, ...more } },
     onboarded: s.settings.get().onboarded,
     appId: APP_ID,
     manifestUrl: test?.url ?? MANIFEST_URL,

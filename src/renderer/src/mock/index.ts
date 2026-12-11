@@ -20,6 +20,8 @@
  *   ?claude=…             the same as ?ai=… (the parameter's name before the AI connection was general)
  */
 import { EXTENSIONS_PAGE } from '../../../shared/constants'
+import { isLang } from '../../../shared/languages'
+import { getDict, type Dict } from '../i18n'
 import type { BrowserInfo, EngineStatus, Lang, ThemePref, YakalaAPI } from '../../../shared/types'
 import { createMockApi, MOCK_AI_MODES, type MockAi, type MockControl } from './api'
 import { demoActions, demoRelease, showcaseProbe, showcaseSeeds } from './showcase'
@@ -27,7 +29,8 @@ import { isMockUpdate } from './update'
 
 declare global {
   interface Window {
-    __yakalaMock?: MockControl & { api: YakalaAPI }
+    /** `words`: the window's texts in its language, for scripts that film it (scripts/site-pictures.mjs). */
+    __yakalaMock?: MockControl & { api: YakalaAPI; words: () => Dict }
   }
 }
 
@@ -44,7 +47,8 @@ export function installMock(): void {
   const given = new URLSearchParams(window.location.search)
   const p = demo ? new URLSearchParams([...given].filter(([name]) => DEMO_PARAMETERS.includes(name))) : given
   const theme = p.get('theme') as ThemePref | null
-  const lang = p.get('lang') as Lang | null
+  const asked = p.get('lang')
+  const lang: Lang | null = isLang(asked) ? asked : null
   const ext = p.get('ext')
   const engine = p.get('engine') as EngineStatus['state'] | null
   const latency = Number(p.get('latency'))
@@ -55,7 +59,7 @@ export function installMock(): void {
   const update = p.get('update')
 
   const showcase = !!demo || p.get('scenario') === 'showcase'
-  let language: Lang = lang === 'en' ? 'en' : 'tr'
+  let language: Lang = lang ?? 'tr'
 
   const { api, control } = createMockApi({
     scenario: p.get('scenario') === 'empty' ? 'empty' : 'demo',
@@ -74,14 +78,14 @@ export function installMock(): void {
     latencyMs: Number.isFinite(latency) && latency > 0 ? latency : undefined,
     settings: {
       ...(theme && ['system', 'dark', 'light'].includes(theme) ? { theme } : {}),
-      ...(lang && ['tr', 'en'].includes(lang) ? { language: lang } : {})
+      ...(lang ? { language: lang } : {})
     }
   })
 
   if (demo) Object.assign(api, demoActions(api))
   api.onSettings((s) => (language = s.language))
   window.yakala = api
-  window.__yakalaMock = { ...control, api }
+  window.__yakalaMock = { ...control, api, words: () => getDict(language) }
 
   if (p.get('freeze') === '1') control.freeze(true)
   const view = p.get('view')

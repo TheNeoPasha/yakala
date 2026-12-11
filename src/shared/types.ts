@@ -14,7 +14,8 @@ import type { AppUpdateStatus } from './app-update'
 /* Basics                                                                                */
 /* ------------------------------------------------------------------------------------ */
 
-export type Lang = 'tr' | 'en'
+/** A language of the interface (src/shared/languages.ts lists them with their names). */
+export type Lang = 'tr' | 'en' | 'de' | 'es' | 'id' | 'it' | 'pt-BR' | 'ru'
 export type ThemePref = 'system' | 'dark' | 'light'
 
 /** 'media' = resolved and downloaded by yt-dlp (+ffmpeg). 'file' = direct HTTP file (own multi-connection engine). */
@@ -281,7 +282,7 @@ export interface ProbeRequest {
 
 export interface SubtitleOptions {
   enabled: boolean
-  /** BCP-47-ish language codes as reported by yt-dlp, e.g. ['tr', 'en']. */
+  /** BCP-47-ish language codes as reported by yt-dlp, e.g. ['tr', 'en'] (a first start: subtitleLangsOf the interface's language). */
   langs: string[]
   /** Embed into the video file (mp4/mkv/webm) instead of separate files. */
   embed: boolean

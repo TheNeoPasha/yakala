@@ -1186,13 +1186,12 @@ export function createDownloadManagerWith(
   /**
    * Settings that shape a probe result: the container decides each row's ext and selector (MP4
    * mode picks AAC audio), the default quality decides the recommended row, the proxy the network
-   * path. A result probed under other values must never answer: it would label a row "mkv" and
-   * then deliver AV1 + Opus inside an .mp4.
+   * path, the language and the subtitle languages which translated captions are offered and in
+   * which order (buildSubtitles). A result probed under other values must never answer: it would
+   * label a row "mkv" and then deliver AV1 + Opus inside an .mp4.
    */
-  const probeSettings = (): string => {
-    const s = settings.get()
-    return JSON.stringify([s.container, s.defaultQuality, s.proxy])
-  }
+  const probeSettingsOf = (s: Settings): string => JSON.stringify([s.container, s.defaultQuality, s.proxy, s.language, s.subtitles.langs])
+  const probeSettings = (): string => probeSettingsOf(settings.get())
 
   const probeKey = (url: string, single: boolean, force: ProbeRequest['force'], context: string): string =>
     JSON.stringify([url, single, force ?? null, context, probeSettings()])
@@ -1886,7 +1885,7 @@ export function createDownloadManagerWith(
           if (next.speedLimitKBps !== prev.speedLimitKBps) limiter.setLimit(next.speedLimitKBps * 1024)
           if (next.maxConcurrent !== prev.maxConcurrent) schedulePump()
           // Results probed under the old values can never be served again (see probeSettings).
-          if (next.container !== prev.container || next.defaultQuality !== prev.defaultQuality || next.proxy !== prev.proxy) probeCache.clear()
+          if (probeSettingsOf(next) !== probeSettingsOf(prev)) probeCache.clear()
         })
         pruneFinished()
         settleClaims()

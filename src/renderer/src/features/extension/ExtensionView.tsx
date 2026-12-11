@@ -67,9 +67,9 @@ function Step({ n, title, text, children, done }: { n: number; title: ReactNode;
 }
 
 function emphasize(text: string): ReactNode {
-  // Quoted UI labels („…“ / “…”) are shown bold so the user can find them on the page.
-  const parts = text.split(/(“[^”]+”)/g)
-  return parts.map((p, i) => (p.startsWith('“') ? <strong key={i} className="font-semibold text-brand-fg">{p.slice(1, -1)}</strong> : p))
+  // Quoted UI labels (“…”, „…“, «…», as each language quotes) are shown bold so the user can find them on the page.
+  const parts = text.split(/(“[^”]+”|„[^“]+“|«[^»]+»)/g)
+  return parts.map((p, i) => (/^[“„«]/.test(p) ? <strong key={i} className="font-semibold text-brand-fg">{p.slice(1, -1)}</strong> : p))
 }
 
 function Connected({ onAnotherBrowser }: { onAnotherBrowser: () => void }): ReactElement {
