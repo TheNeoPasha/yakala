@@ -158,6 +158,11 @@ export default {
         'YouTube, Instagram, X, TikTok, Facebook, Vimeo, Twitch, Reddit, SoundCloud e centinaia di altri siti supportati da yt-dlp. Sulle altre pagine l’estensione prova a catturare il video che la pagina riproduce. I siti cambiano spesso, quindi il motore video si aggiorna da solo una volta al giorno.'
       ],
       [
+        'In quali lingue è disponibile?',
+        'Turco, inglese, tedesco, spagnolo, italiano, portoghese (Brasile), russo e indonesiano. Yakala si apre nella lingua del tuo Windows; puoi cambiarla in Impostazioni › Generali › Lingua. L’estensione del browser usa la stessa lingua.',
+        '1.0.7'
+      ],
+      [
         'Posso scaricare solo una parte di un video?',
         'Sì. Nella finestra che si apre quando incolli un link, premi **Scarica una parte** e scrivi dove inizia e dove finisce. Se un sito fornisce il video a pezzi, come fa YouTube, di solito si scarica solo quella parte. Se lo fornisce come un unico file, Yakala lo scarica tutto e ritaglia la tua parte. Per non perdere qualità, il video può iniziare qualche secondo prima del momento che hai scelto.',
         '1.0.6'

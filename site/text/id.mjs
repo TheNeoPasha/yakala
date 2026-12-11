@@ -158,6 +158,11 @@ export default {
         'YouTube, Instagram, X, TikTok, Facebook, Vimeo, Twitch, Reddit, SoundCloud, dan ratusan situs lain yang didukung yt-dlp. Di halaman lain, ekstensi mencoba menangkap video yang diputar halaman itu. Situs sering berubah, jadi mesin videonya memperbarui diri sekali sehari.'
       ],
       [
+        'Tersedia dalam bahasa apa saja?',
+        'Turki, Inggris, Jerman, Spanyol, Italia, Portugis (Brasil), Rusia, dan Indonesia. Yakala terbuka dalam bahasa Windows Anda; ubah di Pengaturan › Umum › Bahasa. Ekstensi browser menggunakan bahasa yang sama.',
+        '1.0.7'
+      ],
+      [
         'Bisakah saya mengunduh sebagian video saja?',
         'Bisa. Di jendela yang terbuka saat Anda menempelkan link, tekan **Unduh sebagian**, lalu tulis titik awal dan akhirnya. Jika situs menyajikan video per bagian, seperti YouTube, biasanya hanya bagian itu yang diunduh. Jika situs menyajikannya sebagai satu file, Yakala mengunduh semuanya, lalu memotong bagian yang Anda pilih. Agar kualitas tetap terjaga, video mungkin dimulai beberapa detik lebih awal dari waktu yang Anda pilih.',
         '1.0.6'

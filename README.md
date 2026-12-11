@@ -137,6 +137,7 @@ Videoyu üç yoldan indirebilirsin. Linkini Yakala'ya yapıştırırsın, taray�
 - **Yalnızca istediğin kısım:** Videonun tamamı gerekmiyorsa başlangıcı ve bitişi yazarsın ya da bölümlerinden birini seçersin ([nasıl](#videonun-bir-kısmını-indirmek)).
 - **Hızlı ve sağlam:** Dosyalar birkaç bağlantıyla birden, videolar parça parça iner. İndirmeleri duraklatıp sürdürebilir, sıraya koyabilir, hızlarını sınırlayabilirsin. Bağlantı koparsa Yakala yeniden dener. Kapatıp açtığında listen yerinde durur. Yarım kalan bir indirme, elektrik kesilmiş olsa bile **Sürdür**'e basınca genelde kaldığı yerden devam eder, bazen baştan iner. Site videonun bir parçasını vermezse bunu listede görürsün.
 - **Gizli:** Hesap ve reklam yoktur. Yakala seni izlemez, kullanımını kimseye bildirmez. Ayrıntısı [Gizlilik](#gizlilik) bölümünde.
+- **Sekiz dilde:** Uygulama, tarayıcı eklentisi ve site Türkçe, İngilizce, Almanca, İspanyolca, İtalyanca, Portekizce (Brezilya), Rusça ve Endonezce konuşur. Yakala, Windows hangi dildeyse o dilde açılır.
 
 **Bu sayfada:** [Güvenli mi?](#bu-dosya-güvenli-mi) · [Kurulum](#kurulum) · [Tarayıcı eklentisi](#tarayıcı-eklentisi) · [Kullanım](#kullanım) · [Kalite](#kalite-seçenekleri) · [Neyi yapamaz](#neyi-yapamaz) · [Bir şey çalışmazsa](#bir-şey-çalışmazsa) · [Güncellemeler](#güncellemeler) · [Yapay zekâ](#yapay-zekâ-bağlantısı-mcp) · [Gizlilik](#gizlilik) · [Dosyalar ve kaldırma](#dosyalar-nerede-nasıl-kaldırılır) · [Lisans](#lisans)
 

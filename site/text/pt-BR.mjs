@@ -158,6 +158,11 @@ export default {
         'YouTube, Instagram, X, TikTok, Facebook, Vimeo, Twitch, Reddit, SoundCloud e centenas de outros sites que o yt-dlp suporta. Em outras páginas, a extensão tenta pegar o vídeo que a página reproduz. Os sites mudam com frequência, por isso o motor de vídeo se atualiza sozinho uma vez por dia.'
       ],
       [
+        'Em quais idiomas ele está?',
+        'Turco, inglês, alemão, espanhol, italiano, português (Brasil), russo e indonésio. O Yakala abre no idioma do seu Windows; você pode mudar em Configurações › Geral › Idioma. A extensão do navegador usa o mesmo idioma.',
+        '1.0.7'
+      ],
+      [
         'Posso baixar só um trecho de um vídeo?',
         'Sim. Na janela que abre quando você cola um link, clique em **Baixar um trecho** e escreva onde ele começa e onde termina. Quando um site entrega o vídeo em pedaços, como o YouTube faz, normalmente só esse trecho é baixado. Quando ele entrega um arquivo único, o Yakala baixa o vídeo inteiro e recorta o seu trecho. Para manter a qualidade, o vídeo pode começar alguns segundos antes do momento escolhido.',
         '1.0.6'

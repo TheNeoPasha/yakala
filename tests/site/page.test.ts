@@ -112,6 +112,14 @@ describe('the page is about the release the button gives', () => {
   const button = (html: string): string[] => all(html, /<a class="btn" href="([^"]+)" data-download>/g)
   const answers = (html: string): string[] => all(html, /<details><summary>(.+?)<svg/g)
 
+  /** Is version a newer than b? A text that came with a version is only on a site built for that one or a later one. */
+  const newer = (a: string, b: string): boolean => {
+    const [x, y] = [a, b].map((v) => v.split('.').map(Number))
+    const i = x.findIndex((n, k) => n !== y[k])
+    return i !== -1 && x[i] > y[i]
+  }
+  const shownIn = (version: string, items: ReadonlyArray<readonly string[]>): number => items.filter((x) => !x[2] || !newer(x[2], version)).length
+
   it.each(texts)('$lang: 1.0.5 gives its own file, and nothing is said about what came later', (t) => {
     const html = page(t, first)
     expect(button(html)).toEqual([first.download, first.download])
@@ -121,19 +129,21 @@ describe('the page is about the release the button gives', () => {
       expect(html).not.toContain(title)
       expect(html).not.toContain(rich(text))
     }
-    expect(answers(html)).toHaveLength(t.faq.items.length - 1)
-    expect(html).toContain(`${t.faq.title} <span class="n" aria-hidden="true">${t.faq.items.length - 1}</span>`)
+    const shown = shownIn('1.0.5', t.faq.items)
+    expect(answers(html)).toHaveLength(shown)
+    expect(html).toContain(`${t.faq.title} <span class="n" aria-hidden="true">${shown}</span>`)
   })
 
-  it.each(['1.0.6', '1.0.10', '1.1.0', '2.0.0'])('%s: all of it', (version) => {
+  it.each(['1.0.6', '1.0.7', '1.0.10', '1.1.0', '2.0.0'])('%s: all that had come by then', (version) => {
     for (const t of texts) {
       const html = page(t, { version })
       expect(html).toContain(`${REPO}/releases/latest/download/SHA256SUMS.txt`)
-      for (const [title, text] of [t.safe.updates, ...t.privacy.items, ...t.faq.items]) {
-        expect(html).toContain(title)
-        expect(html).toContain(rich(text))
+      for (const [title, text, since] of [t.safe.updates, ...t.privacy.items, ...t.faq.items]) {
+        const there = !since || !newer(since, version)
+        expect(html.includes(title), title).toBe(there)
+        expect(html.includes(rich(text)), title).toBe(there)
       }
-      expect(answers(html)).toHaveLength(t.faq.items.length)
+      expect(answers(html)).toHaveLength(shownIn(version, t.faq.items))
     }
   })
 

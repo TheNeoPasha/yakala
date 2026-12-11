@@ -165,6 +165,11 @@ export default {
         'YouTube, Instagram, X, TikTok, Facebook, Vimeo, Twitch, Reddit, SoundCloud ve yt-dlp’nin desteklediği yüzlerce site. Desteklenmeyen sayfalarda eklenti, sayfanın oynattığı videoyu yakalamayı dener. Siteler sık değiştiği için video motoru günde bir kez kendini günceller.'
       ],
       [
+        'Hangi dillerde?',
+        'Türkçe, İngilizce, Almanca, İspanyolca, İtalyanca, Portekizce (Brezilya), Rusça ve Endonezce. Yakala, Windows hangi dildeyse o dilde açılır; Ayarlar › Genel › Dil’den değiştirebilirsin. Tarayıcı eklentisi de aynı dili kullanır.',
+        '1.0.7'
+      ],
+      [
         'Videonun yalnızca bir kısmını indirebilir miyim?',
         'Evet. Linki yapıştırınca açılan pencerede **Bir kısmını indir**’e bas, başlangıcı ve bitişi yaz. YouTube gibi videoyu parça parça veren sitelerde genelde yalnızca o kısım iner. Videoyu tek dosya olarak veren sitelerde Yakala tamamını indirip o kısmı keser. Kalite bozulmasın diye video, seçtiğin andan birkaç saniye önce başlayabilir.',
         '1.0.6'
