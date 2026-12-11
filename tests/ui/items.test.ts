@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  browserPageFor,
   can,
   computeCounts,
   derivedCodec,
@@ -8,6 +9,7 @@ import {
   itemExt,
   itemSize,
   itemType,
+  lackedPieces,
   matchesFilter,
   primaryAction,
   selectVisibleIds,
@@ -16,6 +18,25 @@ import {
 } from '../../src/renderer/src/lib/items'
 import { cleanFileBaseName, foldForSearch, hasForbiddenFileChars, initialOf, shortenPath, splitFileName } from '../../src/renderer/src/lib/text'
 import { makeItem, mapOf } from './helpers'
+
+describe('browserPageFor: failures only the page in the browser gets past', () => {
+  const url = 'https://files.example/get/film.mp4'
+  const page = 'https://files.example/film'
+  it('the page the link is from, else the link itself', () => {
+    for (const code of ['browser-check', 'not-a-file'] as const) {
+      expect(browserPageFor(code, url, page)).toBe(page)
+      expect(browserPageFor(code, url, undefined)).toBe(url)
+    }
+  })
+  it('an expired link: only its page, never the dead link', () => {
+    expect(browserPageFor('link-expired', url, page)).toBe(page)
+    expect(browserPageFor('link-expired', url, undefined)).toBeUndefined()
+  })
+  it('nothing for other failures; a retry stays possible for all three', () => {
+    for (const code of ['network', 'login-required', 'drm', undefined] as const) expect(browserPageFor(code, url, page)).toBeUndefined()
+    for (const code of ['link-expired', 'browser-check', 'not-a-file'] as const) expect(isRetryable(makeItem({ status: 'failed', error: { code, message: '' } }))).toBe(true)
+  })
+})
 
 describe('item classification', () => {
   it('detects video / audio / file the way a user thinks about it', () => {
@@ -118,10 +139,27 @@ describe('row actions', () => {
     expect(can.cancel(makeItem({ status: 'paused' }))).toBe(true)
   })
 
+  it('a finished video lacks what its site did not have, also once its file is gone', () => {
+    const lacks = { status: 'completed', missingPieces: 2 } as const
+    expect(lackedPieces(makeItem(lacks))).toBe(2)
+    expect(lackedPieces(makeItem({ status: 'completed' }))).toBe(0)
+    expect(lackedPieces(makeItem({ ...lacks, fileMissing: true }))).toBe(2)
+    // From an earlier download of the same row: says nothing about the one that runs now.
+    for (const status of ['queued', 'downloading', 'paused', 'failed', 'canceled'] as const) expect(lackedPieces(makeItem({ ...lacks, status }))).toBe(0)
+    expect(primaryAction(makeItem(lacks))).toBe('open')
+    // "Ayrıntılar": for one that lacks something, and for a failure.
+    for (const item of [lacks, { status: 'failed' }] as const) expect(can.explain(makeItem(item))).toBe(true)
+    for (const status of ['completed', 'downloading', 'canceled'] as const) expect(can.explain(makeItem({ status }))).toBe(false)
+  })
+
   it('shows the lossless badge only where it means something', () => {
     expect(showsQualityBadge(makeItem({ status: 'downloading' }))).toBe(true)
     expect(showsQualityBadge(makeItem({ status: 'failed' }))).toBe(false)
     expect(showsQualityBadge(makeItem({ kind: 'file' }))).toBe(false)
+    // "Kayıpsız" above "sitede 2 parçası yoktu" would contradict it. That the sound was converted is still true.
+    const lacks = { status: 'completed', missingPieces: 2 } as const
+    expect(showsQualityBadge(makeItem(lacks))).toBe(false)
+    expect(showsQualityBadge(makeItem({ ...lacks, request: { url: 'https://a.example/v', source: 'app', qualityId: 'audio-mp3' } }))).toBe(true)
     expect(derivedCodec(makeItem({ request: { qualityId: 'compat-h1080' } }))).toBe('H.264 · AAC')
     expect(derivedCodec(makeItem({ request: { qualityId: 'best' } }))).toBeUndefined()
   })
@@ -151,7 +189,9 @@ describe('text helpers', () => {
     expect(foldForSearch('IŞIK')).toBe('isik')
   })
   it('initials and file names', () => {
-    expect(initialOf('www.izlesene.com')).toBe('İ')
+    // An address is no Turkish word (Instagram is not written with İ); a title is one.
+    expect(['www.instagram.com', 'instagram.com/reel/x', 'https://imgur.com', 'i.redd.it'].map(initialOf)).toEqual(['I', 'I', 'I', 'I'])
+    expect(['istanbul gezisi', 'ışık', 'İzlesene', 'youtube.com', 'YouTube'].map(initialOf)).toEqual(['İ', 'I', 'İ', 'Y', 'Y'])
     expect(initialOf('')).toBe('?')
     expect(splitFileName('Şarkı.final.MP4')).toEqual(['Şarkı.final', 'MP4'])
     expect(splitFileName('.hidden')).toEqual(['.hidden', ''])

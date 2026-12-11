@@ -1,6 +1,7 @@
-import { ArrowDownToLine, Check, ChevronDown, Gem, Info, MonitorSmartphone, Radio } from 'lucide-react'
+import { ArrowDownToLine, Check, ChevronDown, Gem, Info, MonitorSmartphone, Scissors } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { clipBytes, clipLabel } from '../../../../shared/clip'
 import type { MediaInfo, QualityOption } from '../../../../shared/types'
 import { Button } from '../../components/ui/Button'
 import { DialogBody, DialogFooter } from '../../components/ui/Dialog'
@@ -10,6 +11,8 @@ import { cn } from '../../lib/cn'
 import { actions } from '../../state/actions'
 import { useData } from '../../state/data'
 import type { ViewProps } from './AddDialog'
+import { closedClip, readClip, type ClipState } from './clip'
+import { ClipPanel, ClipToggle } from './ClipPanel'
 import { DestinationRow, MediaHeader, SectionTitle } from './parts'
 import { FormatsTable, QualityGrid, SubtitlePicker } from './QualityPicker'
 import { QualityChip } from '../downloads/DownloadRow'
@@ -116,6 +119,10 @@ export function VideoView({ info, ctx, submitRef, onDone, top }: VideoViewProps)
   const [embed, setEmbed] = useState(settings.subtitles.embed)
   const [outputDir, setOutputDir] = useState<string | undefined>(undefined)
   const [busy, setBusy] = useState(false)
+  // A part needs the length; a running stream has none.
+  const length = info.duration && info.duration >= 2 && !info.isLive ? info.duration : undefined
+  const [clip, setClip] = useState<ClipState>(() => closedClip(length))
+  const reading = useMemo(() => (length ? readClip(clip, length, info.chapters) : {}), [clip, length, info.chapters])
 
   const selectedOptionId = choice?.kind === 'option' ? choice.option.id : null
   const selectedFormatId = choice?.kind === 'format' ? choice.format.id : null
@@ -123,10 +130,10 @@ export function VideoView({ info, ctx, submitRef, onDone, top }: VideoViewProps)
 
   const busyRef = useRef(false)
   const submit = async (): Promise<void> => {
-    if (!choice || busyRef.current) return
+    if (!choice || reading.error || busyRef.current) return
     busyRef.current = true
     setBusy(true)
-    const built = buildVideoRequest(info, choice, buildSubtitleOptions(tracks, subKeys, embed), { ...ctx, outputDir })
+    const built = buildVideoRequest(info, choice, buildSubtitleOptions(tracks, subKeys, embed), { ...ctx, outputDir, clip: reading.range })
     const ok = await actions.submit([built.request], [built.detail])
     busyRef.current = false
     setBusy(false)
@@ -137,6 +144,18 @@ export function VideoView({ info, ctx, submitRef, onDone, top }: VideoViewProps)
     submitRef.current = () => void submit()
   })
 
+  const chosen = choice?.kind === 'option' ? choice.option : choice?.format
+  const wholeFirst = !!chosen?.wholeFirst
+  const chosenSize = chosen?.filesize
+  const sizeOf = (o: QualityOption): { bytes?: number; approx?: boolean } =>
+    reading.range ? { bytes: clipBytes(o.filesize, length, reading.range, o.kind !== 'audio'), approx: true } : { bytes: o.filesize, approx: o.filesizeApprox }
+  const partChip = reading.range ? (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-6 bg-brand/14 px-1.5 py-px text-11 font-semibold text-brand-fg tabular">
+      <Scissors className="size-3" />
+      {clipLabel(reading.range, length)}
+    </span>
+  ) : null
+
   // Footer summary: exactly what will be downloaded.
   let summary: ReactNode = null
   if (choice?.kind === 'option') {
@@ -144,8 +163,9 @@ export function VideoView({ info, ctx, submitRef, onDone, top }: VideoViewProps)
     summary = (
       <>
         <QualityChip label={o.label} />
+        {partChip}
         <span className="truncate">{[o.detail, o.ext.toUpperCase()].filter(Boolean).join(' · ')}</span>
-        {o.filesize ? <span className="shrink-0 font-semibold text-fg tabular">{fmt.bytes(o.filesize, { approx: o.filesizeApprox })}</span> : null}
+        {sizeOf(o).bytes ? <span className="shrink-0 font-semibold text-fg tabular">{fmt.bytes(sizeOf(o).bytes, { approx: sizeOf(o).approx })}</span> : null}
       </>
     )
   } else if (choice?.kind === 'format') {
@@ -154,10 +174,13 @@ export function VideoView({ info, ctx, submitRef, onDone, top }: VideoViewProps)
     summary = (
       <>
         <QualityChip label={formatHeadline(f)} />
+        {partChip}
         <span className="truncate">
           {[t.add.summaryFormat(f.id), codecs, f.hasVideo && !f.hasAudio ? t.add.bestAudioMerged : ''].filter(Boolean).join(' · ')}
         </span>
-        {f.filesize ? <span className="shrink-0 font-semibold text-fg tabular">{fmt.bytes(f.filesize, { approx: f.filesizeApprox })}</span> : null}
+        {f.filesize ? (
+          <span className="shrink-0 font-semibold text-fg tabular">{fmt.bytes(clipBytes(f.filesize, length, reading.range, f.hasVideo), { approx: f.filesizeApprox || !!reading.range })}</span>
+        ) : null}
       </>
     )
   }
@@ -174,12 +197,18 @@ export function VideoView({ info, ctx, submitRef, onDone, top }: VideoViewProps)
           uploader={info.uploader}
           duration={info.duration}
           isLive={info.isLive}
+          extra={length ? <ClipToggle open={clip.open} onToggle={() => setClip((c) => ({ ...c, open: !c.open }))} /> : undefined}
         />
-        {info.isLive ? (
-          <div className="mt-4 flex items-start gap-2.5 rounded-14 border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-12 text-fg">
-            <Radio className="mt-px size-4 shrink-0 text-warning-fg" />
-            <span>{t.add.liveWarning}</span>
-          </div>
+        {clip.open && length ? (
+          <ClipPanel
+            state={clip}
+            reading={reading}
+            duration={length}
+            chapters={info.chapters ?? []}
+            audio={isAudioChoice}
+            wholeSize={wholeFirst ? (chosenSize ? fmt.bytes(chosenSize, { approx: true }) : '') : undefined}
+            onChange={setClip}
+          />
         ) : null}
 
         {videoOpts.length ? (
@@ -200,6 +229,7 @@ export function VideoView({ info, ctx, submitRef, onDone, top }: VideoViewProps)
               onSelect={(option) => setChoice({ kind: 'option', option })}
               label={t.add.quality}
               defaultPick={pick}
+              sizeOf={sizeOf}
             />
             <QualityNote
               info={info}
@@ -219,6 +249,7 @@ export function VideoView({ info, ctx, submitRef, onDone, top }: VideoViewProps)
               onSelect={(option) => setChoice({ kind: 'option', option })}
               label={t.add.audioOnly}
               defaultPick={pick}
+              sizeOf={sizeOf}
             />
           </>
         ) : null}
@@ -291,7 +322,7 @@ export function VideoView({ info, ctx, submitRef, onDone, top }: VideoViewProps)
           variant="primary"
           icon={<ArrowDownToLine className="size-4" />}
           loading={busy}
-          disabled={!choice}
+          disabled={!choice || !!reading.error}
           onClick={() => void submit()}
           autoFocus
         >

@@ -4,7 +4,7 @@
  * into a preallocated `<final>.part`, progress / speed / ETA, pause and cancel.
  */
 import { open, stat, type FileHandle } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join } from 'node:path'
+import { basename, dirname, isAbsolute, join, parse } from 'node:path'
 import type { Dispatcher } from 'undici'
 import type { DownloadItem, DownloadProgress } from '../../../shared/types'
 import {
@@ -17,15 +17,18 @@ import {
 } from '../../contracts'
 import { sanitizeFileName, splitExt, uniqueBaseName } from '../../util/files'
 import { isHttpUrl } from '../../util/url'
-import { buildBaseHeaders } from './headers'
-import { chooseFileName, mimeOf } from './filename'
+import { Checkpointer, within } from './checkpoint'
+import { buildBaseHeaders, headersFor } from './headers'
+import { BINARY_EXT, chooseFileName, fileNameFromUrl, mimeOf, sniffBody } from './filename'
 import { ensureDir, exists, freeSpace, fsCode, fsError, removeFile, renameRetry } from './fsops'
 import { hostOf, type HostCaps } from './hostcaps'
+import { isBrowserCheck, looksLikePage, NOT_TEXT, REFUSAL_HEAD, REFUSAL_MESSAGE, refusalOf, typedAsPage, type Refusal } from './links'
 import { isMediaFile, ONLY_MEDIA } from '../filetypes'
 import { unavailableDrive } from '../ytdlp/files'
 import { markFromInternet } from './motw'
 import {
   HttpStatusError,
+  bytesBefore,
   classifyError,
   discardBody,
   header,
@@ -33,6 +36,8 @@ import {
   parseContentLength,
   parseContentRange,
   parseRetryAfter,
+  peek,
+  readHead,
   strongEtag,
   toEngineError,
   type Classified,
@@ -42,16 +47,24 @@ import {
 import {
   KiB,
   MiB,
+  commitSplit,
   confirmedBytes,
   connectionCount,
+  divide,
+  isComplete,
+  joinNext,
+  markForCheck,
   pendingRanges,
+  proposeSplit,
+  remaining,
   restoreSegments,
   splitEqual,
-  takeWork,
+  takeFree,
   type Segment
 } from './segments'
+import { clearSparse, markSparse, SPARSE_PARTS } from './sparse'
 import { SpeedMeter } from './speed'
-import { parseHttpState, type HttpState } from './state'
+import { belongsToLater, parseHttpState, type HttpState } from './state'
 
 export interface HttpTuning {
   /** Backoff before each retry of a connection (its length = max retries). */
@@ -61,6 +74,16 @@ export interface HttpTuning {
   /** How long a host's refusal of extra connections caps later downloads from it. */
   hostCapMs: number
   stateIntervalMs: number
+  /** Longest pause between two saved states: a disk whose flush takes long is asked less often … */
+  stateMaxIntervalMs: number
+  /** … so that flushing takes at most this share of the time. */
+  flushShare: number
+  /** How long a pause or a failure waits for the last flush. */
+  lastFlushMs: number
+  /** Bytes fetched again and compared before each resume point when no validator vouches for the file. */
+  overlapBytes: number
+  /** Files of at least this size are written as sparse files (NTFS); see SPARSE_PARTS. */
+  sparseMinBytes: number
   progressIntervalMs: number
   /** Never split a segment into pieces smaller than this. */
   minPieceBytes: number
@@ -81,6 +104,11 @@ export const DEFAULT_HTTP_TUNING: HttpTuning = {
   maxRetryAfterMs: 60_000,
   hostCapMs: 20 * 60_000,
   stateIntervalMs: 2000,
+  stateMaxIntervalMs: 30_000,
+  flushShare: 0.1,
+  lastFlushMs: 3000,
+  overlapBytes: 64 * KiB,
+  sparseMinBytes: SPARSE_PARTS ? 256 * MiB : Infinity,
   progressIntervalMs: 250,
   minPieceBytes: 512 * KiB,
   multiThreshold: 2 * MiB,
@@ -97,6 +125,8 @@ export interface TaskDeps {
   tuning: HttpTuning
   /** Shared by every task of the engine. */
   hostCaps: HostCaps
+  /** Running downloads into sparse files: what each still needs on which drive. Shared by every task. */
+  space: Map<object, { drive: string; open(): number }>
   /** Called once when the task has fully stopped (file closed, state flushed). */
   onSettled: () => void
 }
@@ -111,12 +141,16 @@ class RangeRefused extends Error {
 
 /** The remote file is not the one we started with → restart from zero. */
 class RemoteChanged extends Error {
-  constructor(
-    detail: string,
-    readonly response?: GetResult
-  ) {
+  constructor(detail: string) {
     super(`The file on the server changed (${detail})`)
     this.name = 'RemoteChanged'
+  }
+}
+
+/** A web page came instead of the file: a login page, "one download at a time", a check for robots. */
+class PageInstead extends EngineError {
+  constructor(refusal: Refusal) {
+    super(refusal, REFUSAL_MESSAGE[refusal])
   }
 }
 
@@ -125,14 +159,6 @@ class DiskError extends Error {
   constructor(readonly inner: EngineError) {
     super(inner.message)
     this.name = 'DiskError'
-  }
-}
-
-/** The redirect target refused a segment request; retry right away via the original URL. */
-class DirectRefused extends Error {
-  constructor(readonly status: number) {
-    super(`The redirect target refused the request (HTTP ${status}); using the original URL again`)
-    this.name = 'DirectRefused'
   }
 }
 
@@ -145,9 +171,34 @@ class EmptyResponse extends Error {
   }
 }
 
+/** An address and the base headers that may go there (after a redirect to another host not all of them, net.ts). */
+interface Target {
+  url: string
+  headers: Record<string, string>
+}
+
+/** An answer that brings the bytes that were asked for, after `skip` others. */
+interface RangeAnswer {
+  res: GetResult
+  skip: number
+}
+
+/** What went wrong on one connection since it last got on. */
+interface Trouble {
+  failures: number
+  /** … of which the server refused what it had given before. */
+  refusals: number
+}
+
+/** The server answered, and gives this connection nothing. Anything else is trouble on the way there. */
+function isRefusal(e: unknown): boolean {
+  const c = classifyError(e)
+  return e instanceof RangeRefused || !c.retryable || c.connectionLimit === true
+}
+
 type Plan =
   | { kind: 'fresh'; first?: GetResult }
-  | { kind: 'resume'; first: GetResult; skip: number }
+  | { kind: 'resume'; first: RangeAnswer }
   | { kind: 'complete' }
   /** The previous run already renamed .part → final (e.g. the app quit during the rename). */
   | { kind: 'finished'; size: number }
@@ -158,10 +209,24 @@ const MAX_SKIP = 8 * MiB
 const MAX_PATH = 240
 /** HTTP statuses some servers use to refuse a Range request they dislike. */
 const RANGE_REFUSAL_STATUS = new Set([400, 403, 405, 406, 416, 501])
-/** Errors that mean the file really is unavailable — no fallback will help. */
-const FINAL_STATUS = new Set([401, 404, 407, 410, 451])
+/** Answers that bring a file. (202, 204 … are 2xx too, and have none.) */
+const FILE_STATUS = new Set([200, 203, 206])
+/** A finished file this small is looked into: a web page may have come under a file's type. */
+const SMALL_FILE = 1 * MiB
+/** A connection that broke after it brought this much got on: its failures are counted anew. */
+const GOOD_RUN = 1 * MiB
 
 const noop = (): void => {}
+
+function withoutQuery(url: string | undefined): string | undefined {
+  if (!url) return undefined
+  try {
+    const u = new URL(url)
+    return `${u.origin}${u.pathname}`
+  } catch {
+    return undefined
+  }
+}
 
 function formatWait(ms: number): string {
   return ms >= 90_000 ? `${Math.round(ms / 60_000)} min` : `${Math.ceil(ms / 1000)} s`
@@ -185,10 +250,10 @@ export class HttpDownloadTask implements DownloadTask {
 
   // target file
   private fh: FileHandle | undefined
+  /** Set once the file is ours: created here, or named by the state of an earlier run. Cancel deletes it. */
   private partPath = ''
+  private since?: number
   private finalPath = ''
-  /** We created / validated the .part file ourselves, so cancel may delete it. */
-  private ownsPart = false
 
   // remote file
   private dispatcher!: Dispatcher
@@ -199,7 +264,7 @@ export class HttpDownloadTask implements DownloadTask {
    * Where segment requests go within this run: the redirect target of the first response,
    * so extra connections skip the redirect hop (often a second TLS handshake to another host).
    */
-  private directUrl: string | undefined
+  private direct: Target | undefined
   private size: number | undefined
   private etag: string | undefined
   private lastModified: string | undefined
@@ -210,7 +275,9 @@ export class HttpDownloadTask implements DownloadTask {
   private phase: AbortController | undefined
   private alive = 0
   private idleWaiters: (() => void)[] = []
-  private target = 1
+  /** Pieces being divided, and the idle connections that wait for the outcome (takeOver). */
+  private takeOvers = 0
+  private waiting: ((lookAgain: boolean) => void)[] = []
   private streams = 0
   /** Most connections that streamed at the same time (what the server demonstrably accepts). */
   private peakStreams = 0
@@ -223,8 +290,14 @@ export class HttpDownloadTask implements DownloadTask {
   private nextWorker = 0
   private fatal: unknown
   private lastError: unknown
+  /** The server has answered a byte range with that range. */
+  private ranged = false
+  /** … and nobody gets one any more: the whole file has to come over one connection. */
   private rangeBroken = false
-  private changed: RemoteChanged | undefined
+  /** The link gives no further request (it works once, or it has run out): what streams goes on, nothing is split. */
+  private closed = false
+  /** It had begun and started over (DownloadProgress.restarted). */
+  private restarted = false
   private singleWritten = 0
   private received = 0
 
@@ -232,9 +305,15 @@ export class HttpDownloadTask implements DownloadTask {
   private readonly speed = new SpeedMeter()
   private lastProgressAt = 0
   private progressTimer: ReturnType<typeof setInterval> | undefined
-  private stateTimer: ReturnType<typeof setInterval> | undefined
+  private checkpointer: Checkpointer<HttpState> | undefined
+  /** The handle the flushes run on (see checkpoint.ts); undefined inside: this drive gives no second one. */
+  private flushFh: Promise<FileHandle | undefined> | undefined
+  /** What the state handed out last claims: never more than what was flushed. */
+  private claimed = 0
+  /** … and whether nothing better can be said of them (HttpState.durable). */
+  private claimedSafely = true
+  private sparse = false
   private limiterHandle: { release(): void } | undefined
-  private readonly sleepers = new Set<() => void>()
 
   constructor(item: DownloadItem, ctx: StartContext, cb: TaskCallbacks, deps: TaskDeps) {
     this.item = item
@@ -265,7 +344,6 @@ export class HttpDownloadTask implements DownloadTask {
     if (!this.finalizing && this.stopReason !== 'cancel') {
       this.stopReason = reason
       this.stopAc.abort(new EngineError(reason === 'pause' ? 'paused' : 'canceled', reason))
-      for (const wake of [...this.sleepers]) wake()
     }
     return this.done.then(noop, noop)
   }
@@ -287,26 +365,32 @@ export class HttpDownloadTask implements DownloadTask {
     } catch (e) {
       error = e
     }
-    this.clearTimers()
+    if (this.progressTimer) clearInterval(this.progressTimer)
+    this.progressTimer = undefined
     this.phase?.abort()
     await this.waitIdle()
+    // Paused or failed: what is there is flushed first, then the state claims it.
+    if (!result && this.stopReason !== 'cancel' && this.checkpointer) await this.checkpointer.finish(this.tuning.lastFlushMs)
+    this.clearTimers()
     if (this.fh) {
       await this.fh.close().catch(noop)
       this.fh = undefined
     }
+    this.closeFlushHandle()
+    this.deps.space.delete(this)
     this.limiterHandle?.release()
     try {
       if (result) {
         this.resolveDone(result)
       } else if (this.stopReason === 'cancel') {
-        if (this.ownsPart && this.partPath) await removeFile(this.partPath)
+        if (this.partPath) await removeFile(this.partPath)
         this.rejectDone(new EngineError('canceled', 'Download canceled'))
       } else if (this.stopReason === 'pause') {
-        this.emitState()
+        this.emitUnclaimed()
         this.rejectDone(new EngineError('paused', 'Download paused'))
       } else {
-        this.emitState()
-        const err = error instanceof DiskError ? error.inner : toEngineError(error)
+        this.emitUnclaimed()
+        const err = error instanceof DiskError ? error.inner : toEngineError(this.asExpired(error))
         this.log.warn(`download failed: ${err.code} ${err.message}`)
         this.rejectDone(err)
       }
@@ -334,13 +418,16 @@ export class HttpDownloadTask implements DownloadTask {
     this.progressTimer.unref?.()
 
     let plan: Plan = { kind: 'fresh' }
-    const state = parseHttpState(item.engineState, item.outputDir)
+    const saved = parseHttpState(item.engineState, item.outputDir)
+    const state = saved && !belongsToLater(saved, item, this.ctx.others) ? saved : undefined
+    if (saved && !state) this.log.warn('its unfinished file is another download’s by now: beginning anew')
     // A name chosen on an earlier run (by a version without this check, or before an update) is judged
     // again: a resumed download for the local API must end as a media file too.
     if (state && item.request.source === 'api' && !isMediaFile(state.finalPath)) throw new DiskError(new EngineError('blocked-type', ONLY_MEDIA))
     if (state) {
       this.finalPath = state.finalPath
       this.partPath = state.partPath
+      this.since = state.since
       plan = await this.planResume(state)
     }
     if (plan.kind === 'finished') {
@@ -354,16 +441,16 @@ export class HttpDownloadTask implements DownloadTask {
     for (let restarts = 0; ; ) {
       try {
         if (plan.kind === 'fresh') await this.runFresh(plan.first)
-        else if (plan.kind === 'resume') await this.runMulti({ res: plan.first, skip: plan.skip })
+        else if (plan.kind === 'resume') await this.runMulti(plan.first)
         return await this.finalize()
       } catch (e) {
         if (e instanceof RemoteChanged && !this.stopped && restarts < this.tuning.maxRestarts) {
           restarts++
+          this.restarted ||= this.received > 0 || this.claimed > 0
           this.log.info(`${e.message} — restarting from zero`)
-          plan = { kind: 'fresh', first: e.response }
+          plan = { kind: 'fresh' }
           continue
         }
-        if (e instanceof RemoteChanged && e.response) discardBody(e.response.body)
         throw e
       }
     }
@@ -373,10 +460,10 @@ export class HttpDownloadTask implements DownloadTask {
   /* Requests                                                                             */
   /* ---------------------------------------------------------------------------------- */
 
-  private request(range: string | undefined, signal: AbortSignal, ifRange?: string, direct = false): Promise<GetResult> {
-    return httpGet(direct && this.directUrl ? this.directUrl : this.url, {
+  private request(range: string | undefined, signal: AbortSignal, ifRange?: string, to?: Target): Promise<GetResult> {
+    return httpGet(to?.url ?? this.url, {
       dispatcher: this.dispatcher,
-      headers: this.headers,
+      headers: to?.headers ?? this.headers,
       cookies: this.ctx.cookies,
       range,
       ifRange,
@@ -410,30 +497,34 @@ export class HttpDownloadTask implements DownloadTask {
       const wake = (): void => {
         clearTimeout(timer)
         signal.removeEventListener('abort', wake)
-        this.sleepers.delete(wake)
         resolve()
       }
       const timer = setTimeout(wake, ms)
       signal.addEventListener('abort', wake, { once: true })
-      this.sleepers.add(wake)
     })
   }
 
   /**
-   * The first request of a run, retried on transient problems. Returns 2xx or 416 responses;
-   * everything else throws (HttpStatusError / network errors).
+   * The first request of a run, retried on transient problems. Returns an answer with a file, or to a range also
+   * a 416; everything else throws (HttpStatusError / network errors). `landed`: where the link led moments ago.
    */
-  private async openFirst(range: string | undefined, ifRange?: string): Promise<GetResult> {
+  private async openFirst(range: string | undefined, ifRange?: string, landed?: Target): Promise<GetResult> {
     const signal = this.stopAc.signal
     for (let failures = 0; ; failures++) {
       try {
-        const res = await this.request(range, signal, ifRange)
-        if ((res.statusCode >= 200 && res.statusCode < 300) || res.statusCode === 416) return res
-        discardBody(res.body)
-        throw new HttpStatusError(res.statusCode, parseRetryAfter(header(res.headers, 'retry-after')))
+        const res = await this.request(range, signal, ifRange, landed)
+        return res.statusCode === 416 && range ? res : await this.fileOrThrow(res, range === undefined)
       } catch (e) {
         if (this.stopped) throw e
         const c = classifyError(e)
+        // Expired, used up or gone: the link itself leads to the right address again. Not after a 429: knocking
+        // twice is what gets an address banned.
+        if (landed && !(e instanceof HttpStatusError && e.status === 429)) {
+          this.log.info(`the address the link led to is no use any more (${c.message}); asking the link`)
+          landed = undefined
+          failures--
+          continue
+        }
         if (!c.retryable || failures >= this.tuning.retryDelaysMs.length) throw e
         const long = this.longWait(c, e)
         if (long) throw long
@@ -445,6 +536,74 @@ export class HttpDownloadTask implements DownloadTask {
         if (this.stopped) throw e
       }
     }
+  }
+
+  /** The error of an answer that brought no file; its first bytes may say why (an expired link, a browser check). */
+  private async statusError(res: GetResult): Promise<HttpStatusError> {
+    const textual = /^(?:text\/|application\/(?:xml|json|xhtml\+xml|problem\+json))/.test(mimeOf(res.headers['content-type']))
+    const head = textual && res.statusCode >= 400 && res.statusCode !== 429 ? (await readHead(res, REFUSAL_HEAD)).toString('utf8') : ''
+    discardBody(res.body)
+    const code = refusalOf({ status: res.statusCode, headers: res.headers, head, urls: [this.url, res.url] })
+    return new HttpStatusError(
+      res.statusCode,
+      parseRetryAfter(header(res.headers, 'retry-after')),
+      code && { code, message: REFUSAL_MESSAGE[code] }
+    )
+  }
+
+  /**
+   * The file was there when the download was added (its size is known from then) or when it began, and now the
+   * link is refused: it has run out, works once, or only while the person is signed in. "Not found" or "sign in"
+   * would send people the wrong way.
+   */
+  private asExpired(e: unknown): unknown {
+    const there = this.received > 0 || this.claimed > 0 || !!this.item.request.expectedSize
+    if (!there || !(e instanceof HttpStatusError) || e.refusal || ![403, 404, 410].includes(e.status)) return e
+    return new EngineError('link-expired', `The link no longer works (HTTP ${e.status}; it did before)`)
+  }
+
+  /** The extensions this download goes by: of its name, the one asked for, and the link (not of where that leads: a login page ends like a page). */
+  private expectedExts(): string[] {
+    const { item } = this
+    const names = [this.finalPath, item.filePath, item.title, fileNameFromUrl(this.url)]
+    return [item.ext ?? '', ...names.map((n) => (n ? splitExt(basename(n))[1] : ''))].filter(Boolean)
+  }
+
+  /** An answer out of a file of exactly our size is our file, whatever type the server gives it. */
+  private ours(res: GetResult): boolean {
+    if (this.size === undefined) return false
+    const cr = res.statusCode === 206 ? parseContentRange(header(res.headers, 'content-range')) : undefined
+    if (cr) return cr.total === undefined || cr.total === this.size
+    return res.statusCode === 200 && parseContentLength(header(res.headers, 'content-length')) === this.size
+  }
+
+  /**
+   * The kind of web page that came instead of the file: a login page, "one download at a time", a check for robots.
+   * What only calls itself a page is judged by its first bytes, which stay in the answer.
+   */
+  private async pageInstead(res: GetResult): Promise<Refusal | undefined> {
+    if (this.ours(res)) return undefined
+    let head: Buffer = Buffer.alloc(0)
+    if (!isBrowserCheck(res.headers)) {
+      const exts = this.expectedExts()
+      // A piece from the middle of something tells nothing.
+      const middle = (parseContentRange(header(res.headers, 'content-range'))?.start ?? 0) !== 0
+      if (middle || !typedAsPage(res.headers, exts)) return undefined
+      head = await peek(res, REFUSAL_HEAD, NOT_TEXT)
+      if (!looksLikePage(res.headers, head, exts)) return undefined
+    }
+    discardBody(res.body)
+    return isBrowserCheck(res.headers, head.toString('utf8')) ? 'browser-check' : 'not-a-file'
+  }
+
+  /** Passes a file's answer on; neither a web page nor (where the `whole` file was asked for) a piece ever becomes it. */
+  private async fileOrThrow(res: GetResult, whole: boolean): Promise<GetResult> {
+    // Caches exist that mix requests up and send what somebody else asked for.
+    const piece = whole && res.statusCode === 206 && !!header(res.headers, 'content-range') && bytesBefore(res.headers, 0, 0) === undefined
+    if (!FILE_STATUS.has(res.statusCode) || piece) throw await this.statusError(res)
+    const page = await this.pageInstead(res)
+    if (page) throw new PageInstead(page)
+    return res
   }
 
   /* ---------------------------------------------------------------------------------- */
@@ -470,50 +629,80 @@ export class HttpDownloadTask implements DownloadTask {
     } catch (e) {
       throw new DiskError(fsError(e, 'opening the partial file'))
     }
-    this.ownsPart = true
     this.mode = 'multi'
     this.size = state.size
     this.etag = state.etag
     this.lastModified = state.lastModified
     this.finalUrl = state.finalUrl
     this.segments = segs
+    this.claimed = state.downloaded
+    this.sparse = state.sparse === true
+    if (this.sparse) this.holdSpace(state.size)
     this.announceFile()
     this.reportProgress(true)
     if (segs.length === 0) return { kind: 'complete' }
 
     const first = segs[0]
     const validator = strongEtag(state.etag) ?? state.lastModified
-    const res = await this.openFirst(`bytes=${first.pos}-${first.end}`, validator)
+    // Nothing the server could vouch with (or a state that may claim bytes a power cut took): the bytes
+    // before every resume point are fetched again and compared with the file.
+    if (!validator || !state.durable) markForCheck(segs, this.tuning.overlapBytes)
+    const from = first.pos - (first.verify ?? 0)
+    const res = await this.openFirst(`bytes=${from}-${first.end}`, validator)
     if (res.statusCode === 206) {
-      const cr = parseContentRange(header(res.headers, 'content-range'))
+      const total = parseContentRange(header(res.headers, 'content-range'))?.total
+      const skip = bytesBefore(res.headers, from, MAX_SKIP)
       const etagNow = strongEtag(header(res.headers, 'etag'))
       const etagThen = strongEtag(state.etag)
       const sameEtag = !etagNow || !etagThen || etagNow === etagThen
-      if (cr && cr.start >= 0 && cr.start <= first.pos && first.pos - cr.start <= MAX_SKIP && cr.total === state.size && sameEtag) {
-        this.finalUrl = res.url
-        this.directUrl = res.url
-        return { kind: 'resume', first: res, skip: first.pos - cr.start }
+      const modifiedNow = header(res.headers, 'last-modified')
+      const sameDate = !!(etagNow && etagThen) || !modifiedNow || !state.lastModified || modifiedNow === state.lastModified
+      if (skip !== undefined && total === state.size && sameEtag && sameDate) {
+        this.useTarget(res)
+        this.ranged = true
+        return { kind: 'resume', first: { res, skip } }
       }
       discardBody(res.body)
+      this.restarted = state.downloaded > 0
       this.log.info('resume validation failed (range/size/etag differ) — restarting from zero')
       return { kind: 'fresh' }
     }
     if (res.statusCode === 200) {
-      // If-Range did not match: the server sends the new file in full. Reuse that response.
+      // If-Range did not match: the server sends the new file in full. Reuse that response. (Or it ignores
+      // ranges now: then it is the same file, only from the beginning.)
+      const etag = strongEtag(header(res.headers, 'etag'))
+      const same = etag ? etag === strongEtag(state.etag) : !!state.lastModified && header(res.headers, 'last-modified') === state.lastModified
+      this.restarted = state.downloaded > 0 && !!validator && !same
       this.log.info('the file changed on the server since the pause — restarting from zero')
       return { kind: 'fresh', first: res }
     }
     discardBody(res.body)
+    // 416: it has no such bytes any more, the file is shorter now.
+    if (res.statusCode === 416) this.restarted = state.downloaded > 0
     return { kind: 'fresh' }
+  }
+
+  /** Later requests of this run go straight to where the link led, with the headers that may go there. */
+  private useTarget(res: GetResult): void {
+    this.finalUrl = res.url
+    this.direct = res.url === new URL(this.url).href ? undefined : { url: res.url, headers: res.sent }
+  }
+
+  /** Where the link led when it was looked at moments ago, if that is known. */
+  private landed(): Target | undefined {
+    const { finalUrl } = this.item.request
+    if (!finalUrl || !isHttpUrl(finalUrl)) return undefined
+    const [link, led] = [new URL(this.url), new URL(finalUrl)]
+    return led.href === link.href ? undefined : { url: led.href, headers: headersFor(led, link, this.headers) }
   }
 
   private async runFresh(reuse?: GetResult): Promise<void> {
     let res = reuse
     if (!res) {
       try {
-        res = await this.openFirst('bytes=0-')
+        res = await this.openFirst('bytes=0-', undefined, this.landed())
       } catch (e) {
-        if (!(e instanceof HttpStatusError) || !RANGE_REFUSAL_STATUS.has(e.status)) throw e
+        if (!(e instanceof HttpStatusError) || e.refusal || !RANGE_REFUSAL_STATUS.has(e.status)) throw e
         res = await this.openFirst(undefined)
       }
     }
@@ -532,12 +721,11 @@ export class HttpDownloadTask implements DownloadTask {
     let size: number | undefined
     let ranges = false
     if (res.statusCode === 206) {
-      const cr = parseContentRange(header(res.headers, 'content-range'))
-      if (!cr || cr.start !== 0) {
+      if (bytesBefore(res.headers, 0, 0) === undefined) {
         discardBody(res.body)
         res = await this.openFirst(undefined)
       } else {
-        size = cr.total
+        size = parseContentRange(header(res.headers, 'content-range'))?.total
         ranges = size !== undefined
       }
     }
@@ -545,17 +733,26 @@ export class HttpDownloadTask implements DownloadTask {
       size = parseContentLength(header(res.headers, 'content-length'))
       ranges = size !== undefined && /\bbytes\b/i.test(header(res.headers, 'accept-ranges') ?? '')
     }
-    this.size = size
-    this.finalUrl = res.url
-    this.directUrl = res.url
-    this.etag = header(res.headers, 'etag')
-    this.lastModified = header(res.headers, 'last-modified')
-    this.segments = []
-    this.singleWritten = 0
-    this.received = 0
-    this.speed.reset(0)
-
-    await this.prepareFile(res, size, ranges)
+    try {
+      // Before anything is overwritten: the saved state stops claiming the old content.
+      await this.forgetClaims()
+      this.size = size
+      this.useTarget(res)
+      this.closed = false
+      this.ranged = res.statusCode === 206
+      this.etag = header(res.headers, 'etag')
+      this.lastModified = header(res.headers, 'last-modified')
+      // Until its pieces are known: a file of pieces without any open one would count as complete.
+      this.mode = 'single'
+      this.segments = []
+      this.singleWritten = 0
+      this.received = 0
+      this.speed.reset(0)
+      await this.prepareFile(res, size, ranges)
+    } catch (e) {
+      discardBody(res.body)
+      throw e
+    }
     if (size === 0) {
       discardBody(res.body)
       return
@@ -567,10 +764,10 @@ export class HttpDownloadTask implements DownloadTask {
       await this.runMulti({ res, skip: 0 })
     } else {
       this.mode = 'single'
-      // Nothing to resume byte-wise, so no state timer runs; the .part is still worth telling once.
+      // Nothing to resume byte-wise, so no checkpoints run; the .part is still worth telling once.
       // After a crash (no pause, no failure to report it) the next run then truncates and reuses that
       // file under its name, instead of starting "name (2)" next to an orphan .part.
-      this.stopStateTimer()
+      this.stopCheckpoints()
       this.emitState()
       await this.runSingle(res)
     }
@@ -585,7 +782,7 @@ export class HttpDownloadTask implements DownloadTask {
 
   /** The host extra connections go to (the redirect target once known). */
   private connectionHost(): string {
-    return hostOf(this.directUrl ?? this.finalUrl ?? this.url)
+    return hostOf(this.direct?.url ?? this.finalUrl ?? this.url)
   }
 
   /** Later downloads from this host start with what it accepted, instead of being refused again. */
@@ -597,15 +794,21 @@ export class HttpDownloadTask implements DownloadTask {
   /** Chooses the final name (unless frozen by resume state), opens `.part`, checks space, preallocates. */
   private async prepareFile(res: GetResult, size: number | undefined, preallocate: boolean): Promise<void> {
     const dir = this.item.outputDir
+    // Held for the file that was begun, when it starts over.
+    this.deps.space.delete(this)
     if (size !== undefined && size > 0) {
       // Before creating anything, so a full disk leaves no empty .part behind.
+      const drive = parse(dir).root.toLowerCase()
       const free = await freeSpace(dir)
-      // A reopened .part is truncated and reused: its current allocation counts as free.
-      const have = this.fh ? await this.fh.stat().then((s) => s.size, () => 0) : 0
-      if (free !== undefined && free + have < size + this.tuning.diskMarginBytes)
-        throw new DiskError(
-          new EngineError('disk-full', `Not enough disk space: ${Math.ceil(size / MiB)} MB needed, ${Math.floor(free / MiB)} MB free`)
-        )
+      // A reopened .part is truncated and reused: what it takes now (a sparse one less than its size) counts as free.
+      const have = this.fh ? await this.fh.stat().then((s) => s.blocks * 512, () => 0) : 0
+      // Sparse files take their space only as they fill up: what the running ones still need is spoken for.
+      let spoken = 0
+      for (const use of this.deps.space.values()) if (use.drive === drive) spoken += use.open()
+      if (free !== undefined && free + have - spoken < size + this.tuning.diskMarginBytes) {
+        const others = spoken > 0 ? `, ${Math.ceil(spoken / MiB)} MB of them for running downloads` : ''
+        throw new DiskError(new EngineError('disk-full', `Not enough disk space: ${Math.ceil(size / MiB)} MB needed, ${Math.floor(free / MiB)} MB free${others}`))
+      }
     }
     if (!this.finalPath) {
       const name = chooseFileName({
@@ -621,7 +824,6 @@ export class HttpDownloadTask implements DownloadTask {
     } else {
       try {
         this.fh = await open(this.partPath, 'w+')
-        this.ownsPart = true
       } catch (e) {
         throw new DiskError(fsError(e, 'creating the file'))
       }
@@ -629,13 +831,20 @@ export class HttpDownloadTask implements DownloadTask {
     this.announceFile()
 
     if (preallocate && size !== undefined && size > 0) {
+      if (!this.sparse && size >= this.tuning.sparseMinBytes && this.maxConnections() > 1) this.sparse = await markSparse(this.partPath)
+      if (this.sparse) this.holdSpace(size)
       try {
         await this.fh!.truncate(size)
       } catch (e) {
         throw new DiskError(fsError(e, 'reserving disk space'))
       }
     }
-    if (preallocate) this.startStateTimer()
+  }
+
+  /** A sparse file takes its space only as it fills up: the rest is spoken for until this run ends. */
+  private holdSpace(size: number): void {
+    const drive = parse(this.item.outputDir).root.toLowerCase()
+    this.deps.space.set(this, { drive, open: () => Math.max(0, size - this.downloadedNow()) })
   }
 
   private async createPart(dir: string, probedName: string): Promise<void> {
@@ -664,7 +873,7 @@ export class HttpDownloadTask implements DownloadTask {
       }
       this.finalPath = finalPath
       this.partPath = partPath
-      this.ownsPart = true
+      this.since = Date.now()
       return
     }
     throw new DiskError(new EngineError('permission', 'Could not find a free file name in the target folder'))
@@ -686,50 +895,37 @@ export class HttpDownloadTask implements DownloadTask {
     const stop = this.stopAc.signal
     if (stop.aborted) ac.abort(stop.reason)
     else stop.addEventListener('abort', () => ac.abort(stop.reason), { once: true })
-    this.alive = 0
-    this.streams = 0
     this.fatal = undefined
-    this.changed = undefined
     this.rangeBroken = false
     return ac.signal
   }
 
-  private async runMulti(first: { res: GetResult; skip: number }): Promise<void> {
-    const signal = this.newPhase()
+  /** `first`: the answer that brings the first open piece. */
+  private async runMulti(first: RangeAnswer): Promise<void> {
+    this.newPhase()
     const size = this.size!
-    const remainingBytes = size - confirmedBytes(this.segments, size)
-    this.target = connectionCount(remainingBytes, this.maxConnections(), {
-      threshold: this.tuning.multiThreshold,
-      unit: this.tuning.unitBytes
-    })
-    this.target = Math.max(this.target, Math.min(this.maxConnections(), this.segments.length))
-    this.startStateTimer()
+    const max = this.maxConnections()
+    const open = size - confirmedBytes(this.segments, size)
+    divide(this.segments, connectionCount(open, max, { threshold: this.tuning.multiThreshold, unit: this.tuning.unitBytes }), this.tuning.minPieceBytes)
     this.emitState()
+    this.startCheckpoints()
 
-    const firstSeg = this.segments.find((s) => s.written <= s.end)
-    if (firstSeg) this.spawn(firstSeg, first)
-    else discardBody(first.res.body)
-    this.ensureWorkers()
+    this.segments.slice(0, max).forEach((seg, i) => this.spawn(seg, i === 0 ? first : undefined))
     await this.waitIdle()
 
-    const complete = this.segments.every((s) => s.written > s.end)
-    if (complete && confirmedBytes(this.segments, size) === size) return
+    if (this.segments.every(isComplete)) return
     if (this.stopped) throw this.stopAc.signal.reason
-    if (this.changed) throw this.changed
     if (this.fatal) throw this.fatal
-    if (this.rangeBroken && !signal.aborted) {
+    if (this.rangeBroken) {
       this.log.info('byte ranges stopped working — falling back to a single connection from the start')
-      this.mode = 'single'
-      this.stopStateTimer()
-      await this.runSingle(undefined)
-      return
+      return this.runSingle(undefined)
     }
     throw this.lastError ?? new EngineError('network', 'The download stopped unexpectedly')
   }
 
-  private spawn(seg?: Segment, first?: { res: GetResult; skip: number }): void {
+  private spawn(seg: Segment, first?: RangeAnswer): void {
     const id = this.nextWorker++
-    if (seg) seg.owner = id
+    seg.owner = id
     this.alive++
     void this.worker(id, seg, first)
       .catch((e: unknown) => this.setFatal(e))
@@ -744,18 +940,39 @@ export class HttpDownloadTask implements DownloadTask {
     return new Promise((resolve) => this.idleWaiters.push(resolve))
   }
 
-  private hasWork(): boolean {
-    const min = this.tuning.minPieceBytes
-    return this.segments.some((s) => s.pos <= s.end && (s.owner === undefined || s.end - s.pos + 1 >= 2 * min))
+  /**
+   * An idle connection asks for the upper half of the largest running segment. The server answers first,
+   * then the work is divided: a refusal changes nothing for the connection that is downloading it.
+   */
+  private async takeOver(id: number, signal: AbortSignal): Promise<{ seg: Segment; answer: RangeAnswer } | undefined> {
+    const split = this.closed ? undefined : proposeSplit(this.segments, id, this.tuning.minPieceBytes)
+    if (!split) return undefined
+    let refused = false
+    split.victim.splitting = true
+    this.takeOvers++
+    try {
+      const { res, skip } = await this.ask(split.at, split.end, signal)
+      const seg = commitSplit(this.segments, split, id, this.tuning.minPieceBytes, MAX_SKIP)
+      if (seg) return { seg, answer: { res, skip: skip + (seg.start - split.at) } }
+      discardBody(res.body)
+      return undefined
+    } catch (e) {
+      refused = isRefusal(e)
+      throw e
+    } finally {
+      split.victim.splitting = undefined
+      this.takeOvers--
+      for (const wake of this.waiting.splice(0)) wake(!refused)
+    }
   }
 
-  private ensureWorkers(): void {
-    if (this.phase?.signal.aborted) return
-    while (this.alive < this.target && this.hasWork()) {
-      const before = this.alive
-      this.spawn()
-      if (this.alive === before) break
-    }
+  /**
+   * An idle connection that finds every large piece being divided waits for the outcome: there may be more to divide
+   * then. False: there is nothing to wait for, or the server refused one connection, which counts for all that wait.
+   */
+  private lookAgain(): Promise<boolean> {
+    if (this.takeOvers === 0) return Promise.resolve(false)
+    return new Promise((resolve) => this.waiting.push(resolve))
   }
 
   private setFatal(e: unknown): void {
@@ -770,175 +987,196 @@ export class HttpDownloadTask implements DownloadTask {
     seg.pos = seg.written
   }
 
-  private async worker(id: number, seg: Segment | undefined, first?: { res: GetResult; skip: number }): Promise<void> {
+  /** One connection: takes a piece, brings it, takes the next one, until there is none or the server gives none. */
+  private async worker(id: number, seg: Segment | undefined, first?: RangeAnswer): Promise<void> {
     const signal = this.phase!.signal
-    let pre = first
-    let failures = 0
+    let answer = first
+    let trouble: Trouble = { failures: 0, refusals: 0 }
+    let begun = 0
     try {
       while (!signal.aborted) {
-        if (!seg) {
-          seg = takeWork(this.segments, id, this.tuning.minPieceBytes)
-          if (!seg) return
-        }
         try {
-          const got = await this.fetchSegment(seg, signal, pre)
-          pre = undefined
-          if (got > 0) failures = 0
-          if (seg.written > seg.end) {
-            seg.owner = undefined
-            seg = undefined
-            continue
+          seg ??= takeFree(this.segments, id)
+          if (!seg) {
+            const taken = await this.takeOver(id, signal)
+            if (taken) ({ seg, answer } = taken)
+            else if (await this.lookAgain()) continue
+            else return
           }
-          if (signal.aborted) return
-          if (got === 0) throw new EmptyResponse()
-          // Short response (server capped the range): just ask for the rest.
+          begun = seg.written
+          answer ??= await this.askFor(seg, signal)
+          const got = await this.pump(answer, seg, signal)
+          answer = undefined
+          if (got > 0) trouble = { failures: 0, refusals: 0 }
+          if (isComplete(seg)) {
+            this.release(seg)
+            seg = undefined
+            // The last byte is there: a connection that still waits for an answer has nothing to do any more.
+            if (this.segments.every(isComplete)) this.phase?.abort()
+          } else if (got === 0) throw new EmptyResponse()
+          // Else a short answer (the server caps ranges): the rest is asked for.
         } catch (e) {
-          if (pre) discardBody(pre.res.body)
-          pre = undefined
+          if (answer) discardBody(answer.res.body)
+          answer = undefined
           if (signal.aborted) return
-          if (e instanceof DiskError) {
-            this.setFatal(e)
-            return
-          }
-          if (e instanceof RemoteChanged) {
-            this.changed ??= e
-            this.phase?.abort()
-            return
-          }
-          if (e instanceof DirectRefused) {
-            this.log.info(`connection ${id}: ${e.message}`)
-            continue // same segment, original URL
-          }
-          const others = this.streams > 0
-          if (e instanceof RangeRefused) {
-            this.log.info(`connection ${id}: ${e.message}`)
-            this.release(seg)
-            seg = undefined
-            if (!others) this.rangeBroken = true
-            this.target = Math.max(1, Math.min(this.target, this.alive - 1))
-            return
-          }
-          const c = classifyError(e)
-          this.lastError = e
-          if (e instanceof HttpStatusError && FINAL_STATUS.has(e.status)) {
-            this.setFatal(e)
-            return
-          }
-          if (c.connectionLimit && others) {
-            // The server caps connections per client: keep fewer, never fail the download.
-            this.log.info(`connection ${id}: ${c.message} — continuing with fewer connections`)
-            this.release(seg)
-            seg = undefined
-            this.target = Math.max(1, Math.min(this.target, this.alive - 1))
-            // What the host demonstrably served at once — not `target`: a quick re-request can
-            // be refused while the server still counts our previous response, which says
-            // nothing about its cap.
-            this.recordHostCap(this.peakStreams || 1)
-            return
-          }
-          if (!c.retryable) {
-            this.release(seg)
-            seg = undefined
-            if (others) return
-            if (e instanceof HttpStatusError && RANGE_REFUSAL_STATUS.has(e.status) && this.received > 0) {
-              this.rangeBroken = true
-              return
-            }
-            this.setFatal(e)
-            return
-          }
-          if (failures >= this.tuning.retryDelaysMs.length) {
-            this.log.warn(`connection ${id}: giving up after ${failures} retries (${c.message})`)
-            this.release(seg)
-            seg = undefined
-            return
-          }
-          const long = this.longWait(c, e)
-          if (long) {
-            this.release(seg)
-            seg = undefined
-            if (!others) this.setFatal(long)
-            return
-          }
-          const wait = this.backoff(failures, c.retryAfterMs)
-          failures++
-          this.log.info(`connection ${id}: ${c.message}; retry ${failures} in ${wait} ms`)
-          // Let others pick the segment up while we wait.
+          if (seg && seg.written - begun >= GOOD_RUN) trouble = { failures: 0, refusals: 0 }
+          // The others may take the piece meanwhile.
           this.release(seg)
           seg = undefined
+          const wait = this.afterFailure(id, e, trouble)
+          if (wait === undefined) return
           await this.sleep(wait, signal)
         }
       }
     } finally {
-      if (pre) discardBody(pre.res.body)
+      if (answer) discardBody(answer.res.body)
       this.release(seg)
     }
   }
 
-  /** Validates a ranged response for `seg`; returns how many leading bytes to skip. */
-  private checkRange(res: GetResult, seg: Segment): number {
+  /**
+   * What a connection does after a request that brought no bytes, or that broke: it waits so many ms and goes on, or
+   * it ends (undefined), and the download with it when the file cannot be had at all. While another connection
+   * streams the file is there: the server just gives no further one now, which is never a failed download.
+   */
+  private afterFailure(id: number, e: unknown, t: Trouble): number | undefined {
+    if (e instanceof DiskError || e instanceof RemoteChanged) {
+      this.setFatal(e)
+      return undefined
+    }
+    const c = classifyError(e)
+    const say = (what: string): void => this.log.info(`connection ${id}: ${c.message}; ${what}`)
+    const noRange = e instanceof RangeRefused || (e instanceof HttpStatusError && !e.refusal && RANGE_REFUSAL_STATUS.has(e.status))
+    if (!(e instanceof RangeRefused)) this.lastError = e
+    if (this.streams > 0 && isRefusal(e)) {
+      say('fewer connections')
+      // The cap is what the host served at once: a quick re-request can be refused while the server still counts
+      // our previous answer.
+      if (c.connectionLimit) this.recordHostCap(this.peakStreams)
+      // Used up, run out, or leading to a page: it is not asked for halves any more.
+      else if (!noRange) this.closed = true
+      return undefined
+    }
+    // Refused where it worked a moment ago: by a server that still counts the connection that just ended, or by one of
+    // several that knows no ranges. Once more; then the whole file is asked for.
+    const doubtful = noRange || (e instanceof PageInstead && e.code === 'not-a-file')
+    const again = doubtful ? this.ranged && ++t.refusals === 1 : c.retryable
+    const long = again ? this.longWait(c, e) : undefined
+    if (noRange && !again) this.rangeBroken = true
+    else if (!again || (long && this.streams === 0)) this.setFatal(long ?? e)
+    else if (long || t.failures >= this.tuning.retryDelaysMs.length) this.log.warn(`connection ${id}: giving up after ${t.failures} retries (${c.message})`)
+    else {
+      const wait = this.backoff(t.failures++, c.retryAfterMs)
+      say(`retry ${t.failures} in ${wait} ms`)
+      return wait
+    }
+    return undefined
+  }
+
+  /** True when both validators the server gave say that this is another file than the one begun. */
+  private otherFile(res: GetResult): boolean {
+    const etag = strongEtag(header(res.headers, 'etag'))
+    const mine = strongEtag(this.etag)
+    const date = header(res.headers, 'last-modified')
+    // Servers behind one address may spell the ETag of the same file differently: the date has to differ too.
+    return !!etag && !!mine && etag !== mine && !!date && !!this.lastModified && date !== this.lastModified
+  }
+
+  /** Checks the answer to a request for the bytes from `from` on; returns how many of its first bytes to skip. */
+  private async checkRange(res: GetResult, from: number): Promise<number> {
     const s = res.statusCode
+    if (s !== 416) await this.fileOrThrow(res, false)
+    const no = (e: Error): never => {
+      discardBody(res.body)
+      throw e
+    }
+    // Not out of our file. While another connection brings that, a page in place of one more (asked for its middle:
+    // 416, or another size) is no reason to start over.
+    const notOurs = (detail: string): never =>
+      no(this.streams > 0 && (s === 416 || typedAsPage(res.headers, this.expectedExts())) ? new RangeRefused(detail) : new RemoteChanged(detail))
+    if (s === 416) return notOurs('range not satisfiable')
+    if (this.otherFile(res)) return notOurs('ETag and date differ')
+    const len = parseContentLength(header(res.headers, 'content-length'))
     if (s === 206) {
-      const cr = parseContentRange(header(res.headers, 'content-range'))
-      if (!cr || cr.start < 0 || cr.start > seg.pos || seg.pos - cr.start > MAX_SKIP) {
-        discardBody(res.body)
-        throw new RangeRefused(`asked for ${seg.pos}-, got ${header(res.headers, 'content-range') ?? 'no Content-Range'}`)
-      }
-      if (this.size !== undefined && cr.total !== undefined && cr.total !== this.size) {
-        discardBody(res.body)
-        throw new RemoteChanged(`size ${this.size} → ${cr.total}`)
-      }
-      return seg.pos - cr.start
+      const range = header(res.headers, 'content-range')
+      const total = parseContentRange(range)?.total
+      const skip = bytesBefore(res.headers, from, MAX_SKIP)
+      if (skip === undefined) return no(new RangeRefused(`asked for ${from}-, got ${range ?? 'no Content-Range'} in ${len ?? 'an unknown number of'} bytes`))
+      if (total !== undefined && total !== this.size) return notOurs(`size ${this.size} → ${total}`)
+      return skip
     }
-    if (s === 200) {
-      const len = parseContentLength(header(res.headers, 'content-length'))
-      if (this.size !== undefined && len !== undefined && len !== this.size) {
-        // Not reusable: the phase abort that follows tears this response down.
-        discardBody(res.body)
-        throw new RemoteChanged(`size ${this.size} → ${len}`)
-      }
-      if (seg.pos <= MAX_SKIP) return seg.pos
-      discardBody(res.body)
-      throw new RangeRefused('answered 200 with the whole file')
-    }
-    if (s === 416) {
-      discardBody(res.body)
-      throw new RemoteChanged('range not satisfiable')
-    }
-    discardBody(res.body)
-    throw new HttpStatusError(s, parseRetryAfter(header(res.headers, 'retry-after')))
+    // The whole file from its beginning. Another length alone does not prove another file: a server that gives no
+    // second connection may answer with a few words of text. If the file did change, the fresh start finds out.
+    if (from <= MAX_SKIP && len === this.size) return from
+    return no(new RangeRefused(len === this.size ? 'the whole file came' : `answered ${s} with ${len ?? 'an unknown number of'} bytes`))
   }
 
-  private async fetchSegment(seg: Segment, signal: AbortSignal, pre?: { res: GetResult; skip: number }): Promise<number> {
-    let res: GetResult
-    let skip: number
-    if (pre) {
-      res = pre.res
-      skip = pre.skip
-    } else {
-      const viaDirect = this.directUrl
-      res = await this.request(`bytes=${seg.pos}-${seg.end}`, signal, undefined, true)
+  /** Asks for a byte range and checks the answer. */
+  private async ask(from: number, end: number, signal: AbortSignal): Promise<RangeAnswer> {
+    for (;;) {
+      const direct = this.direct
+      const res = await this.request(`bytes=${from}-${end}`, signal, undefined, direct)
       try {
-        skip = this.checkRange(res, seg)
+        const skip = await this.checkRange(res, from)
+        if (res.statusCode === 206) this.ranged = true
+        return { res, skip }
       } catch (e) {
-        // Signed redirect targets expire: go back to the original URL (which redirects again).
-        // Only after a real redirect (else it is the same request twice), and not for 429: a
-        // rate limit is no expired link, and knocking twice is what gets an IP banned.
-        if (viaDirect && viaDirect !== this.url && e instanceof HttpStatusError && e.status >= 400 && e.status < 500 && e.status !== 429) {
-          if (this.directUrl === viaDirect) this.directUrl = undefined
-          throw new DirectRefused(e.status)
+        // The signed address a link led to runs out: the link itself leads to a new one. Not after a 429: that is
+        // no expired address, and knocking twice is what gets an IP banned.
+        const gone = e instanceof PageInstead || (e instanceof HttpStatusError && e.status >= 400 && e.status < 500 && e.status !== 429)
+        if (!direct || !gone) throw e
+        if (this.direct === direct) {
+          this.log.info(`the address the link led to gives no more (${classifyError(e).message}); asking the link`)
+          this.direct = undefined
         }
-        throw e
       }
     }
-    return this.pump(res, seg, signal, skip)
   }
 
-  /** Streams a response body into `seg` with positional writes; stops at the (moving) segment end. */
-  private async pump(res: GetResult, seg: Segment, signal: AbortSignal, skip: number): Promise<number> {
+  /** Asks for the rest of a piece. A stream that comes to its beginning meanwhile reads on into it (joinNext). */
+  private async askFor(seg: Segment, signal: AbortSignal): Promise<RangeAnswer> {
+    seg.asked = true
+    try {
+      return await this.ask(seg.pos - (seg.verify ?? 0), seg.end, signal)
+    } finally {
+      seg.asked = undefined
+    }
+  }
+
+  /** Last byte the answer brings. */
+  private coverOf(res: GetResult): number {
+    const cr = res.statusCode === 206 ? parseContentRange(header(res.headers, 'content-range')) : undefined
+    return cr ? cr.end : (this.size ?? 0) - 1
+  }
+
+  /** The bytes before a resume point, fetched again: they must be the ones in the file. */
+  private async compare(again: Buffer, at: number): Promise<void> {
+    const have = Buffer.allocUnsafe(again.length)
+    let off = 0
+    while (off < have.length) {
+      let n: number
+      try {
+        n = (await this.fh!.read(have, off, have.length - off, at + off)).bytesRead
+      } catch (e) {
+        throw new DiskError(fsError(e, 'reading the partial file'))
+      }
+      if (n === 0) break
+      off += n
+    }
+    if (off < have.length || !have.equals(again)) throw new RemoteChanged('the bytes before the resume point are not the same')
+  }
+
+  /** Streams an answer into `seg` with positional writes, to the (moving) end of that and on into what nobody brings. */
+  private async pump(answer: RangeAnswer, seg: Segment, signal: AbortSignal): Promise<number> {
+    const { res } = answer
+    const cover = this.coverOf(res)
+    const through = (): boolean => seg.pos > seg.end && !joinNext(this.segments, seg, cover)
+    let skip = answer.skip
+    let check = seg.verify ?? 0
     let got = 0
     const kill = (): void => discardBody(res.body)
     signal.addEventListener('abort', kill, { once: true })
+    this.rangeBroken = false
     this.streams++
     this.peakStreams = Math.max(this.peakStreams, this.streams)
     if (this.recordedCap !== undefined && this.streams > this.recordedCap) this.recordHostCap(this.streams)
@@ -953,18 +1191,28 @@ export class HttpDownloadTask implements DownloadTask {
           buf = buf.subarray(skip)
           skip = 0
         }
-        if (seg.end - seg.pos + 1 <= 0) break
-        await this.ctx.limiter.take(Math.min(buf.length, seg.end - seg.pos + 1), signal)
-        // Another connection may have taken over our tail while we waited.
-        const room = seg.end - seg.pos + 1
-        if (room <= 0) break
-        const n = Math.min(buf.length, room)
-        const at = seg.pos
-        seg.pos += n
-        await this.writeAt(buf, n, at)
-        seg.written = at + n
-        got += n
-        this.onBytes(n)
+        if (check > 0) {
+          const n = Math.min(check, buf.length)
+          await this.compare(buf.subarray(0, n), seg.pos - check)
+          check -= n
+          if (check === 0) seg.verify = undefined
+          buf = buf.subarray(n)
+        }
+        while (buf.length > 0 && !through()) {
+          await this.ctx.limiter.take(Math.min(buf.length, remaining(seg)), signal)
+          // Another connection may have taken over our tail while we waited.
+          const n = Math.min(buf.length, remaining(seg))
+          if (n === 0) continue
+          const at = seg.pos
+          seg.pos += n
+          await this.writeAt(buf, n, at)
+          seg.written = at + n
+          got += n
+          this.onBytes(n)
+          buf = buf.subarray(n)
+        }
+        // Enough, though the answer goes on. (One that ends here is read to its end: the connection is used again.)
+        if (seg.pos > seg.end && (buf.length > 0 || seg.end < cover) && through()) break
       }
     } finally {
       this.streams--
@@ -996,19 +1244,15 @@ export class HttpDownloadTask implements DownloadTask {
     let res = first
     for (let failures = 0; ; ) {
       try {
-        if (!res) {
-          res = await this.request(undefined, signal)
-          if (res.statusCode < 200 || res.statusCode >= 300) {
-            discardBody(res.body)
-            throw new HttpStatusError(res.statusCode, parseRetryAfter(header(res.headers, 'retry-after')))
-          }
-        }
-        const expected = parseContentLength(header(res.headers, 'content-length'))
-        if (this.singleWritten > 0 || this.received > 0) {
-          await this.fh!.truncate(0).catch((e: unknown) => {
-            throw new DiskError(fsError(e, 'resetting the file'))
-          })
-        }
+        res ??= await this.fileOrThrow(await this.request(undefined, signal), true)
+        // Only now that the whole file comes do the ranges that are there lose their worth.
+        await this.forgetClaims()
+        this.mode = 'single'
+        const expected = parseContentRange(header(res.headers, 'content-range'))?.total ?? parseContentLength(header(res.headers, 'content-length'))
+        // Of an earlier run or attempt: the size a file of ranges has from the start, or what came before it broke.
+        await this.fh!.truncate(0).catch((e: unknown) => {
+          throw new DiskError(fsError(e, 'resetting the file'))
+        })
         this.singleWritten = 0
         const current = res
         res = undefined
@@ -1061,6 +1305,25 @@ export class HttpDownloadTask implements DownloadTask {
   /* Finish                                                                               */
   /* ---------------------------------------------------------------------------------- */
 
+  /** The finished file is on the disk before it gets its name: a flush the device refuses is no finished file. */
+  private async flushWhole(fh: FileHandle): Promise<void> {
+    try {
+      await fh.datasync()
+    } catch (e) {
+      const code = fsCode(e)
+      if (code === 'ENOSPC' || code === 'EDQUOT' || code === 'EIO') throw new DiskError(fsError(e, 'saving the file'))
+      this.log.debug(`this drive cannot flush files (${code})`)
+    }
+  }
+
+  /** A small "file" that is a web page in truth: a login or check page that came under the type of a video or an archive. */
+  private async isPage(fh: FileHandle, size: number): Promise<boolean> {
+    if (size === 0 || size > SMALL_FILE || !BINARY_EXT.test(splitExt(basename(this.finalPath))[1])) return false
+    const head = Buffer.alloc(Math.min(1024, size))
+    const { bytesRead } = await fh.read(head, 0, head.length, 0)
+    return sniffBody(head.subarray(0, bytesRead)) === 'html'
+  }
+
   private async finalize(): Promise<TaskResult> {
     this.finalizing = true
     this.clearTimers()
@@ -1071,9 +1334,23 @@ export class HttpDownloadTask implements DownloadTask {
     const actual = (await fh.stat()).size
     if (this.size !== undefined && actual !== this.size)
       throw new EngineError('network', `Size mismatch: expected ${this.size} bytes, got ${actual}`)
-    await fh.datasync().catch(noop)
+    const page = await this.isPage(fh, actual)
+    if (!page) {
+      await this.flushWhole(fh)
+      // Should the rename fail (or the power), the next run only has to give the file its name.
+      if (this.mode === 'multi') this.emitState()
+    }
     await fh.close()
     this.fh = undefined
+    this.closeFlushHandle()
+    if (page) {
+      await removeFile(this.partPath)
+      // The name is free again: the next download that gets it has nothing to do with this one.
+      this.partPath = this.finalPath = ''
+      this.cb.onEngineState({})
+      throw new EngineError('not-a-file', REFUSAL_MESSAGE['not-a-file'])
+    }
+    if (this.sparse && !(await clearSparse(this.partPath))) this.log.debug('the finished file stays marked as sparse')
 
     let target = this.finalPath
     if (await exists(target)) {
@@ -1138,6 +1415,7 @@ export class HttpDownloadTask implements DownloadTask {
     this.lastProgressAt = now
     const downloaded = this.downloadedNow()
     const p: DownloadProgress = { downloadedBytes: downloaded, stage: 'file', connections: this.streams }
+    if (this.restarted) p.restarted = true
     if (this.size !== undefined) {
       p.totalBytes = this.size
       p.percent = this.size > 0 ? Math.min(100, (downloaded / this.size) * 100) : 100
@@ -1161,7 +1439,8 @@ export class HttpDownloadTask implements DownloadTask {
       engine: 'http',
       v: 1,
       url: this.url,
-      finalUrl: this.finalUrl,
+      // Only for the Mark of the Web and the host's connection cap: a signed address is nothing to keep.
+      finalUrl: withoutQuery(this.finalUrl),
       partPath: this.partPath,
       finalPath: this.finalPath,
       size: this.size,
@@ -1169,13 +1448,20 @@ export class HttpDownloadTask implements DownloadTask {
       lastModified: this.lastModified,
       resumable,
       segments: resumable ? pendingRanges(this.segments) : [],
-      downloaded: resumable ? confirmedBytes(this.segments, this.size!) : 0
+      downloaded: resumable ? confirmedBytes(this.segments, this.size!) : 0,
+      // While a resumed state is still being compared it vouches for nothing.
+      ...(resumable && !this.segments.some((s) => s.verify) ? { durable: true as const } : {}),
+      ...(this.sparse ? { sparse: true as const } : {}),
+      ...(this.since ? { since: this.since } : {})
     }
   }
 
-  private emitState(): void {
-    const s = this.snapshotState()
+  /** Hands a state out. Its claims must be on the disk (or none): only checkpoints and fresh starts call it. */
+  private emitState(s: HttpState | undefined = this.snapshotState(), flushed = true): void {
     if (!s) return
+    if (!flushed) s = { ...s, durable: undefined }
+    this.claimed = s.resumable ? s.downloaded : 0
+    this.claimedSafely = s.durable === true || this.claimed === 0 || !flushed
     try {
       this.cb.onEngineState(JSON.parse(JSON.stringify(s)) as Record<string, unknown>)
     } catch (e) {
@@ -1183,19 +1469,61 @@ export class HttpDownloadTask implements DownloadTask {
     }
   }
 
-  private startStateTimer(): void {
-    if (this.stateTimer) return
-    this.stateTimer = setInterval(() => this.emitState(), this.tuning.stateIntervalMs)
-    this.stateTimer.unref?.()
+  /** At the end of a run: a state for a download that has no byte-wise resume (the names are still worth keeping). */
+  private emitUnclaimed(): void {
+    if (this.mode !== 'multi') this.emitState()
   }
 
-  private stopStateTimer(): void {
-    if (this.stateTimer) clearInterval(this.stateTimer)
-    this.stateTimer = undefined
+  /**
+   * The .part is about to be emptied: first the saved state stops claiming what is in it, and that is
+   * on the disk too. Else a power cut right after would leave a state that calls the new file's holes finished.
+   */
+  private async forgetClaims(): Promise<void> {
+    this.stopCheckpoints()
+    if (this.claimed === 0) return
+    const s = this.snapshotState()
+    if (!s) return
+    this.emitState({ ...s, resumable: false, segments: [], downloaded: 0 })
+    if (this.cb.saveNow) await within(this.cb.saveNow(), 5000)
+  }
+
+  /** Flushes on a handle of its own (see checkpoint.ts), opened for the first checkpoint: most downloads end before it. */
+  private async flushPart(): Promise<void> {
+    this.flushFh ??= open(this.partPath, 'r+').catch(() => undefined)
+    await ((await this.flushFh) ?? this.fh)?.datasync()
+  }
+
+  private startCheckpoints(): void {
+    this.stopCheckpoints()
+    this.checkpointer = new Checkpointer<HttpState>({
+      take: () => {
+        const s = this.snapshotState()
+        return s && s.resumable && (s.downloaded !== this.claimed || (s.durable && !this.claimedSafely)) ? s : undefined
+      },
+      flush: () => this.flushPart(),
+      emit: (s, flushed) => this.emitState(s, flushed),
+      fail: (e) => this.setFatal(new DiskError(fsError(e, 'saving the file'))),
+      log: this.log,
+      minMs: this.tuning.stateIntervalMs,
+      maxMs: this.tuning.stateMaxIntervalMs,
+      busyShare: this.tuning.flushShare
+    })
+    this.checkpointer.start()
+  }
+
+  private stopCheckpoints(): void {
+    this.checkpointer?.stop()
+    this.checkpointer = undefined
+  }
+
+  /** It may just be opened, or a flush may still run on it: closing waits for that by itself, and nobody has to wait for the closing. */
+  private closeFlushHandle(): void {
+    void this.flushFh?.then((fh) => fh?.close()).catch(noop)
+    this.flushFh = undefined
   }
 
   private clearTimers(): void {
-    this.stopStateTimer()
+    this.stopCheckpoints()
     if (this.progressTimer) clearInterval(this.progressTimer)
     this.progressTimer = undefined
   }

@@ -103,7 +103,7 @@ export function PasteBar(): ReactElement {
         className={cn(
           'relative flex h-[58px] items-center gap-3 rounded-[18px] pl-4 pr-2 transition-[box-shadow,border-color,background-color] duration-200',
           focused
-            ? 'ring-brand-gradient shadow-glow'
+            ? 'brand-frame shadow-glow'
             : 'border-[1.5px] border-line bg-card shadow-card hover:border-line-strong light:border-line-strong'
         )}
         onClick={() => inputRef.current?.focus()}

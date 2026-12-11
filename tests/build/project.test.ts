@@ -4,18 +4,23 @@
  * and the one address of the source code. That address is a placeholder until the GitHub account is
  * known (https://github.com/OWNER/yakala): replacing it everywhere at once must leave no other address.
  */
+import { createPublicKey } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
 import { SHORTCUT_NAME } from '../../src/main/core/shortcuts'
+import { keyId, type TrustedKey } from '../../src/main/update/manifest'
 import { APP_ID, COPYRIGHT, SOURCE_PUBLISHED, SOURCE_URL } from '../../src/shared/constants'
 // @ts-expect-error no type declarations
 import { projectRepository } from '../../scripts/collect-licenses.mjs'
+// @ts-expect-error no type declarations
+import { HOME_URL } from '../../mcp/yakala-mcp.mjs'
 
 const root = resolve(__dirname, '..', '..')
 const read = (...p: string[]): string => readFileSync(join(root, ...p), 'utf8')
 const pkg = JSON.parse(read('package.json')) as {
+  version: string
   author: string
   license: string
   private: boolean
@@ -77,16 +82,52 @@ describe('authors, licence and publishing', () => {
   })
 })
 
+describe('updates (src/main/update)', () => {
+  it('update-keys.json holds public Ed25519 keys under their own ids: one for releases, one as backup', () => {
+    const file = read('update-keys.json')
+    expect(file).not.toMatch(/PRIVATE/)
+    const { keys } = JSON.parse(file) as { keys: (TrustedKey & { use: string })[] }
+    for (const k of keys) {
+      const spki = Buffer.from(k.publicKey, 'base64')
+      expect(keyId(spki)).toBe(k.id)
+      expect(createPublicKey({ key: spki, format: 'der', type: 'spki' }).asymmetricKeyType).toBe('ed25519')
+    }
+    // Empty until the owner has made them (`npm run update:key`); scripts/dist.mjs makes no release before that.
+    if (keys.length) expect(keys.map((k) => k.use)).toEqual(['release', 'backup'])
+  })
+
+  it('release-notes.json is about this version, in both languages and short', () => {
+    const notes = JSON.parse(read('release-notes.json')) as { version: string; date: string; windows: string; from?: string; tr: string[]; en: string[] }
+    expect(notes.version).toBe(pkg.version)
+    expect(notes.date).toMatch(/^\d{4}-\d\d-\d\d$/)
+    expect(notes.windows).toMatch(/^10\.0\.\d+$/)
+    expect(notes.tr).toHaveLength(notes.en.length)
+    for (const list of [notes.tr, notes.en]) {
+      expect(list.length).toBeGreaterThan(0)
+      expect(list.length).toBeLessThanOrEqual(12)
+      for (const n of list) expect(n.trim().length, n).toBeGreaterThan(0)
+      for (const n of list) expect(n.length, n).toBeLessThanOrEqual(300)
+    }
+  })
+
+  it('private keys stay out of the repository', () => {
+    const ignored = read('.gitignore').split(/\r?\n/)
+    expect(ignored.some((l) => /^\/?keys\/?$/.test(l))).toBe(true)
+    expect(ignored).toContain('*.pem')
+  })
+})
+
 describe('the address of the source code', () => {
   /** The extension's copy: extension/lib/project.js is a classic script, so it is read as text. */
   const extensionUrl = /\bSOURCE_URL = '([^']+)'/.exec(read('extension', 'lib', 'project.js'))?.[1]
 
-  it('is one address in package.json, constants.ts, the extension and the licence notes', () => {
+  it('is one address in package.json, constants.ts, the extension, the MCP bridge and the licence notes', () => {
     expect(SOURCE_URL).toMatch(/^https:\/\/github\.com\/[\w.-]+\/yakala$/)
     expect(pkg.homepage).toBe(`${SOURCE_URL}#readme`)
     expect(pkg.repository).toEqual({ type: 'git', url: `git+${SOURCE_URL}.git` })
     expect(pkg.bugs.url).toBe(`${SOURCE_URL}/issues`)
     expect(extensionUrl).toBe(SOURCE_URL)
+    expect(HOME_URL).toBe(SOURCE_URL)
     // README.txt, KAYNAK-KODU.txt and KURULUM.txt take it from package.json.
     expect(projectRepository(pkg)).toBe(SOURCE_URL)
   })
@@ -100,9 +141,17 @@ describe('the address of the source code', () => {
       'scripts/make-packages.mjs',
       'scripts/paket/KURULUM.txt',
       'README.md',
+      'README.en.md',
       'GELISTIRME.md',
       'CONTRIBUTING.md',
-      'SECURITY.md'
+      'SECURITY.md',
+      'docs/specs/site.md',
+      'mcp/yakala-mcp.mjs',
+      'site/page.mjs',
+      'site/text/tr.mjs',
+      'site/text/en.mjs',
+      '.github/ISSUE_TEMPLATE/config.yml',
+      '.github/workflows/site.yml'
     ]
     for (const f of files) {
       for (const m of read(f).matchAll(/https:\/\/github\.com\/([\w.-]+)\/yakala\b/gi)) expect(m[0], f).toBe(SOURCE_URL)

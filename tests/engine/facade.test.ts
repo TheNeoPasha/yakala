@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DownloadItem, EngineStatus } from '../../src/shared/types'
-import type { DownloadTask, HttpEngine } from '../../src/main/contracts'
+import type { DownloadTask, HttpEngine, HttpProbeResult } from '../../src/main/contracts'
 import type { Binaries } from '../../src/main/engine/binaries'
 import { createEngineWith, orderCandidates } from '../../src/main/engine/ytdlp/facade'
 import { fakeHttpEngine, fakeLimiter, mediaItem, recorder, settings, testLog } from './helpers/engine'
@@ -74,6 +74,30 @@ describe('probe routing', () => {
     expect(await e.probe({ url: 'https://cdn.example.com/live/master.m3u8' }, S)).toMatchObject({ type: 'error', error: { code: 'engine-missing' } })
     expect(await e.probe({ url: 'https://news.example.com/article.html' }, S)).toMatchObject({ type: 'error', error: { code: 'engine-missing' } })
     expect(http.probes).toEqual(['https://cdn.example.com/live/master.m3u8', 'https://news.example.com/article.html'])
+  })
+
+  describe('why a link is no file', () => {
+    /** An HTTP engine whose probe answers this. */
+    const answering = (over: Partial<HttpProbeResult>): HttpEngine => ({ ...fakeHttpEngine(), probe: async (url) => ({ status: 403, finalUrl: url, isFile: false, isHtml: false, ...over }) })
+    const url = 'https://files.example.com/get/film.mp4'
+    const code = async (over: Partial<HttpProbeResult>, force?: 'file'): Promise<string | undefined> => {
+      const r = await engineWith(answering(over)).probe({ url, ...(force ? { force } : {}) }, S)
+      return r.type === 'error' ? r.error.code : r.type
+    }
+    it('an expired link is answered at once, without yt-dlp', async () => {
+      // (There is no yt-dlp in this test: asked, it would say engine-missing.)
+      expect(await code({ refusal: 'link-expired' })).toBe('link-expired')
+      expect(await code({ refusal: 'link-expired' }, 'file')).toBe('link-expired')
+    })
+    it('a browser check: yt-dlp may still get past it', async () => {
+      expect(await code({ refusal: 'browser-check' })).toBe('engine-missing')
+      expect(await code({ refusal: 'browser-check' }, 'file')).toBe('browser-check')
+    })
+    it('asked for a file: what the status says, not always "not found"; a page is no file', async () => {
+      expect([await code({ status: 404 }, 'file'), await code({ status: 403 }, 'file'), await code({ status: 429 }, 'file'), await code({ status: 503 }, 'file')]).toEqual(['not-found', 'login-required', 'rate-limited', 'network'])
+      expect(await code({ status: 200, isHtml: true }, 'file')).toBe('not-a-file')
+      expect(await code({ status: 200, manifest: 'hls' }, 'file')).toBe('unsupported')
+    })
   })
 
   it('without an HTTP engine everything still goes through yt-dlp', async () => {

@@ -6,8 +6,8 @@
  * each under its own base name and creates no folder at all; unzipTree (for yt-dlp's one-folder
  * build) keeps the archive's folders, but every name in a path must be a plain safe one. No link is
  * ever made, so an archive cannot place anything outside the destination. General-purpose
- * extractors that recreate link entries can be led outside it (extract-zip <= 2.0.1:
- * GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3), which is why this one does not use them.
+ * extractors that recreate link entries have been led outside it, which is why this one does not
+ * use them.
  */
 import { createWriteStream } from 'node:fs'
 import { mkdir } from 'node:fs/promises'

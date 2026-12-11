@@ -78,6 +78,9 @@ export function updateUrlOf(pkg) {
   return repo ? `${repo.replace('https://github.com/', 'https://raw.githubusercontent.com/')}/${UPDATES_BRANCH}/${UPDATES_FILE}` : null
 }
 
+/** What Chromium starts as the background: a new file name with every version (the file itself says why). */
+export const chromeBackground = (version) => `background-${version}.js`
+
 /**
  * The Firefox manifest for extension/manifest.json; throws when that one is not what it should be.
  * `updateUrl`: where the installed add-on looks for new versions (updateUrlOf), if anywhere.
@@ -87,8 +90,9 @@ export function firefoxManifest(chrome, { updateUrl = null } = {}) {
   for (const k of REQUIRED) if (!(k in chrome)) throw new Error(`extension/manifest.json: "${k}" is missing`)
   if (chrome.manifest_version !== 3) throw new Error('extension/manifest.json: manifest_version 3 expected')
   for (const k of FIREFOX_ONLY) if (k in chrome) throw new Error(`extension/manifest.json: "${k}" belongs in the generated Firefox manifest only`)
-  if (!chrome.background || chrome.background.service_worker !== 'background.js' || 'scripts' in chrome.background) {
-    throw new Error('extension/manifest.json: background must be { service_worker: "background.js" } (Chromium before 121 refuses background.scripts)')
+  const background = chromeBackground(chrome.version)
+  if (!chrome.background || chrome.background.service_worker !== background || 'scripts' in chrome.background) {
+    throw new Error(`extension/manifest.json: background must be { service_worker: "${background}" }, and the file has to be called so: with every version a new name (Chromium before 121 refuses background.scripts)`)
   }
   if (typeof chrome.key !== 'string' || !chrome.key) throw new Error('extension/manifest.json: the "key" that pins the extension id is missing')
   if (updateUrl !== null && !/^https:\/\/\S+$/.test(String(updateUrl))) throw new Error(`update_url must be an https address: ${updateUrl}`)
@@ -190,6 +194,7 @@ export function buildFirefox({ root = ROOT, out = join(root, 'build', 'firefox')
   rmSync(out, { recursive: true, force: true })
   mkdirSync(srcDir, { recursive: true })
   cpSync(extDir, srcDir, { recursive: true })
+  rmSync(join(srcDir, chromeBackground(manifest.version)))
   writeFileSync(join(srcDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
   const files = listFiles(srcDir)
   const xpi = join(out, `yakala-firefox-${manifest.version}.xpi`)

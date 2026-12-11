@@ -1,7 +1,7 @@
 /**
- * Browser cookies → a short-lived Netscape cookies.txt for one yt-dlp process.
+ * Browser cookies → a short-lived Netscape cookies.txt for yt-dlp.
  * The file lives in the engine temp dir, is created with an unguessable name, and is deleted as
- * soon as the process exits (also on error / kill), at a Windows session end even while it runs
+ * soon as the probe, or the download with all its runs, is over (also on error / kill), at a Windows session end even while it runs
  * (deleteCookieFilesSync), and what a crash left at the next start. Cookie values are never logged.
  */
 import { randomBytes } from 'node:crypto'

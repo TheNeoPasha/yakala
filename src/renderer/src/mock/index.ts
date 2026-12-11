@@ -15,11 +15,15 @@
  *                         not found / development run / every change fails with the app's reason / the
  *                         same, connected / no AI app found / Cursor's settings unreadable / Cursor
  *                         connected while it ran / Claude Desktop open (see MockAi in api.ts)
+ *   ?update=offer|downloading|verifying|waiting|countdown|installing|news|windows|by-hand|off or a
+ *                         problem's code: Yakala's own updates (mock/update.ts)
  *   ?claude=…             the same as ?ai=… (the parameter's name before the AI connection was general)
  */
 import { EXTENSIONS_PAGE } from '../../../shared/constants'
 import type { BrowserInfo, EngineStatus, Lang, ThemePref, YakalaAPI } from '../../../shared/types'
-import { createMockApi, MOCK_AI_MODES, type MockAi, type MockControl, type MockScenario } from './api'
+import { createMockApi, MOCK_AI_MODES, type MockAi, type MockControl } from './api'
+import { demoActions, demoRelease, showcaseProbe, showcaseSeeds } from './showcase'
+import { isMockUpdate } from './update'
 
 declare global {
   interface Window {
@@ -27,11 +31,18 @@ declare global {
   }
 }
 
+/** What a link to the public demo may choose: the language and the look. The other two are for the pictures (scripts/site-pictures.mjs). */
+const DEMO_PARAMETERS = ['lang', 'theme', 'freeze', 'latency']
+
 const isBrowserId = (v: string | null): v is BrowserInfo['id'] => !!v && Object.hasOwn(EXTENSIONS_PAGE, v)
 const isAiMode = (v: string | null): v is MockAi => !!v && (MOCK_AI_MODES as readonly string[]).includes(v)
 
 export function installMock(): void {
-  const p = new URLSearchParams(window.location.search)
+  // The site's demo and the pictures: made-up rows and answers in the window's language (showcase.ts).
+  // scripts/build-site.mjs puts <meta name="yakala-demo" content="<version>"> into the demo page.
+  const demo = document.querySelector<HTMLMetaElement>('meta[name="yakala-demo"]')?.content
+  const given = new URLSearchParams(window.location.search)
+  const p = demo ? new URLSearchParams([...given].filter(([name]) => DEMO_PARAMETERS.includes(name))) : given
   const theme = p.get('theme') as ThemePref | null
   const lang = p.get('lang') as Lang | null
   const ext = p.get('ext')
@@ -41,18 +52,25 @@ export function installMock(): void {
   const extOpen = p.get('extopen')
   const firefox = p.get('firefox')
   const ai = p.get('ai') ?? p.get('claude')
+  const update = p.get('update')
+
+  const showcase = !!demo || p.get('scenario') === 'showcase'
+  let language: Lang = lang === 'en' ? 'en' : 'tr'
 
   const { api, control } = createMockApi({
-    scenario: (p.get('scenario') as MockScenario | null) ?? 'demo',
+    scenario: p.get('scenario') === 'empty' ? 'empty' : 'demo',
+    ...(showcase ? { seeds: showcaseSeeds, probe: showcaseProbe(() => language) } : {}),
+    ...(demo ? { release: demoRelease(demo) } : {}),
     onboarded: p.get('onboarding') !== '1',
     extensionConnected: ext === 'connected',
-    autoConnectExtension: ext !== 'never',
+    autoConnectExtension: !demo && ext !== 'never',
     defaultBrowser: isBrowserId(defaultBrowser) ? defaultBrowser : undefined,
     extensionsPage: extOpen === 'fail' || extOpen === 'nocopy' ? extOpen : undefined,
     firefox: firefox === 'shipped' || firefox === 'coming' ? firefox : undefined,
     ai: isAiMode(ai) ? ai : undefined,
+    update: isMockUpdate(update) ? update : undefined,
     engineState: engine && ['checking', 'installing', 'updating', 'ready', 'error'].includes(engine) ? engine : undefined,
-    clipboardDemoMs: p.get('clipboard') === '0' ? null : 4000,
+    clipboardDemoMs: demo || p.get('clipboard') === '0' ? null : 4000,
     latencyMs: Number.isFinite(latency) && latency > 0 ? latency : undefined,
     settings: {
       ...(theme && ['system', 'dark', 'light'].includes(theme) ? { theme } : {}),
@@ -60,6 +78,8 @@ export function installMock(): void {
     }
   })
 
+  if (demo) Object.assign(api, demoActions(api))
+  api.onSettings((s) => (language = s.language))
   window.yakala = api
   window.__yakalaMock = { ...control, api }
 

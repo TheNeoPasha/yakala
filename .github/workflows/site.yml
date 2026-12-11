@@ -1,0 +1,56 @@
+# Publishes the project's site (docs/specs/site.md) to https://theneopasha.github.io/yakala/.
+# Started by hand only: Actions › Site › Run workflow, as the last step of a release or after a change to
+# site/. It builds main for the latest published release, so a version that is not out yet never shows.
+# Needs Settings › Pages › Build and deployment › Source: GitHub Actions (once).
+name: Site
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # "Run workflow" offers every branch and tag; only main is published.
+    if: github.ref == 'refs/heads/main'
+    # The project is built and tested on Windows only.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          # Built a few times a year: a cache would save nothing and is one more place to trust.
+          package-manager-cache: false
+      # No package's own install script runs; the build needs none of them.
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run site
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: out/site
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Only this job may publish, and it runs nothing of ours.
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

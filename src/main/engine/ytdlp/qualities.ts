@@ -5,7 +5,8 @@
  * incl. its "incomplete formats" fallback and the merge-container decision), so that what the
  * user sees — resolution, codecs, container, size — is what lands on disk.
  */
-import type { MediaInfo, QualityOption, RawFormat, Settings, SubtitleTrack } from '../../../shared/types'
+import type { Chapter, MediaInfo, QualityOption, RawFormat, Settings, SubtitleTrack } from '../../../shared/types'
+import { chapterTitle } from '../../../shared/clip'
 import { HEIGHT_QUALITIES } from '../../../shared/constants'
 import { siteNameFromUrl, isHttpUrl } from '../../util/url'
 import {
@@ -16,6 +17,7 @@ import {
   normalizeAcodec,
   normalizeVcodec
 } from './codecs'
+import { lengthOf, pieceKind } from './clip/plan'
 import { audioRule, bestRule, compatRule, heightRule, withExactIds } from './selectors'
 import type { YtFormat, YtInfo } from './types'
 
@@ -52,6 +54,8 @@ export interface Fmt {
   rung?: number
   /** Short side in pixels. */
   short?: number
+  /** A part of the video can be fetched without the rest (clip/plan.ts). */
+  pieces: boolean
   portrait: boolean
 }
 
@@ -138,7 +142,7 @@ function isStoryboard(f: YtFormat): boolean {
 }
 
 export function toFmts(json: YtInfo): Fmt[] {
-  const duration = num(json.duration)
+  const duration = lengthOf(json)
   const raw: YtFormat[] = Array.isArray(json.formats) && json.formats.length ? json.formats : json.url ? [json] : []
   const out: Fmt[] = []
   raw.forEach((f, rank) => {
@@ -180,6 +184,7 @@ export function toFmts(json: YtInfo): Fmt[] {
       note: str(f.format_note),
       rung: r?.rung,
       short: r?.short,
+      pieces: !!pieceKind(f, json.extractor_key === 'Youtube'),
       portrait: r?.portrait ?? false
     })
   })
@@ -294,6 +299,13 @@ function sumSize(parts: readonly Fmt[], duration: number | undefined): { size?: 
   return { size, approx }
 }
 
+/** Below this nobody minds that a part is cut out of the whole: the dialog does not mention it. */
+const SMALL_WHOLE = 30 * 1024 * 1024
+
+function wholeFirst(parts: readonly Fmt[], size: number | undefined): boolean {
+  return parts.some((p) => !p.pieces) && !(size && size <= SMALL_WHOLE)
+}
+
 function sumBitrate(parts: readonly Fmt[]): number | undefined {
   let total = 0
   for (const p of parts) {
@@ -346,6 +358,7 @@ function videoOption(
     bitrate: sumBitrate(parts),
     lossless: true,
     compatible: isCompatible(parts, ext) || undefined,
+    ...(wholeFirst(parts, size) ? { wholeFirst: true as const } : {}),
     formatSelector: selector
   }
   return { option, plan: { ext, extractAudio: false, parts: parts.length, merge: mergeFormatFor(parts, ext) } }
@@ -387,6 +400,7 @@ function audioOption(
     bitrate: k,
     lossless: true,
     compatible: (source.acodec === 'aac' && ext === 'm4a') || undefined,
+    ...(wholeFirst([source], source.size) ? { wholeFirst: true as const } : {}),
     formatSelector: selector
   }
   return { option, plan: { ext, extractAudio, parts: 1 } }
@@ -406,6 +420,7 @@ function mp3Option(source: Fmt, duration: number | undefined, selector: string):
       filesizeApprox: size ? true : undefined,
       bitrate: 320,
       lossless: source.acodec === 'mp3',
+      ...(wholeFirst([source], source.size) ? { wholeFirst: true as const } : {}),
       formatSelector: selector
     },
     plan: { ext: 'mp3', extractAudio: true, parts: 1 }
@@ -485,8 +500,25 @@ function rawFormats(fs: readonly Fmt[]): RawFormat[] {
     protocol: f.protocol,
     hasVideo: f.hasVideo,
     hasAudio: f.hasAudio,
-    hdr: f.hdr || undefined
+    hdr: f.hdr || undefined,
+    ...(wholeFirst([f], f.size) ? { wholeFirst: true as const } : {})
   }))
+}
+
+const MAX_CHAPTERS = 300
+
+/** The video's chapters as yt-dlp found them (site data or the description), when there are at least two. */
+export function buildChapters(json: YtInfo, duration: number | undefined): Chapter[] | undefined {
+  const out: Chapter[] = []
+  for (const c of Array.isArray(json.chapters) ? json.chapters : []) {
+    const start = c?.start_time
+    if (typeof start !== 'number' || !(start >= 0) || (duration !== undefined && start >= duration)) continue
+    const end = typeof c?.end_time === 'number' && c.end_time > start ? c.end_time : duration
+    if (end === undefined) continue
+    out.push({ start, end: duration === undefined ? end : Math.min(end, duration), title: chapterTitle(c?.title) || String(out.length + 1) })
+    if (out.length >= MAX_CHAPTERS) break
+  }
+  return out.length >= 2 ? out : undefined
 }
 
 function bestThumbnail(json: YtInfo): string | undefined {
@@ -513,7 +545,7 @@ export function buildMediaInfo(json: YtInfo, settings: Settings, hints: BuildHin
 }
 
 export function buildMedia(json: YtInfo, settings: Settings, hints: BuildHints = {}): BuildResult {
-  const duration = num(json.duration)
+  const duration = lengthOf(json)
   const all = toFmts(json)
   const mp4Mode = settings.container === 'mp4'
   const mp4V = (f: Fmt): boolean => !!f.vcodec && !f.vcodec.startsWith('vp') && f.vcodecRaw != null
@@ -604,6 +636,7 @@ export function buildMedia(json: YtInfo, settings: Settings, hints: BuildHints =
   if (!title) title = id || 'video'
   const site = siteNameFromUrl(url) || str(json.webpage_url_domain) || prettyExtractor(extractor)
 
+  const chapters = buildChapters(json, duration)
   const info: MediaInfo = {
     url,
     webpageUrl: webpage,
@@ -618,6 +651,7 @@ export function buildMedia(json: YtInfo, settings: Settings, hints: BuildHints =
     qualities: options,
     formats: rawFormats(all),
     subtitles: buildSubtitles(json),
+    ...(chapters ? { chapters } : {}),
     headers: hints.headers && Object.keys(hints.headers).length ? { ...hints.headers } : undefined
   }
   return { info, plans, formats: all, duration }

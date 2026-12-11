@@ -82,37 +82,15 @@
     return svg
   }
 
-  let logoSeq = 0
-  /** The Yakala app icon (resources/icon.svg) as inline SVG. */
+  /** The Yakala app icon (resources/icon.svg) as inline SVG: one colour, like the app. */
   function logo(size = 18) {
-    const id = `ykg${++logoSeq}${Math.random().toString(36).slice(2, 6)}`
     const svg = document.createElementNS(SVG_NS, 'svg')
     svg.setAttribute('viewBox', '0 0 512 512')
     svg.setAttribute('width', String(size))
     svg.setAttribute('height', String(size))
     svg.setAttribute('aria-hidden', 'true')
-    const defs = document.createElementNS(SVG_NS, 'defs')
-    const grad = document.createElementNS(SVG_NS, 'linearGradient')
-    grad.setAttribute('id', id)
-    grad.setAttribute('x1', '64')
-    grad.setAttribute('y1', '32')
-    grad.setAttribute('x2', '448')
-    grad.setAttribute('y2', '480')
-    grad.setAttribute('gradientUnits', 'userSpaceOnUse')
-    for (const [off, color] of [
-      ['0', '#8F72FF'],
-      ['0.55', '#7547FF'],
-      ['1', '#FF4F9A']
-    ]) {
-      const s = document.createElementNS(SVG_NS, 'stop')
-      s.setAttribute('offset', off)
-      s.setAttribute('stop-color', color)
-      grad.append(s)
-    }
-    defs.append(grad)
-    svg.append(defs)
     const rect = document.createElementNS(SVG_NS, 'rect')
-    for (const [k, v] of Object.entries({ x: 24, y: 24, width: 464, height: 464, rx: 120, fill: `url(#${id})` })) rect.setAttribute(k, String(v))
+    for (const [k, v] of Object.entries({ x: 24, y: 24, width: 464, height: 464, rx: 120, fill: '#7547FF' })) rect.setAttribute(k, String(v))
     const tri = document.createElementNS(SVG_NS, 'path')
     tri.setAttribute('d', 'M168 150 L344 150 L256 296 Z')
     tri.setAttribute('fill', '#fff')
@@ -146,7 +124,9 @@
     if (result.type === 'file') {
       const f = result.file
       const generic = isGenericName(f.filename)
-      const req = { url: f.finalUrl || f.url, kind: 'file', qualityId: 'file' }
+      // The link itself is what is kept: the signed address it led to expires, and a resume needs a new one.
+      const req = { url: f.url || f.finalUrl, kind: 'file', qualityId: 'file' }
+      if (f.finalUrl && f.finalUrl !== req.url) req.finalUrl = f.finalUrl
       const title = generic && ctx && ctx.titleHint ? ctx.titleHint : f.filename
       if (title) req.title = title
       if (generic && ctx && ctx.titleHint) req.filename = ctx.titleHint
@@ -581,10 +561,9 @@
   --ykm-press: rgba(17, 17, 20, 0.08);
   --ykm-chip: rgba(17, 17, 20, 0.055);
   --ykm-skel: rgba(17, 17, 20, 0.06);
-  --ykm-skel-hi: rgba(17, 17, 20, 0.11);
-  --ykm-thumb: linear-gradient(135deg, #ece9ff, #ffe4f0);
+  --ykm-thumb: #ece9ff;
   --ykm-shadow: 0 24px 60px -18px rgba(28, 20, 60, 0.32), 0 3px 10px rgba(28, 20, 60, 0.08);
-  --ykm-rec-tint: linear-gradient(90deg, rgba(117, 71, 255, 0.09), rgba(255, 79, 154, 0.05));
+  --ykm-rec-tint: rgba(117, 71, 255, 0.09);
   --ykm-ok: #15803d;
   --ykm-ok-bg: rgba(34, 197, 94, 0.13);
   --ykm-warn: #b45309;
@@ -595,7 +574,7 @@
   --ykm-hdr-bg: rgba(234, 179, 8, 0.16);
   --ykm-accent: #7547ff;
   --ykm-accent-2: #ff4f9a;
-  --ykm-grad: linear-gradient(135deg, #7547ff 0%, #a64dff 52%, #ff4f9a 100%);
+  --ykm-grad: #7547ff;
   --ykm-ring: 0 0 0 2px rgba(117, 71, 255, 0.55);
   color-scheme: light;
   box-sizing: border-box;
@@ -627,10 +606,9 @@
   --ykm-press: rgba(255, 255, 255, 0.09);
   --ykm-chip: rgba(255, 255, 255, 0.07);
   --ykm-skel: rgba(255, 255, 255, 0.06);
-  --ykm-skel-hi: rgba(255, 255, 255, 0.12);
-  --ykm-thumb: linear-gradient(135deg, #2a2342, #3a2033);
+  --ykm-thumb: #2a2342;
   --ykm-shadow: 0 28px 64px -16px rgba(0, 0, 0, 0.7), 0 3px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  --ykm-rec-tint: linear-gradient(90deg, rgba(117, 71, 255, 0.2), rgba(255, 79, 154, 0.08));
+  --ykm-rec-tint: rgba(117, 71, 255, 0.2);
   --ykm-ok: #4ade80;
   --ykm-ok-bg: rgba(34, 197, 94, 0.14);
   --ykm-warn: #fbbf24;
@@ -727,15 +705,15 @@
 .ykm-status { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-top: 1px solid var(--ykm-border); color: var(--ykm-muted); font-size: 12.5px; }
 .ykm-skeleton { border-top: 0; padding-top: 0; }
 .ykm-skel-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 44px; padding: 0 10px; }
-.ykm-skel { display: block; height: 10px; border-radius: 6px; background: linear-gradient(90deg, var(--ykm-skel) 0%, var(--ykm-skel-hi) 50%, var(--ykm-skel) 100%); background-size: 220% 100%; animation: ykm-shimmer 1.3s ease-in-out infinite; }
+.ykm-skel { display: block; height: 10px; border-radius: 6px; background: var(--ykm-skel); animation: ykm-pulse 1.3s ease-in-out infinite; }
 .ykm-skel-a { width: 46%; height: 12px; }
 .ykm-skel-b { width: 54px; }
 .ykm-skel-row:nth-child(2) .ykm-skel-a { width: 38%; }
 .ykm-skel-row:nth-child(3) .ykm-skel-a { width: 52%; }
 .ykm-skel-row:nth-child(4) .ykm-skel-a { width: 30%; }
 
-.ykm-spinner { width: 14px; height: 14px; flex: none; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 18%, #7547ff 55%, #ff4f9a); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); animation: ykm-spin .8s linear infinite; }
-.ykm-spinner-lg { width: 38px; height: 38px; -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); }
+.ykm-spinner { box-sizing: border-box; width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid rgba(117, 71, 255, 0.22); border-top-color: #7547ff; animation: ykm-spin .8s linear infinite; }
+.ykm-spinner-lg { width: 38px; height: 38px; border-width: 4px; }
 
 .ykm-state { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 22px 20px 18px; gap: 6px; }
 .ykm-state-icon { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; margin-bottom: 4px; }
@@ -771,7 +749,6 @@
 .ykm-check svg path { stroke-dasharray: 26; stroke-dashoffset: 26; animation: ykm-draw .34s .12s ease-out forwards; }
 
 @keyframes ykm-spin { to { transform: rotate(360deg); } }
-@keyframes ykm-shimmer { 0% { background-position: 100% 0; } 100% { background-position: -120% 0; } }
 @keyframes ykm-pulse { 50% { opacity: .35; } }
 @keyframes ykm-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes ykm-draw { to { stroke-dashoffset: 0; } }

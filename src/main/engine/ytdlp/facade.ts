@@ -7,7 +7,7 @@
  *         DRM reported honestly, never circumvented.
  * start:  kind 'file' → HttpEngine, 'media' → yt-dlp task.
  */
-import type { DownloadItem, EngineStatus, FileInfo, MediaCandidate, ProbeRequest, ProbeResult, Settings } from '../../../shared/types'
+import type { AppError, DownloadItem, EngineStatus, FileInfo, MediaCandidate, ProbeRequest, ProbeResult, Settings } from '../../../shared/types'
 import {
   EngineError,
   type CreateHttpEngine,
@@ -23,12 +23,18 @@ import { sanitizeFileName, splitExt } from '../../util/files'
 import { isHttpUrl, isKnownMediaHost, siteNameFromUrl } from '../../util/url'
 import { createBinaries, type Binaries } from '../binaries'
 import type { EngineFetch } from '../binaries/fetcher'
+import { cookieHeaderFor } from '../http/headers'
+import { REFUSAL_MESSAGE, type Refusal } from '../http/links'
+import { classifyStatus, Dispatchers } from '../http/net'
+import { sessionAtRisk } from '../session'
 import type { DownloadPlan } from './args'
+import type { PartTuning } from './clip/plan'
 import { deleteCookieFilesSync, sweepCookieFiles } from './cookies'
-import { createMediaTask, idSet, parseMediaState } from './download'
+import { createMediaTask, deleteFilesOf, parseMediaState, type ShareTiming } from './download'
 import { isDrmHost } from './errors'
-import { deleteOwnedFiles, folderKey } from './files'
-import { createInfoJsonStore } from './infojson'
+import { folderKey } from './files'
+import { createInfoJsonStore, withoutCookies } from './infojson'
+import { itemOf, linkKey } from './playlist'
 import { probeWithYtDlp, type YtProbeInput } from './probe'
 import { buildMedia, isGenericTitle, planForFormat, type BuildResult, type QualityPlan } from './qualities'
 import type { YtInfo } from './types'
@@ -62,6 +68,16 @@ export interface EngineDeps {
   binaries?: Binaries
   /** Pre-probe timeout (ms) for unknown hosts. */
   httpProbeTimeoutMs?: number
+  /** Sizes and waits of parts of videos (tests). */
+  partTuning?: Partial<PartTuning>
+  /** yt-dlp's wait before it asks for a piece again (tests). */
+  retrySleep?: string
+  /** How often the folder is looked at for pieces that are in the file by now (tests). */
+  joinedEveryMs?: number
+  /** For how long nothing comes before a look is given up (tests). */
+  lookStallMs?: number
+  /** When a running yt-dlp is restarted for a new share of the speed limit (tests). */
+  shareTiming?: ShareTiming
 }
 
 const HTTP_PROBE_TIMEOUT = 8000
@@ -75,17 +91,6 @@ interface CacheEntry {
   formats: BuildResult['formats']
 }
 
-function cacheKey(url: string | undefined): string | undefined {
-  if (!url) return undefined
-  try {
-    const u = new URL(url.trim())
-    u.hash = ''
-    return u.toString()
-  } catch {
-    return undefined
-  }
-}
-
 /** Generic file names from CDNs: use the page title instead when we have one. */
 function withTitle(file: FileInfo, titleHint: string | undefined): FileInfo {
   const hint = titleHint?.trim()
@@ -95,6 +100,28 @@ function withTitle(file: FileInfo, titleHint: string | undefined): FileInfo {
   const name = sanitizeFileName(hint, 150)
   return { ...file, filename: ext ? `${name}.${ext}` : name }
 }
+
+/** Why a link that has to be a file is none (or undefined: nothing better is known than what yt-dlp said). */
+function refusalError(hp: HttpProbeResult): AppError | undefined {
+  const code = hp.refusal as Refusal | undefined
+  return code && { code, message: `${REFUSAL_MESSAGE[code]} (HTTP ${hp.status})` }
+}
+
+function notFileError(hp: HttpProbeResult | undefined): AppError {
+  if (!hp) return { code: 'network', message: 'The file could not be reached' }
+  const refused = refusalError(hp)
+  if (refused) return refused
+  if (hp.status >= 400) return { code: classifyStatus(hp.status).code, message: `HTTP ${hp.status}` }
+  return hp.isHtml ? { code: 'not-a-file', message: REFUSAL_MESSAGE['not-a-file'] } : { code: 'unsupported', message: 'This is a playlist, not a file' }
+}
+
+/** "Too many requests" to a look that carried something of the person's session (session.ts). */
+function complains(hp: HttpProbeResult | undefined, cookies: ProbeRequest['cookies']): boolean {
+  return hp?.status === 429 && !!cookieHeaderFor(new URL(hp.finalUrl), cookies)
+}
+
+/** What yt-dlp says about a page that refused: the reason the first answer gave is better than any of these. */
+const VAGUE_REFUSALS = new Set<AppError['code']>(['login-required', 'not-found', 'unsupported', 'network', 'unknown'])
 
 function rankCandidate(c: MediaCandidate): number {
   if (c.kind === 'hls' || c.kind === 'dash') return 0
@@ -150,6 +177,7 @@ export function createEngineWith(opts: EngineOptions & EngineNetOptions, deps: E
   const reservations = new Map<string, Set<string>>()
   /** Aborted by dispose(): running probes are killed on app quit, not orphaned. */
   const lifetime = new AbortController()
+  const dispatchers = new Dispatchers()
 
   /* ---------------- probe cache (plans for start()) ---------------- */
 
@@ -159,7 +187,7 @@ export function createEngineWith(opts: EngineOptions & EngineNetOptions, deps: E
     for (const c of CONTAINERS) plans[c] = c === settings.container || !json ? build.plans : buildMedia(json, { ...settings, container: c }).plans
     const entry: CacheEntry = { at: Date.now(), plans, formats: build.formats }
     for (const u of urls) {
-      const k = cacheKey(u)
+      const k = linkKey(u)
       if (k) {
         cache.delete(k)
         cache.set(k, entry)
@@ -170,7 +198,7 @@ export function createEngineWith(opts: EngineOptions & EngineNetOptions, deps: E
 
   function cachedPlan(item: DownloadItem, ctx: StartContext): DownloadPlan | undefined {
     for (const u of [item.request.url, item.request.pageUrl]) {
-      const k = cacheKey(u)
+      const k = linkKey(u)
       const e = k ? cache.get(k) : undefined
       if (!e || Date.now() - e.at > CACHE_TTL) continue
       const q = item.request.qualityId ?? 'best'
@@ -185,7 +213,7 @@ export function createEngineWith(opts: EngineOptions & EngineNetOptions, deps: E
    * a concrete row in the picker (formatSelector), e.g. queued before an app restart — from a
    * fresh probe, because the container shown in the picker must be what we produce. Presets
    * without a selector (playlist items, quick downloads) use yt-dlp's own decisions instead of
-   * paying a second extraction per item.
+   * paying a second extraction per item. Throws only when the site complains about the person's session.
    */
   async function planFor(item: DownloadItem, ctx: StartContext, signal: AbortSignal): Promise<DownloadPlan | undefined> {
     const hit = cachedPlan(item, ctx)
@@ -200,23 +228,30 @@ export function createEngineWith(opts: EngineOptions & EngineNetOptions, deps: E
       noPlaylist: true,
       signal
     })
-    if (r.type === 'error') log.info(`no plan for ${item.id}: ${r.error.code}`)
+    if (r.type === 'error') {
+      if (sessionAtRisk(r.error.code, ctx.cookies)) throw new EngineError(r.error.code, r.error.message, r.error.detail)
+      log.info(`no plan for ${item.id}: ${r.error.code}`)
+    }
     return cachedPlan(item, ctx)
   }
 
   /* ---------------- yt-dlp probing ---------------- */
 
-  async function ytProbe(input: YtProbeInput): Promise<ProbeResult> {
+  async function probePage(input: YtProbeInput): ReturnType<typeof probeWithYtDlp> {
     const signal = input.signal ? AbortSignal.any([input.signal, lifetime.signal]) : lifetime.signal
-    const out = await probeWithYtDlp({ binaries, log: log.child('probe'), tempDir: opts.tempDir }, { ...input, signal })
+    const out = await probeWithYtDlp({ binaries, log: log.child('probe'), tempDir: opts.tempDir, dispatchers }, { ...input, signal })
     if (out.result.type === 'video' || (out.result.type === 'playlist' && out.result.video)) {
       const info = out.result.type === 'video' ? out.result.info : out.result.video
-      remember([input.url, info?.url, info?.webpageUrl], out.json, out.build, input.settings)
+      // One of the page's videos is not what the page's own address stands for.
+      const links = [input.url, info?.url, itemOf(input.url).item ? undefined : info?.webpageUrl]
+      remember(links, out.json, out.build, input.settings)
       // Written before the result goes out: the queue may start the download right away.
-      if (out.infoJson) await infoJson.put([input.url, info?.url, info?.webpageUrl], out.infoJson).catch((err) => log.debug('info JSON not kept', err instanceof Error ? err.message : err))
+      if (out.infoJson) await infoJson.put(links, out.infoJson).catch((err) => log.debug('info JSON not kept', err instanceof Error ? err.message : err))
     }
-    return out.result
+    return out
   }
+
+  const ytProbe = async (input: YtProbeInput): Promise<ProbeResult> => (await probePage(input)).result
 
   async function httpProbe(url: string, req: ProbeRequest, settings: Settings, signal?: AbortSignal): Promise<HttpProbeResult | undefined> {
     const h = getHttp()
@@ -235,12 +270,14 @@ export function createEngineWith(opts: EngineOptions & EngineNetOptions, deps: E
     }
   }
 
-  async function tryCandidates(req: ProbeRequest, settings: Settings, signal?: AbortSignal): Promise<ProbeResult | undefined> {
+  /** `session`: the cookies that go along. Without them (the site has complained) only what would get none of req.cookies is asked. */
+  async function tryCandidates(req: ProbeRequest, session: ProbeRequest['cookies'], settings: Settings, signal?: AbortSignal): Promise<ProbeResult | undefined> {
     const candidates = orderCandidates(req.candidates)
     // Reasons worth reporting over the page's own error when no candidate works (DRM, a live stream).
     let notable: ProbeResult | undefined
     for (const c of candidates) {
       if (signal?.aborted) return undefined
+      if (!session && cookieHeaderFor(new URL(c.url), req.cookies)) continue
       const headers: Record<string, string> = { ...(req.headers ?? {}), ...(c.headers ?? {}) }
       if (req.pageUrl && !Object.keys(headers).some((k) => k.toLowerCase() === 'referer')) headers.Referer = req.pageUrl
       const asMedia = async (): Promise<ProbeResult | undefined> => {
@@ -248,7 +285,7 @@ export function createEngineWith(opts: EngineOptions & EngineNetOptions, deps: E
           url: c.url,
           settings,
           headers,
-          cookies: req.cookies,
+          cookies: session,
           pageUrl: req.pageUrl,
           titleHint: req.titleHint,
           noPlaylist: true,
@@ -263,6 +300,7 @@ export function createEngineWith(opts: EngineOptions & EngineNetOptions, deps: E
           return { type: 'video', info, fromCandidates: true }
         }
         if (r.type === 'error' && (r.error.code === 'drm' || (r.error.code === 'live' && !notable))) notable = r
+        if (r.type === 'error' && sessionAtRisk(r.error.code, session)) session = undefined
         return undefined
       }
       if (c.kind === 'hls' || c.kind === 'dash') {
@@ -270,7 +308,11 @@ export function createEngineWith(opts: EngineOptions & EngineNetOptions, deps: E
         if (r) return r
         continue
       }
-      const hp = await httpProbe(c.url, { ...req, headers }, settings, signal)
+      const hp = await httpProbe(c.url, { ...req, headers, cookies: session }, settings, signal)
+      if (complains(hp, session)) {
+        session = undefined
+        continue
+      }
       if (hp?.isFile && hp.file) {
         // The sniffed stream may only be served with the browser's Referer/Origin: hand them on.
         const file = withTitle(hp.file, req.titleHint)
@@ -319,27 +361,40 @@ export function createEngineWith(opts: EngineOptions & EngineNetOptions, deps: E
           const hp = await httpProbe(url, req, settings, signal)
           if (hp?.file) return { type: 'file', file: withTitle(hp.file, req.titleHint) }
           if (!getHttp()) return { type: 'error', error: { code: 'engine-missing', message: 'The file engine is not available' } }
-          return { type: 'error', error: { code: hp && hp.status >= 400 ? 'not-found' : 'network', message: hp ? `HTTP ${hp.status}` : 'The file could not be reached' } }
+          return { type: 'error', error: notFileError(hp) }
         }
 
+        let refused: AppError | undefined
+        let result: ProbeResult | undefined
+        /** Goes along until the site complains about it. */
+        let session = req.cookies
         if (req.force !== 'media' && !isKnownMediaHost(url)) {
           const hp = await httpProbe(url, req, settings, signal)
+          refused = hp && refusalError(hp)
+          // A link whose own time is over stays refused, whoever asks.
+          if (refused?.code === 'link-expired') return { type: 'error', error: refused }
           if (hp?.isFile && hp.file && !hp.manifest) {
             log.info(`probe: direct file ${hp.file.filename} (${Date.now() - t0} ms)`)
             return { type: 'file', file: withTitle(hp.file, req.titleHint) }
           }
+          if (complains(hp, session)) {
+            session = undefined
+            result = { type: 'error', error: refused ?? { code: 'rate-limited', message: classifyStatus(429).message } }
+          }
           // manifest, HTML page, HTTP error or no HTTP engine → yt-dlp (on the original URL: it follows redirects itself)
         }
-        const result = await ytProbe(ytInput(url))
+        result ??= await ytProbe(ytInput(url))
+        if (result.type === 'error' && sessionAtRisk(result.error.code, session)) session = undefined
 
         // Whatever made yt-dlp fail on the page (unsupported, login wall …), the streams the browser
         // really played may still work — except for DRM, where sniffed previews would mislead, and a
         // live stream, whose sniffed streams are that same live stream.
         const fallback = result.type === 'error' && !['canceled', 'drm', 'live'].includes(result.error.code)
         if (fallback && req.candidates?.length) {
-          const viaCandidates = await tryCandidates(req, settings, signal)
+          const viaCandidates = await tryCandidates(req, session, settings, signal)
           if (viaCandidates) return viaCandidates
         }
+        if (refused && result.type === 'error' && VAGUE_REFUSALS.has(result.error.code)) return { type: 'error', error: { ...refused, detail: result.error.detail } }
         if (result.type === 'error' && result.error.code === 'unsupported' && isDrmHost(url)) {
           return { type: 'error', error: { code: 'drm', message: 'This service uses DRM protection', detail: result.error.detail } }
         }
@@ -363,6 +418,20 @@ export function createEngineWith(opts: EngineOptions & EngineNetOptions, deps: E
           tempDir: opts.tempDir,
           planFor,
           infoJson: (urls, fingerprint, formatIds) => infoJson.acquire(urls, fingerprint, formatIds),
+          part: {
+            readPage: async (it, c, signal) => {
+              const out = await probePage({ url: it.request.url, settings: c.settings, headers: it.request.headers, cookies: c.cookies, pageUrl: it.request.pageUrl, titleHint: it.title, noPlaylist: true, signal })
+              const text = out.infoJson && withoutCookies(out.infoJson.text)
+              if (text) return { text }
+              return { error: out.result.type === 'error' ? out.result.error : { code: 'unsupported', message: 'No downloadable video found' } }
+            },
+            writeInfo: (text) => infoJson.write(text),
+            tuning: deps.partTuning
+          },
+          retrySleep: deps.retrySleep,
+          joinedEveryMs: deps.joinedEveryMs,
+          lookStallMs: deps.lookStallMs,
+          shareTiming: deps.shareTiming,
           reserve: (dir, base) => {
             const k = folderKey(dir)
             const set = reservations.get(k) ?? new Set<string>()
@@ -385,15 +454,15 @@ export function createEngineWith(opts: EngineOptions & EngineNetOptions, deps: E
       return task
     },
 
-    async discard(item: DownloadItem) {
+    async discard(item: DownloadItem, others?: () => readonly DownloadItem[]) {
       if (item.kind === 'file') {
-        await getHttp()?.discard(item)
+        await getHttp()?.discard(item, others)
         return
       }
       if (item.status === 'completed') return
       const st = parseMediaState(item.engineState)
       if (!st) return
-      const removed = await deleteOwnedFiles(st.outputDir, st.base, item.filePath ? [item.filePath] : [], idSet(st))
+      const removed = await deleteFilesOf(item, st, others?.() ?? [])
       if (removed.length) log.info(`discarded ${removed.length} partial file(s) of ${item.id}`)
     },
 
@@ -403,6 +472,7 @@ export function createEngineWith(opts: EngineOptions & EngineNetOptions, deps: E
       tasks.clear()
       await infoJson.dispose().catch(() => {})
       await http?.dispose().catch((err) => log.warn('HTTP engine dispose failed', err))
+      await dispatchers.close().catch(() => {})
     },
 
     disposeSync() {

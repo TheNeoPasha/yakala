@@ -24,6 +24,8 @@ export interface Formatter {
   speed(bytesPerSec: number | undefined | null): string
   /** seconds remaining → "1 dk 20 sn", "1 sa 2 dk", "45 sn" */
   eta(seconds: number | undefined | null): string
+  /** how long a part is, to the second → "30 sn", "12 dk 34 sn", "1 sa 5 sn" */
+  length(seconds: number): string
   /** media duration → "3:45", "1:02:03" */
   duration(seconds: number | undefined | null): string
   /** epoch ms → "az önce", "2 dk önce", "dün", "12 Eki" */
@@ -149,6 +151,15 @@ export function createFormatter(lang: Lang): Formatter {
     return `${mins} ${w.min}`
   }
 
+  const length: Formatter['length'] = (seconds) => {
+    const s = Math.round(seconds)
+    const parts: Array<[number, string]> = [[Math.floor(s / 3600), w.hour], [Math.floor((s % 3600) / 60), w.min], [s % 60, w.sec]]
+    return parts
+      .filter(([n]) => n > 0)
+      .map(([n, unit]) => `${n} ${unit}`)
+      .join(' ')
+  }
+
   const duration: Formatter['duration'] = (seconds) => {
     if (!isNum(seconds) || seconds < 0) return ''
     const s = Math.round(seconds)
@@ -189,5 +200,5 @@ export function createFormatter(lang: Lang): Formatter {
   const number: Formatter['number'] = (n, maxFractionDigits = 0) =>
     new Intl.NumberFormat(locale, { maximumFractionDigits: maxFractionDigits }).format(n)
 
-  return { lang, bytes, speed, eta, duration, relative, percent, number }
+  return { lang, bytes, speed, eta, length, duration, relative, percent, number }
 }

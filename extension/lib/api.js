@@ -577,6 +577,8 @@ export async function status() {
 }
 
 export const isConnected = () => !!port
+/** A request to the app is running (lib/self-update.js waits for it). */
+export const isBusy = () => inflight > 0
 export const appInfo = () => info
 
 /**

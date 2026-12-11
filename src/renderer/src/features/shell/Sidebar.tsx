@@ -67,7 +67,7 @@ function NavItem({ icon, label, count, active, compact, tone, shortcut, onClick 
         '[&_svg]:size-4 [&_svg]:shrink-0'
       )}
     >
-      {active && !compact ? <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-brand-gradient" /> : null}
+      {active && !compact ? <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-brand" /> : null}
       <span className={cn('transition-colors', active ? 'text-brand-fg' : 'text-subtle group-hover:text-muted')}>{icon}</span>
       {compact ? null : <span className="min-w-0 flex-1 truncate text-left">{label}</span>}
       {showCount && !compact ? (
@@ -206,7 +206,7 @@ function ExtensionCard({ compact }: { compact: boolean }): ReactElement {
         view === 'extension' ? 'border-brand/50 bg-brand/8' : 'border-line-strong hover:border-brand/50 hover:bg-brand/5'
       )}
     >
-      <span className="grid size-8 shrink-0 place-items-center rounded-8 bg-brand-gradient text-white shadow-brand">
+      <span className="grid size-8 shrink-0 place-items-center rounded-8 bg-brand text-white shadow-brand">
         <Puzzle className="size-4" />
       </span>
       <span className="min-w-0">

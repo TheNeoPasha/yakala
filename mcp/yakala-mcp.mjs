@@ -45,14 +45,14 @@
  */
 import { spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { request } from 'node:http'
 import { basename, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 
 /** Version of this bridge (not of the app): sent as `X-Yakala-Client: mcp/<version>` and as serverInfo. */
-export const BRIDGE_VERSION = '1.3.0'
+export const BRIDGE_VERSION = '1.4.0'
 /** The window the app binds in: API_PORT_DEFAULT … +API_PORT_RANGE-1 (src/shared/constants.ts). */
 export const API_PORTS = Array.from({ length: 10 }, (_, i) => 47821 + i)
 
@@ -90,7 +90,7 @@ const INSTRUCTIONS =
   'in their original streams, without re-encoding. Without a quality, `download` saves the compatible version ' +
   '(quality "compatible"): an H.264 + AAC MP4 that plays on phones, TVs, messaging apps and players and opens in ' +
   'editing programs. Ask for "best" when the highest resolution matters more than compatibility. The answer ' +
-  `contains the path of the finished file. ${RIGHTS}`
+  `contains the path of the finished file. With \`start\` and \`end\` only that part of the video is downloaded; \`info\` tells a video's length and chapters. ${RIGHTS}`
 
 const TOOLS = [
   {
@@ -103,9 +103,13 @@ const TOOLS = [
       'and download the ones that are needed one by one. ' +
       'If Yakala is not running it is started first. A call answers within about a minute; if the download is still running then, ' +
       'the answer has its id: call `status` with it. ' +
-      'What was downloaded through this connection is not downloaded again to the same folder in the same quality: a finished download ' +
+      'What was downloaded through this connection is not downloaded again to the same folder in the same quality (another part of it is): a finished download ' +
       'asked for through this connection before, of the same link, whose file is still there, unchanged, is returned at once, also when ' +
       'the page cannot be read any more; one that is still in progress or paused in Yakala is returned once Yakala has read the page. ' +
+      'With `start` and/or `end` only that part of the video is downloaded: "1:20 to 1:50 of this video" is `start` "1:20" with `end` "1:50", ' +
+      '"the first 30 seconds" is `end` "0:30" alone. For a chapter ("the part about …") or the end of a video call `info` first: ' +
+      'it lists the chapters with their `start` and `end`, and "the last minute" is `start` = its `duration_seconds` - 60, without `end`. ' +
+      'The picture is not re-encoded, so a video part begins at the last keyframe at or before `start`, usually a few seconds early; sound-only parts begin exactly there. ' +
       'Only video, audio, image and subtitle files are saved: a link that is such a file itself is saved as it is, ' +
       'any other kind of file (programs, documents, archives …) is refused. ' +
       'Only download content the user has the right to use. ' +
@@ -130,6 +134,14 @@ const TOOLS = [
           description:
             "Absolute path with a drive letter (D:\\Videolar) of an existing folder to save into. Default: Yakala's own download folder. " +
             'Network paths (\\\\server\\share) are refused, a mapped network drive letter works; folders that Windows starts programs from (Startup) are refused too.'
+        },
+        start: {
+          type: 'string',
+          description: 'Only a part of the video: where it begins, counted from the beginning of the video, as "1:20", "1:02:03" or seconds ("80"). Default: the beginning.'
+        },
+        end: {
+          type: 'string',
+          description: 'Where the part ends: counted from the beginning of the video too (not how long the part is), and written the same way. Default: the end of the video.'
         },
         wait_seconds: {
           type: 'number',
@@ -170,9 +182,10 @@ const TOOLS = [
     name: 'info',
     title: 'Look up a video with Yakala',
     description:
-      'Looks at a page without downloading anything: title, length and the qualities Yakala can download ' +
-      '(resolution, codecs, container, approximate size), or the first 30 videos of a playlist or channel with their links. ' +
-      'Use it to check what is available before choosing a quality. If Yakala is not running it is started first; ' +
+      'Looks at a page without downloading anything: title, length, chapters (with the `start` and `end` that `download` takes) and the ' +
+      'qualities Yakala can download (resolution, codecs, container, approximate size of the whole video), or the first 30 videos ' +
+      'of a playlist or channel with their links. Use it to check what is available before choosing a quality, and for the times ' +
+      'of a chapter or of the end of a video. If Yakala is not running it is started first; ' +
       'a page that takes longer than about a minute to read is answered with a request to ask again.',
     inputSchema: {
       type: 'object',
@@ -205,6 +218,18 @@ export function uiWords(language) {
 }
 
 const NOT_STARTED = 'Yakala is not running and could not be started. Ask the user to open Yakala, then try again.'
+/**
+ * Where people get Yakala: the repository's page, which starts with the download button. The same address as
+ * SOURCE_URL in src/shared/constants.ts (tests/build/project.test.ts compares them). Never the installer itself:
+ * what a model reads must not lead it to fetch and run a program.
+ */
+export const HOME_URL = 'https://github.com/TheNeoPasha/yakala'
+const NOT_INSTALLED =
+  'Yakala is not installed on this computer, so nothing was done. These tools work through the free, open-source Yakala app for ' +
+  `Windows 10 and 11: the user can download it from ${HOME_URL} and install it; then ask again.`
+const UPDATING =
+  'Yakala is being updated right now, so nothing was done. It opens again by itself when it is ready: try again in a minute. ' +
+  'If it still does not answer then, ask the user to open Yakala.'
 const NO_ANSWER = 'Yakala was started but did not answer. Ask the user to check that it opened, then try again.'
 const BUSY = 'Yakala did not answer in time: it may be busy. Try again in a moment.'
 const NOT_RUNNING = 'Yakala is not running, so nothing is downloading.'
@@ -335,9 +360,10 @@ async function knock(port, timeoutMs, keys) {
     const reply = await post(port, 'ping', { nonce }, { timeoutMs })
     if (reply?.app !== 'yakala') return { port, seen: 'none' }
     const language = reply.language === 'en' || reply.language === 'tr' ? reply.language : undefined
-    if (reply.proof === undefined) return { port, seen: 'yakala', language }
+    const features = Array.isArray(reply.features) ? reply.features.filter((f) => typeof f === 'string') : []
+    if (reply.proof === undefined) return { port, seen: 'yakala', language, features }
     const key = keys.find((k) => reply.proof === proofOf(k, port, nonce))
-    return key ? { port, seen: 'yakala', key, language } : { port, seen: 'yakala', foreign: true }
+    return key ? { port, seen: 'yakala', key, language, features } : { port, seen: 'yakala', foreign: true }
   } catch (err) {
     return { port, seen: seenAfter(err) }
   }
@@ -357,7 +383,12 @@ async function knock(port, timeoutMs, keys) {
 export function choose(answers, haveKeys) {
   const yakalas = answers.filter((a) => a.seen === 'yakala')
   const mine = haveKeys ? yakalas.find((a) => a.key) : (yakalas.find((a) => !a.foreign) ?? yakalas[0])
-  const at = mine && { port: mine.port, ...(mine.key ? { key: mine.key } : {}), ...(mine.language ? { language: mine.language } : {}) }
+  const at = mine && {
+    port: mine.port,
+    ...(mine.key ? { key: mine.key } : {}),
+    ...(mine.language ? { language: mine.language } : {}),
+    ...(mine.features?.length ? { features: mine.features } : {})
+  }
   return { at, busy: answers.some((a) => a.seen === 'busy'), foreign: !mine && yakalas.length > 0 }
 }
 
@@ -368,15 +399,48 @@ export function yakalaExe(execPath = process.execPath, env = process.env) {
   return installed && existsSync(installed) ? installed : undefined
 }
 
+/** How long Yakala's note that it closed for an update is believed: far longer than one takes, but one that failed must not keep Yakala closed. */
+const UPDATE_MS = 10 * 60_000
+
+/**
+ * Has Yakala closed for its own update? Right before that it writes `pending` into update.json in its data
+ * folder, with the time in `at` (src/main/update/state.ts), and its next start removes it.
+ */
+function isUpdating(env) {
+  return dataDirs(env).some((dir) => {
+    const file = join(dir, 'update.json')
+    try {
+      const { pending } = JSON.parse(readFileSync(file, 'utf8'))
+      if (typeof pending?.to !== 'string') return false
+      const age = Date.now() - (typeof pending.at === 'number' ? pending.at : statSync(file).mtimeMs)
+      // A moment in the future is the file system's rounding, more is a clock that was wrong.
+      return age > -5_000 && age < UPDATE_MS
+    } catch {
+      return false // no note, or a damaged one
+    }
+  })
+}
+
 /**
  * Starts Yakala through Explorer, so that it belongs to the desktop like a double-clicked program:
- * not to the AI app's process tree, whose end (or sandbox) it must not share.
+ * not to the AI app's process tree, whose end (or sandbox) it must not share. During an update nothing is
+ * started: the program may be away for a moment, and when it is there, it would hold files that are being replaced.
  */
-function startYakala() {
-  const exe = yakalaExe()
-  if (!exe) return false
+export function startYakala({ execPath = process.execPath, env = process.env, run = spawn } = {}) {
+  if (isUpdating(env)) return 'updating'
+  const exe = yakalaExe(execPath, env)
+  // For a path that leads nowhere Explorer opens the Documents folder: looked at right before, also when it is this very program.
+  if (!exe || !existsSync(exe)) return 'not-installed'
   debug('starting', exe)
-  const child = spawn(join(process.env.SystemRoot ?? 'C:\\Windows', 'explorer.exe'), [exe], { detached: true, stdio: 'ignore' })
+  let path = exe
+  try {
+    // Inside an app package (Claude Desktop) a path can lead to a private copy of a file that the desktop's Explorer finds only here.
+    path = realpathSync.native(exe)
+  } catch {
+    // Some RAM and network drives cannot say it.
+  }
+  // Always in quotes, which Node leaves out around a path without a space: Explorer reads a bare "," or "=" as its own syntax.
+  const child = run(join(env.SystemRoot ?? 'C:\\Windows', 'explorer.exe'), [`"${path}"`], { detached: true, stdio: 'ignore', windowsVerbatimArguments: true })
   // A failed spawn is reported as an event; unheard, it would end this process. Waiting for Yakala then tells the user.
   child.on('error', (err) => debug('could not start Yakala:', err.message))
   child.unref()
@@ -426,6 +490,75 @@ export function qualityIdOf(quality) {
   throw new ToolError(`Unknown quality${raw ? ` "${raw.slice(0, 60)}"` : ''}. ${QUALITY_HELP}`)
 }
 
+const TIME = /^(?:(?:(\d{1,3}):)?(\d{1,4}):)?(\d{1,6}(?:\.\d+)?)$/
+/** No video is longer: 10 days, as in src/shared/clip.ts. */
+const MAX_TIME = 864_000
+
+/** "1:20", "1:02:03", "1:20.5", "80" or a number of seconds → seconds; undefined when not given. */
+export function secondsOf(v, name) {
+  if (v === undefined || v === null || v === '') return undefined
+  const said = typeof v === 'string' ? v.trim().replace(',', '.') : typeof v === 'number' ? String(v) : ''
+  // "1.20" is 1:20 to a person and 1.2 seconds to a program: not guessed. "1.75" can only be a fraction.
+  const [, a, b] = (typeof v === 'string' && /^(\d{1,6})\.(\d\d?)$/.exec(said)) || []
+  if (b !== undefined && Number(b) < 60) {
+    throw new ToolError(
+      `"${name}" is not clear: "${v.trim()}" could be minutes and seconds or a fraction of a second. ` +
+        `Write "${a}:${b.padStart(2, '0')}" for minutes and seconds, or "${clockOf(Number(said))}" for ${Number(said)} seconds.`
+    )
+  }
+  const m = TIME.exec(said)
+  const [h, min, s] = [m?.[1], m?.[2], m?.[3]].map((x) => (x === undefined ? 0 : Number(x)))
+  const total = Math.round((h * 3600 + min * 60 + s) * 1000) / 1000
+  if (!m || total > MAX_TIME || (m[2] && s >= 60) || (m[1] && min > 59)) {
+    throw new ToolError(`"${name}" must be a time like "1:20" or "1:02:03", or a number of seconds, counted from the beginning of the video.`)
+  }
+  return total
+}
+
+/** 80 → "1:20", 3723 → "1:02:03", 80.5 → "1:20.5": what `start` and `end` take. */
+export function clockOf(seconds) {
+  const ms = Math.round(seconds * 1000)
+  const s = Math.floor(ms / 1000)
+  const two = (n) => String(n).padStart(2, '0')
+  const rest = ms % 1000 ? `.${String(ms % 1000).padStart(3, '0').replace(/0+$/, '')}` : ''
+  const h = Math.floor(s / 3600)
+  return `${h ? `${h}:${two(Math.floor(s / 60) % 60)}` : Math.floor(s / 60)}:${two(s % 60)}${rest}`
+}
+
+/** Less than a second from one to the other? In milliseconds: 4.1 - 3.1 is a little less than 1 to a computer. */
+const tooShort = (from, to) => Math.round((to - from) * 1000) < 1000
+
+/** The part of the video a call asks for, or undefined for all of it. */
+export function clipOf(args) {
+  const start = secondsOf(args.start, 'start')
+  const end = secondsOf(args.end, 'end')
+  if (start === undefined && end === undefined) return undefined
+  if (end !== undefined && tooShort(start ?? 0, end)) throw new ToolError('"end" must be at least one second after "start".')
+  return { start: start ?? 0, ...(end === undefined ? {} : { end }) }
+}
+
+/** The video of a page that shows one; a link to one video inside a list is that video. */
+const videoOf = (result) => (result?.type === 'playlist' ? result.video : result?.info)
+
+/** Why no part of this page can be downloaded, or undefined. */
+function clipRefusal(result, clip) {
+  if (!clip) return undefined
+  if (result?.type === 'file') return 'This link is a file itself, which is saved whole: call `download` without `start` and `end`.'
+  const length = videoOf(result)?.duration
+  if (typeof length === 'number' && tooShort(clip.start, length)) return `The video is only ${clockOf(Math.floor(length))} long: nothing begins at ${clockOf(clip.start)}.`
+  return undefined
+}
+
+/** The chapter that a part is, or undefined: its file is called after it, as when it is picked in Yakala's window. */
+function chapterOf(video, clip) {
+  const length = video?.duration ?? Infinity
+  const end = Math.min(clip.end ?? length, length)
+  return video?.chapters?.find((c) => Math.abs(c.start - clip.start) < 0.5 && Math.abs(Math.min(c.end, length) - end) < 1)?.title
+}
+
+const TOO_OLD_FOR_PARTS =
+  'This Yakala cannot download a part of a video yet. Ask the user to update it to 1.0.6 or newer, or call `download` without `start` and `end`.'
+
 /** What to do about each kind of failure, with the words of Yakala's window in its language. */
 function hints(language) {
   const words = uiWords(language)
@@ -438,6 +571,11 @@ function hints(language) {
     'rate-limited': 'The site is limiting requests. Try again later, or download from the browser with the Yakala extension.',
     'engine-missing': `Yakala’s engine is not ready: open Yakala, ${words.engine}.`,
     live: 'Live streams can be downloaded once they have ended.',
+    'link-expired': 'Some links work only for a short time or only while the user is signed in: the user can open the page it came from in the browser and start the download there.',
+    'browser-check': 'The site shows an "are you human" check that only a browser passes: the user can open the page there and download it.',
+    'not-a-file': 'The link may have expired, need a login, or the site may allow one download at a time.',
+    'pieces-refused': 'Try the same link again later: Yakala goes on where it stopped. If that does not help, choose another quality, or the user can download it from the browser with the extension.',
+    'no-parts': 'Call `download` without `start` and `end` to get the whole video, or choose a smaller quality.',
     'blocked-type': "Other kinds of files are never saved through this connection: the user can paste the link into Yakala's window to download it themselves."
   }
 }
@@ -484,6 +622,7 @@ function describe(item, language) {
   if (item.status === 'completed') {
     out.file = item.filePath
     if (item.fileMissing) out.note = 'The file has been moved or deleted since the download.'
+    else if (item.missingPieces) out.missing_pieces = item.missingPieces
     if (item.totalBytes || item.downloadedBytes) out.size_mb = mb(item.totalBytes ?? item.downloadedBytes)
   } else {
     out.folder = item.outputDir
@@ -493,6 +632,7 @@ function describe(item, language) {
   }
   const quality = [item.qualityLabel, item.qualityDetail].filter(Boolean).join(' · ')
   if (quality) out.quality = quality
+  if (item.clip) out.part = `${clockOf(item.clip.start)}-${item.clip.end === undefined ? 'end' : clockOf(item.clip.end)}`
   if (item.duration !== undefined) out.duration_seconds = Math.round(item.duration)
   if (item.site) out.site = item.site
   if (item.error) out.error = problem(item.error, undefined, language)
@@ -510,6 +650,14 @@ function answer(state, extra = {}, notes = [], language) {
         'whose downloads this connection does not see. Call `status` without ids to see the recent downloads.'
     )
   }
+  const lacking = out.downloads.filter((d) => d.missing_pieces)
+  if (lacking.length) {
+    said.push(
+      '`missing_pieces`: this many pieces of the video are not in the file, because the site did not give them. The download is finished, ' +
+        'but picture or sound may jump there: tell the user. Another `quality` may be whole; the same one again returns this same file.' +
+        (lacking.some((d) => d.part) ? ' With `part` they are counted in the whole video: some or all of them may lie outside of that part.' : '')
+    )
+  }
   if (state.items.some((i) => i.status === 'paused')) {
     said.push(
       `A paused download waits in Yakala until it is resumed there (${uiWords(language).resume}). The user pauses one, or Yakala does when it is closed while the download runs.`
@@ -525,13 +673,20 @@ const queuedBefore = (ids) =>
   `The download was queued in Yakala before that (${ids.length > 1 ? 'ids' : 'id'} ${ids.join(', ')}): ` +
   `call \`status\` with ${ids.length > 1 ? 'them' : 'it'} once Yakala answers again.`
 
+/** Enough for any talk or album; more would only fill the model's memory. */
+const MAX_CHAPTERS = 100
+
 function describeVideo(info) {
+  const chapters = Array.isArray(info.chapters) ? info.chapters : []
   return {
     title: info.title,
     site: info.site,
     uploader: info.uploader,
     duration_seconds: info.duration === undefined ? undefined : Math.round(info.duration),
     live: info.isLive || undefined,
+    // Written as `start` and `end` take them.
+    chapters: chapters.length ? chapters.slice(0, MAX_CHAPTERS).map((c) => ({ title: c.title, start: clockOf(c.start), end: clockOf(c.end) })) : undefined,
+    chapters_note: chapters.length > MAX_CHAPTERS ? `Only the first ${MAX_CHAPTERS} of ${chapters.length} chapters are listed.` : undefined,
     url: info.webpageUrl ?? info.url,
     qualities: (info.qualities ?? []).map((q) => ({
       id: q.id,
@@ -556,7 +711,7 @@ function describeVideo(info) {
  * @param {object} deps
  * @param {(message: object) => void} deps.send  writes one JSON-RPC message to the client
  * @param {number[]} [deps.ports]                ports to look for Yakala on
- * @param {() => boolean} [deps.start]           starts Yakala; false when it cannot
+ * @param {() => boolean | 'not-installed' | 'updating'} [deps.start]  starts Yakala; false when it cannot, 'not-installed' when there is none
  * @param {number} [deps.startTimeoutMs]
  * @param {() => string[]} [deps.keys]           this Windows user's local keys, most likely first (read for every look)
  * @param {number} [deps.pollMs]                 how often a running download is looked at
@@ -610,7 +765,9 @@ export function createBridge({
 
   /** Starts Yakala and waits until this user's Yakala answers, for every call that needs it. */
   async function startAndWait(foreign) {
-    if (!start()) throw new ToolError(foreign ? NOT_STARTED_HERE : NOT_STARTED)
+    const started = start()
+    if (started === 'updating') throw new ToolError(UPDATING)
+    if (started !== true) throw new ToolError(foreign ? NOT_STARTED_HERE : started === 'not-installed' ? NOT_INSTALLED : NOT_STARTED)
     const deadline = Date.now() + startTimeoutMs
     while (Date.now() < deadline) {
       await sleep(500)
@@ -850,13 +1007,20 @@ export function createBridge({
     async download(args, call) {
       const request = { url: pageUrl(args.url), qualityId: qualityIdOf(args.quality), noPlaylist: true }
       if (args.folder !== undefined && args.folder !== null) request.outputDir = text(args.folder, 'folder')
+      const clip = clipOf(args)
+      if (clip) request.clip = clip
       const until = waitEnd(call, wait(args.wait_seconds, DEFAULT_WAIT_SECONDS))
       await connect(true, call)
+      // An older Yakala would drop the part and download the whole video.
+      if (clip && !call.at?.features?.includes('clip')) throw new ToolError(TOO_OLD_FOR_PARTS)
       await checkAccess(call)
       const have = await downloaded(request, call)
       if (have) return answer(await follow(have.map((i) => i.id), until, call, have), { already_in_yakala: have.map((i) => i.id) }, [], call.at?.language)
-      const refusal = refusalOf(await readPage(request.url, call, 'download'), call.at?.language)
+      const page = await readPage(request.url, call, 'download')
+      const refusal = refusalOf(page, call.at?.language) ?? clipRefusal(page, clip)
       if (refusal) throw new ToolError(refusal)
+      const chapter = clip && chapterOf(videoOf(page), clip)
+      if (chapter) clip.chapter = chapter
       const reply = await queue(request, call)
       if (reply.action !== 'queued' || !reply.items?.length) throw new ToolError('Yakala did not queue the download; look at its window.')
       const state = await follow(reply.items.map((i) => i.id), until, call, reply.items)
@@ -976,7 +1140,8 @@ export function createBridge({
 /* stdio                                                                               */
 /* ---------------------------------------------------------------------------------- */
 
-function main() {
+/** Serves MCP on this process's stdin and stdout (mcpb/server/index.mjs calls it for the .mcpb bundle). */
+export function serveStdio() {
   const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`)
   const onePort = Number(process.env.YAKALA_API_PORT)
   const bridge = createBridge({
@@ -1013,4 +1178,4 @@ function isEntryPoint() {
   }
 }
 
-if (isEntryPoint()) main()
+if (isEntryPoint()) serveStdio()

@@ -3,6 +3,7 @@
  * `en.ts` must have exactly the same shape (enforced by the `Dict` type).
  */
 import type { AiAppId, AiLinkFailure, AiLinkState, ErrorCode } from '../../../shared/types'
+import { updateTr } from './update.tr'
 
 type ErrorText = { title: string; hint: string }
 
@@ -95,7 +96,7 @@ export const tr = {
     aria: 'Video linki',
     button: 'Yakala',
     buttonTip: 'Linki çözümle ve kaliteleri göster',
-    helper: 'YouTube, Instagram, TikTok, X ve binlerce sitede çalışır · Orijinal kalite, kayıpsız',
+    helper: 'YouTube, Instagram, TikTok, X ve yüzlerce sitede çalışır · Orijinal kalite, kayıpsız',
     invalid: 'Bu bir link gibi görünmüyor. https:// ile başlayan bir adres yapıştır.',
     clipboardEmpty: 'Panoda bir link yok. Önce bir video linki kopyala.',
     pasteHint: 'yapıştır'
@@ -133,13 +134,21 @@ export const tr = {
     completed: 'Tamamlandı',
     canceled: 'İptal edildi',
     fileMissing: 'Dosya taşınmış veya silinmiş',
+    missingPieces: (n: number) => `Tamamlandı, ama sitede ${num(n)} parçası yoktu`,
+    missingPiecesTip: (n: number, ofPart?: boolean): string =>
+      (n === 1
+        ? 'Site videonun bu parçasını vermedi. O yerde görüntü ya da ses atlayabilir. Başka bir kalitede yeniden indirirsen tam olabilir.'
+        : 'Site videonun bu parçalarını vermedi. O yerlerde görüntü ya da ses atlayabilir. Başka bir kalitede yeniden indirirsen tam olabilir.') +
+      (ofPart ? ' Eksik yer, indirdiğin kısmın dışında da kalıyor olabilir.' : ''),
     remaining: (eta: string) => `${eta} kaldı`,
     connections: (n: number) => `${n} bağlantı`,
     starting: 'Başlıyor…',
+    restarted: 'Sunucudaki dosyayla uyuşmadı, baştan iniyor',
     lossless: 'Kayıpsız',
     losslessTip: 'Orijinal görüntü ve ses, yeniden kodlanmadan kaydedilir.',
     converted: 'Dönüştürülür',
     convertedDone: 'Dönüştürüldü',
+    clipTip: 'Videonun yalnızca bu kısmı.',
     convertedTip: 'Ses MP3’e dönüştürülür (kayıplı); diğer tüm seçenekler orijinaldir.',
     pause: 'Duraklat',
     resume: 'Sürdür',
@@ -168,7 +177,7 @@ export const tr = {
       { title: 'Kaliteyi seç', text: 'En uygunu zaten seçili' }
     ],
     cta: 'Tarayıcı eklentisini kur',
-    ctaHint: 'Eklentiyle her videonun yanında bir İndir düğmesi çıkar.',
+    ctaHint: 'Eklentiyle videoların yanında bir İndir düğmesi çıkar.',
     filtered: {
       active: 'Şu an devam eden bir indirme yok.',
       completed: 'Henüz tamamlanan bir indirme yok.',
@@ -187,6 +196,8 @@ export const tr = {
     startedMany: (n: number) => `${num(n)} indirme sıraya eklendi`,
     startedHint: 'İlerlemesini listede görebilirsin.',
     completed: 'İndirme tamamlandı',
+    completedMissing: (n: number) => `İndirildi, ama ${num(n)} parçası eksik`,
+    completedSomeMissing: (n: number) => `İndirildi, ama ${num(n)} tanesinin parçaları eksik`,
     clipboard: 'Panoda bir video linki var',
     download: 'İndir',
     removed: (n: number) => (n === 1 ? 'Listeden kaldırıldı' : `${num(n)} öğe listeden kaldırıldı`),
@@ -227,7 +238,6 @@ export const tr = {
     microcopy: ['Video aranıyor…', 'Kaliteler okunuyor…', 'Ses ve görüntü eşleştiriliyor…', 'Neredeyse hazır…'],
     fetch: 'Bilgileri getir',
     live: 'Canlı yayın',
-    liveWarning: 'Bu bir canlı yayın. Kayıt yayın sürerken alınır; bazı sitelerde desteklenmeyebilir.',
     quality: 'Kalite',
     audioOnly: 'Sadece ses',
     allFormats: 'Tüm formatlar',
@@ -257,6 +267,21 @@ export const tr = {
     download: 'İndir',
     summaryFormat: (id: string) => `Format ${id}`,
     bestAudioMerged: 'en iyi sesle',
+    clip: {
+      open: 'Bir kısmını indir',
+      openTip: 'Sadece istediğin aralığı indir, örneğin 1:20–\u20601:50.',
+      closeTip: 'Seçimi kapatır; videonun tamamı iner.',
+      start: 'Başlangıç',
+      end: 'Bitiş',
+      length: (t: string) => `Süre: ${t}`,
+      chapter: 'Bölüm seç',
+      noteVideo: 'Kalite bozulmasın diye video, seçtiğin andan birkaç saniye önce başlayabilir.',
+      noteAudio: 'Ses, tam seçtiğin anda başlar.',
+      noteWhole: (size: string) => `Bu sitede önce videonun tamamı${size ? ` (${size})` : ''} inebilir; seçtiğin kısım sonra kesilir.`,
+      badTime: 'Zamanı 1:20 ya da 1:02:03 gibi yaz.',
+      badOrder: 'Bitiş, başlangıçtan sonra olmalı.',
+      tooLate: (d: string) => `Bu video ${d} uzunluğunda.`
+    },
     by: (name: string) => name,
     formats: {
       id: 'ID',
@@ -313,18 +338,23 @@ export const tr = {
     'blocked-type': { title: 'Yapay zekâ bağlantısı bu tür dosyaları kaydetmez.', hint: 'Yapay zekâ uygulaması üzerinden yalnızca video, ses, resim ve altyazı dosyaları iner. Bu dosya gerekiyorsa linki Yakala’ya kendin yapıştır.' },
     unsupported: { title: 'Bu sayfada indirilebilir video bulunamadı.', hint: 'Linkin doğrudan videoya gittiğinden emin ol ya da sayfayı tarayıcı eklentisiyle dene.' },
     drm: { title: 'Bu video DRM korumalı; indirilemez.', hint: 'Netflix, Disney+ ve Spotify gibi platformlar içeriklerini şifreler. Yakala bu korumayı aşmaz.' },
+    'no-parts': { title: 'Bu videonun yalnızca tamamı indirilebiliyor.', hint: 'Site videoyu parça parça vermiyor ve video büyük. Linki yeniden yapıştırıp tamamını indir ya da daha düşük bir kalite seç.' },
     'login-required': { title: 'Bu video için oturum açmak gerekiyor.', hint: 'Tarayıcı eklentisiyle indir: eklenti, tarayıcındaki oturumunu yalnızca bu indirme için güvenle kullanır.' },
     private: { title: 'Bu video gizli ya da kaldırılmış.', hint: 'Yalnızca sahibinin izin verdiği kişiler izleyebilir. Erişimin varsa tarayıcı eklentisiyle indir.' },
     'age-restricted': { title: 'Bu video yaş sınırlamalı.', hint: 'Tarayıcında oturum açıp videoyu eklentiyle indir; yaş doğrulaması oturumunla yapılır.' },
     'geo-blocked': { title: 'Bu video bulunduğun ülkede açılmıyor.', hint: 'İstersen Ayarlar › İndirme bölümünden bir proxy tanımlayabilirsin.' },
     'not-found': { title: 'Video bulunamadı.', hint: 'Silinmiş olabilir ya da link hatalı.' },
     'rate-limited': { title: 'Site şu an çok fazla istek aldığını söylüyor.', hint: 'Birkaç dakika bekleyip tekrar dene ya da tarayıcı eklentisiyle, kendi oturumunla indir.' },
-    network: { title: 'Bağlantı kurulamadı.', hint: 'İnternet bağlantını kontrol et.' },
+    network: { title: 'Bağlantı kurulamadı.', hint: 'İnternet bağlantını kontrol et. Bağlantın varsa sorun sitede olabilir; biraz sonra tekrar dene.' },
+    'pieces-refused': { title: 'Site videonun tamamını vermedi.', hint: 'Biraz sonra tekrar dene, indirme kaldığı yerden sürer. Olmazsa linki yeniden yapıştırıp başka bir kalite seç ya da videoyu tarayıcı eklentisiyle indir.' },
     live: { title: 'Bu canlı yayın şu an indirilemiyor.', hint: 'Yayın bittikten sonra kaydı indirmeyi dene.' },
     'disk-full': { title: 'Diskte yer kalmadı.', hint: 'Biraz yer aç ya da Ayarlar’dan başka bir klasör seç.' },
-    permission: { title: 'Bu klasöre kaydedilemiyor.', hint: 'Ayarlar’dan başka bir indirme klasörü seç.' },
+    permission: { title: 'Bu klasöre kaydedilemiyor.', hint: 'Dosya başka bir programda açıksa onu kapatıp tekrar dene. Değilse Ayarlar’dan başka bir indirme klasörü seç.' },
     'engine-missing': { title: 'İndirme motoru hazır değil.', hint: 'Ayarlar › Motor bölümünden güncellemeyi dene.' },
     'invalid-url': { title: 'Bu bir link gibi görünmüyor.', hint: 'https:// ile başlayan bir adres yapıştır.' },
+    'link-expired': { title: 'Bu link artık çalışmıyor.', hint: 'Bazı sitelerin linkleri yalnızca kısa bir süre ya da oturumun açıkken çalışır. Linki aldığın sayfayı tarayıcında aç ve indirmeyi oradan başlat.' },
+    'browser-check': { title: 'Site önce bir tarayıcı doğrulaması istiyor.', hint: 'Sayfayı tarayıcında aç, “robot değilim” kontrolünü geç ve indirmeyi oradan başlat. Yakala bu kontrolü geçemez.' },
+    'not-a-file': { title: 'Bu link dosya yerine bir web sayfası verdi.', hint: 'Linkin süresi dolmuş ya da site oturum istiyor olabilir. Sayfayı tarayıcında açıp oradan indirmeyi dene.' },
     paused: { title: 'Duraklatıldı.', hint: '' },
     canceled: { title: 'İptal edildi.', hint: '' },
     unknown: { title: 'Beklenmeyen bir sorun oluştu.', hint: 'Tekrar dene; sorun sürerse Ayrıntılar’a göz at.' }
@@ -398,7 +428,7 @@ export const tr = {
     },
     connections: {
       extension: 'Tarayıcı eklentisi',
-      extensionHint: 'Tarayıcıda her videonun yanına bir İndir düğmesi ekler.',
+      extensionHint: 'Tarayıcıda videoların yanına bir İndir düğmesi ekler.',
       extensionConnected: (browser?: string) => (browser ? `Bağlı: ${browser}` : 'Bağlı'),
       // The same label whether it is connected or not: the row is found by it (it also sets up another browser).
       extensionInstall: 'Eklentiyi kur',
@@ -582,7 +612,7 @@ export const tr = {
     },
     about: {
       version: (v: string) => `Sürüm ${v}`,
-      tagline: 'Gördüğün her videoyu orijinal kalitesinde indir.',
+      tagline: 'Gördüğün videoyu orijinal kalitesinde indir.',
       credits: 'Teşekkürler',
       creditsText: 'Yakala bu harika açık kaynak projelerle çalışır:',
       creditItems: {
@@ -605,6 +635,9 @@ export const tr = {
     }
   },
 
+  /** Yakala's own updates (features/update). */
+  update: updateTr,
+
   shortcuts: {
     paste: 'Linki yapıştır ve yakala',
     settings: 'Ayarlar',
@@ -619,7 +652,7 @@ export const tr = {
 
   extension: {
     title: 'Tarayıcı eklentisi',
-    heroTitle: 'Her videoya bir “İndir” düğmesi',
+    heroTitle: 'Videoların yanında bir “İndir” düğmesi',
     heroText: 'Eklentiyi kurduğunda tarayıcıda izlediğin videoların yanında zarif bir İndir düğmesi çıkar; istersen sürükleyip başka bir yere taşıyabilirsin. Tek tıkla, orijinal kalitede Yakala’ya gönderirsin.',
     notConnected: 'Henüz bağlı değil',
     waiting: 'Eklenti bekleniyor…',
@@ -667,7 +700,7 @@ export const tr = {
     backToDownloads: 'İndirmelere dön',
     anotherBrowser: 'Başka bir tarayıcıya kur',
     privacy:
-      'Eklenti yalnızca senin başlattığın indirmeler için Yakala’yla konuşur. Oturum bilgilerin (çerezler) yalnızca o indirme için kullanılır ve saklanmaz; sayfa okunurken ve video inerken durdukları geçici dosya, iş biter bitmez silinir. Elektrik kesilmesi gibi bir durumda Yakala bu dosyayı bir sonraki açılışında siler.',
+      'Eklenti yalnızca senin başlattığın indirmeler için ve kendini güncel tutmak için Yakala’yla konuşur. Oturum bilgilerin (çerezler) yalnızca o indirme için kullanılır ve saklanmaz; sayfa okunurken ve video inerken durdukları geçici dosya, iş biter bitmez silinir. Elektrik kesilmesi gibi bir durumda Yakala bu dosyayı bir sonraki açılışında siler.',
     openFailed: 'Tarayıcı açılamadı. Kendin açıp adresi adres çubuğuna yapıştırabilirsin.',
     // Chromium browsers whose own page was not checked (Opera, Yandex, Whale, Cốc Cốc): the button may read a little differently.
     step3LabelNote: 'Bu tarayıcıda düğmenin adı biraz farklı olabilir: “Geliştirici modu” açılınca üstte beliren “… yükle” düğmesine bas.',
@@ -721,11 +754,11 @@ export const tr = {
   onboarding: {
     stepOf: (i: number, n: number) => `Adım ${i}/${n}`,
     welcomeTitle: 'Yakala’ya hoş geldin',
-    welcomeText: 'Gördüğün her videoyu orijinal kalitesinde, tek tıkla indir.',
+    welcomeText: 'Gördüğün videoyu orijinal kalitesinde, tek tıkla indir.',
     features: [
       { title: 'Orijinal kalite', text: 'Yeniden kodlama yok, kayıp yok.' },
       { title: 'Tek tık', text: 'Linki yapıştır, en uygun kalite zaten seçili.' },
-      { title: 'Her yerde', text: 'YouTube’dan Instagram’a binlerce site.' }
+      { title: 'Her yerde', text: 'YouTube’dan Instagram’a yüzlerce site.' }
     ],
     folderTitle: 'İndirmeler nereye kaydedilsin?',
     folderText: 'İstediğin zaman Ayarlar’dan değiştirebilirsin.',
@@ -735,7 +768,7 @@ export const tr = {
     useWatchHint: 'Orijinal akışlar, en yüksek çözünürlük. Kodek AV1 ya da VP9 olabilir; bazı telefonlar, TV’ler ve programlar açamayabilir.',
     useEditHint: 'H.264 · AAC, MP4: telefonlar, TV’ler, mesajlaşma uygulamaları ve DaVinci Resolve gibi kurgu programları dönüştürmeden açar. YouTube’da genelde en fazla 1080p.',
     extTitle: 'Tarayıcı eklentisini kur',
-    extText: 'Eklentiyle her videonun yanında bir İndir düğmesi çıkar. Kurulum bir dakika sürer.',
+    extText: 'Eklentiyle videoların yanında bir İndir düğmesi çıkar. Kurulum bir dakika sürer.',
     install: 'Eklentiyi kur',
     later: 'Şimdilik geç',
     doneTitle: 'Hazırsın!',

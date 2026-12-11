@@ -1,0 +1,50 @@
+/* The note above the live demo. The app's own page is untouched: the bar takes a strip of the window and
+   #root gets the rest (the app fills its parent, not the viewport). */
+html,
+body {
+  height: 100%;
+}
+body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+#root {
+  height: auto;
+  min-height: 0;
+}
+#yk-demo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 12px 6px 16px;
+  border-bottom: 1px solid var(--yk-line);
+  background: var(--yk-sidebar);
+  color: var(--yk-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+#yk-demo p {
+  margin: 0;
+  min-width: 0;
+  flex: 1;
+}
+#yk-demo b {
+  color: var(--yk-fg);
+  font-weight: 600;
+}
+#yk-demo a {
+  flex: none;
+  color: var(--yk-fg);
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid var(--yk-line-strong);
+  border-radius: 8px;
+  padding: 5px 12px;
+}
+#yk-demo a:hover {
+  background: var(--yk-raised);
+}
+#yk-demo[data-note] p {
+  color: var(--yk-fg);
+}

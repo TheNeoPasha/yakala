@@ -28,6 +28,7 @@ import type {
   ErrorCode,
   SubtitleOptions
 } from '../../shared/types'
+import { coerceClip } from '../../shared/clip'
 import type { Logger, SavedFileProblem, SavedFileProblemKind, SavedFileProblemListener } from '../contracts'
 
 export const STORE_VERSION = 2
@@ -51,6 +52,7 @@ export const ERROR_CODES: readonly ErrorCode[] = [
   'unsupported',
   'blocked-type',
   'drm',
+  'no-parts',
   'login-required',
   'private',
   'age-restricted',
@@ -58,11 +60,15 @@ export const ERROR_CODES: readonly ErrorCode[] = [
   'not-found',
   'rate-limited',
   'network',
+  'pieces-refused',
   'live',
   'disk-full',
   'permission',
   'engine-missing',
   'invalid-url',
+  'link-expired',
+  'browser-check',
+  'not-a-file',
   'paused',
   'canceled',
   'unknown'
@@ -490,6 +496,12 @@ export function coerceRequest(raw: unknown): DownloadRequest | null {
   if (subtitles) req.subtitles = subtitles
   const playlist = coercePlaylist(raw.playlist)
   if (playlist) req.playlist = playlist
+  if (raw.clip !== undefined) {
+    // A part whose range cannot be read must not come back as the whole video.
+    const clip = coerceClip(raw.clip)
+    if (!clip) return null
+    req.clip = clip
+  }
   const noPlaylist = optBool(raw.noPlaylist)
   if (noPlaylist !== undefined) req.noPlaylist = noPlaylist
   const startPaused = optBool(raw.startPaused)
@@ -570,6 +582,8 @@ export function coerceItem(raw: unknown): DownloadItem | null {
   const completedAt = optNumber(raw.completedAt)
   if (completedAt !== undefined) item.completedAt = completedAt
   if (raw.fileMissing === true) item.fileMissing = true
+  const missingPieces = optNumber(raw.missingPieces)
+  if (missingPieces !== undefined && Number.isInteger(missingPieces) && missingPieces > 0) item.missingPieces = missingPieces
   if (isPlainObject(raw.engineState)) item.engineState = raw.engineState
   // The manager's duplicate key, taken when the item was created: keeps a restart from downloading it again.
   const dedupeKey = optString(raw.dedupeKey, 200)
@@ -578,9 +592,9 @@ export function coerceItem(raw: unknown): DownloadItem | null {
   return item
 }
 
-/** Copy of an item that is safe to write to disk (no cookies, no credential headers). */
+/** Copy of an item that is safe to write to disk (no cookies, no credential headers, no signed address a link led to). */
 export function itemForDisk(item: DownloadItem): DownloadItem {
-  const { cookies: _cookies, headers, ...rest } = item.request
+  const { cookies: _cookies, finalUrl: _finalUrl, headers, ...rest } = item.request
   const request: DownloadRequest = { ...rest }
   if (headers) {
     const kept: Record<string, string> = {}

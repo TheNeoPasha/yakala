@@ -39,7 +39,7 @@ export function SubtitleLangPicker({ value, onChange }: { value: string[]; onCha
             )}
           >
             {on ? (
-              <span className="grid size-4 place-items-center rounded-full bg-brand-gradient text-[9px] font-bold text-white tabular">{order + 1}</span>
+              <span className="grid size-4 place-items-center rounded-full bg-brand text-[9px] font-bold text-white tabular">{order + 1}</span>
             ) : null}
             {languageName(lang, code)}
             {on ? <Check className="size-3 text-brand-fg" strokeWidth={3} /> : null}

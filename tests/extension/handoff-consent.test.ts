@@ -113,7 +113,10 @@ async function start(firefox: boolean) {
     b.downloads.onCreated.fire({ ...BIG })
     await settle()
   }
-  return { ...b, H, fetch, download }
+  const untouched = (): void => {
+    for (const f of [b.downloads.pause, b.downloads.resume, b.downloads.cancel, b.downloads.erase]) expect(f).not.toHaveBeenCalled()
+  }
+  return { ...b, H, fetch, download, untouched }
 }
 
 afterEach(() => {
@@ -133,11 +136,9 @@ describe('Firefox: the "downloads" permission and the "website activity" data co
     expect(b.local['handoff']).toBe(true)
     await b.download()
     expect(b.contains).toHaveBeenCalledWith(FIREFOX_NEEDS)
-    expect(b.downloads.pause).toHaveBeenCalledWith(7)
-    // Yakala does not answer here: the browser gets its download back
-    expect(b.downloads.resume).toHaveBeenCalledWith(7)
-    expect(b.downloads.cancel).not.toHaveBeenCalled()
     expect(b.fetch).toHaveBeenCalled()
+    // Yakala does not answer here: the browser's download was never touched
+    b.untouched()
     for (const [url] of b.fetch.mock.calls) expect(url).toMatch(/^http:\/\/127\.0\.0\.1:9\//)
   })
 
@@ -147,11 +148,10 @@ describe('Firefox: the "downloads" permission and the "website activity" data co
     await settle()
     expect(b.local['handoff']).toBe(false)
     await b.download()
-    expect(b.downloads.pause).not.toHaveBeenCalled()
+    expect(b.fetch).not.toHaveBeenCalled()
     // not even with the switch stored as on
     b.local['handoff'] = true
     await b.download()
-    expect(b.downloads.pause).not.toHaveBeenCalled()
     expect(b.fetch).not.toHaveBeenCalled()
   })
 
@@ -162,7 +162,7 @@ describe('Firefox: the "downloads" permission and the "website activity" data co
     await settle()
     expect(b.local['handoff']).toBe(true)
     await b.download()
-    expect(b.downloads.pause).toHaveBeenCalledWith(7)
+    expect(b.fetch).toHaveBeenCalled()
   })
 
   it('taking website activity back in about:addons turns it off, even if that news was missed', async () => {
@@ -173,11 +173,10 @@ describe('Firefox: the "downloads" permission and the "website activity" data co
     await settle()
     expect(b.local['handoff']).toBe(false)
     await b.download()
-    expect(b.downloads.pause).not.toHaveBeenCalled()
+    expect(b.fetch).not.toHaveBeenCalled()
     // the consent is checked before every hand-off, not only when the browser reports a change
     b.local['handoff'] = true
     await b.download()
-    expect(b.downloads.pause).not.toHaveBeenCalled()
     expect(b.fetch).not.toHaveBeenCalled()
   })
 
@@ -202,16 +201,16 @@ describe('Chrome: the "downloads" permission alone, as before', () => {
     await settle()
     expect(b.local['handoff']).toBe(true)
     await b.download()
-    expect(b.downloads.pause).toHaveBeenCalledWith(7)
-    expect(b.downloads.resume).toHaveBeenCalledWith(7)
+    expect(b.fetch).toHaveBeenCalled()
+    b.untouched()
     expect(b.contains).toHaveBeenCalled()
     for (const [p] of b.contains.mock.calls) expect(p).toEqual({ permissions: ['downloads'] })
     b.revoke({ permissions: ['downloads'] })
     await settle()
     expect(b.local['handoff']).toBe(false)
-    b.downloads.pause.mockClear()
+    b.fetch.mockClear()
     await b.download()
-    expect(b.downloads.pause).not.toHaveBeenCalled()
+    expect(b.fetch).not.toHaveBeenCalled()
   })
 })
 

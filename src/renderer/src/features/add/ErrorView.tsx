@@ -7,7 +7,7 @@ import { Button } from '../../components/ui/Button'
 import { DialogBody, DialogFooter } from '../../components/ui/Dialog'
 import { errorText } from '../../i18n'
 import { useT } from '../../i18n/useT'
-import { needsBrowserSession } from '../../lib/items'
+import { browserPageFor, needsBrowserSession } from '../../lib/items'
 import { actions } from '../../state/actions'
 import { useData } from '../../state/data'
 import { ui } from '../../state/ui'
@@ -26,7 +26,8 @@ export function ErrorView({ error, url, pageUrl, onRetry, onCancel }: ErrorViewP
   const t = useT()
   const connected = useData((s) => s.extension.connected)
   const text = errorText(t, error.code)
-  const retryable = error.code !== 'drm' && error.code !== 'invalid-url'
+  const retryable = error.code !== 'drm' && error.code !== 'invalid-url' && error.code !== 'link-expired'
+  const page = browserPageFor(error.code, url, pageUrl)
   // Signed-in / age-gated videos: the extension (with the browser's session) is THE fix, so it
   // is the primary action; "Tekrar dene" from the app alone would only fail again.
   const sessionFix = needsBrowserSession(error.code)
@@ -107,6 +108,17 @@ export function ErrorView({ error, url, pageUrl, onRetry, onCancel }: ErrorViewP
             </Button>
             <Button variant="primary" icon={extensionRoute.icon} onClick={extensionRoute.onClick} autoFocus>
               {extensionRoute.label}
+            </Button>
+          </>
+        ) : page ? (
+          <>
+            {retryable ? (
+              <Button variant="secondary" icon={<RotateCw className="size-4" />} onClick={onRetry}>
+                {t.add.error.tryAgain}
+              </Button>
+            ) : null}
+            <Button variant="primary" icon={<ExternalLink className="size-4" />} onClick={() => go(() => void actions.openExternal(page))} autoFocus>
+              {t.add.error.openInBrowser}
             </Button>
           </>
         ) : retryable ? (

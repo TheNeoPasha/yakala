@@ -26,7 +26,10 @@ const DROPPED = new Set([
   'range',
   'if-range',
   'accept-encoding',
-  'http2-settings'
+  'http2-settings',
+  // Cookies travel only as records, which are matched against every host asked (cookieHeaderFor).
+  'cookie',
+  'cookie2'
 ])
 
 const TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/
@@ -73,6 +76,36 @@ export function buildBaseHeaders(user: Record<string, string> | undefined, refer
   // Identity encoding: byte ranges must address the stored bytes, never a gzip stream.
   out['accept-encoding'] = 'identity'
   return out
+}
+
+/** What a browser itself tells a host it is redirected to; everything else was meant for the first host only. */
+const TRAVELS = new Set(['user-agent', 'accept', 'accept-language', 'accept-encoding', 'origin', 'referer'])
+
+/**
+ * The base headers for `to`, when `from` redirects there. To another origin (scheme, host or port) only
+ * what a browser would send goes along: no Authorization, no API key, and of the Referer only its origin
+ * (nothing at all from https to http).
+ */
+export function headersFor(to: URL, from: URL, base: Record<string, string>): Record<string, string> {
+  if (to.origin === from.origin) return base
+  const out: Record<string, string> = {}
+  for (const [name, value] of Object.entries(base)) if (TRAVELS.has(name)) out[name] = value
+  if (out.referer) {
+    const referer = refererFor(to, out.referer)
+    if (referer) out.referer = referer
+    else delete out.referer
+  }
+  return out
+}
+
+function refererFor(to: URL, referer: string): string | undefined {
+  try {
+    const r = new URL(referer)
+    if (r.origin === to.origin) return referer
+    return r.protocol === 'https:' && to.protocol !== 'https:' ? undefined : `${r.origin}/`
+  } catch {
+    return undefined
+  }
 }
 
 function domainMatches(host: string, cookie: CookieRecord): boolean {

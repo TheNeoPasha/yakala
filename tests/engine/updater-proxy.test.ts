@@ -124,9 +124,38 @@ describe('Chromium’s network (a stand-in for net.request)', () => {
     const dest = join(fresh('dl'), 'yt-dlp_win.zip')
     expect(await downloadFile('https://example.invalid/zip', dest, { fetch, sha256: sha(zip) })).toEqual({ size: zip.length, sha256: sha(zip) })
     expect(readFileSync(dest)).toEqual(zip)
-    expect(requests.slice(1).map((r) => r.options.redirect)).toEqual(['follow', 'follow'])
+    // Redirects are followed by fetcher.ts itself, so that https stays https.
+    expect(requests.slice(1).map((r) => r.options.redirect)).toEqual(['manual', 'manual'])
     // one session setting for all of them: the Windows proxy settings
     expect(proxies).toEqual([{ mode: 'system' }])
+  })
+
+  it('a redirect is followed over https only: a checksum that came in the clear would prove nothing', async () => {
+    const to: Record<string, string> = {
+      '/to-cdn': 'https://cdn.example.invalid/sums',
+      '/relative': '/sums',
+      '/down': 'http://cdn.example.invalid/sums',
+      '/late': '/down',
+      '/file': 'file:///C:/Windows/win.ini',
+      '/round': '/round'
+    }
+    const { net, requests } = fakeNet((r) => {
+      const { pathname, protocol } = new URL(r.options.url)
+      expect(protocol, 'nothing is ever asked without https').toBe('https:')
+      if (to[pathname]) r.emit('redirect', 302, 'GET', to[pathname], {})
+      else serve(r)
+    })
+    const fetch = createChromiumFetch(net, { env: {} })
+    const sums = `${sha(zip)}  yt-dlp_win.zip\n`
+    expect(await fetchText('https://example.invalid/to-cdn', { fetch })).toBe(sums)
+    expect(await fetchText('https://example.invalid/relative', { fetch })).toBe(sums)
+    for (const path of ['/down', '/late', '/file']) await expect(fetchText(`https://example.invalid${path}`, { fetch }), path).rejects.toThrow(/without https/)
+    const dir = fresh('down')
+    await expect(downloadFile('https://example.invalid/down', join(dir, 'z.zip'), { fetch, sha256: sha(zip) })).rejects.toThrow(/without https/)
+    expect(readdirSync(dir)).toEqual([])
+    requests.length = 0
+    await expect(fetchText('https://example.invalid/round', { fetch })).rejects.toThrow(/too many redirects/)
+    expect(requests.length).toBeLessThan(15)
   })
 
   it('checksums stay required: a wrong one, a missing one, a 404 — nothing is installed', async () => {
@@ -263,8 +292,8 @@ describe('the binaries manager hands every download of its own to that network, 
     expect(s.error?.message).toMatch(/^yt-dlp update failed: SHA-256 mismatch/)
     expect(seen).toEqual([
       { url: 'https://example.invalid/repo/releases/latest', proxy: 'socks4://10.0.0.5:1080', redirect: 'manual' },
-      { url: 'https://example.invalid/repo/releases/download/2099.01.01/SHA2-256SUMS', proxy: 'socks4://10.0.0.5:1080', redirect: 'follow' },
-      { url: 'https://example.invalid/repo/releases/download/2099.01.01/yt-dlp_win.zip', proxy: 'socks4://10.0.0.5:1080', redirect: 'follow' }
+      { url: 'https://example.invalid/repo/releases/download/2099.01.01/SHA2-256SUMS', proxy: 'socks4://10.0.0.5:1080', redirect: 'manual' },
+      { url: 'https://example.invalid/repo/releases/download/2099.01.01/yt-dlp_win.zip', proxy: 'socks4://10.0.0.5:1080', redirect: 'manual' }
     ])
     expect(s.components.find((c) => c.name === 'yt-dlp')).toMatchObject({ version: '2020.01.01', source: 'bundled' })
     expect(readdirSync(join(user, 'bin')).filter((f) => f !== 'state.json')).toEqual([])

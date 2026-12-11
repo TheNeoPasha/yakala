@@ -7,6 +7,8 @@
  * and scripts/make-packages.mjs never packs one. Both scripts run here as copies in a temporary
  * folder, with every program they start replaced by a stand-in: nothing is built or packed.
  *
+ * A release also needs an update key (update-keys.json): an installer without one can never update itself.
+ *
  * build/installer.nsh removes the copy of the installer that electron-builder keeps for
  * electron-updater, and on a real uninstall what Yakala writes itself while it runs. The NSIS code
  * is checked as text: running it would need the real registry.
@@ -38,10 +40,14 @@ afterAll(() => {
   for (const dir of sandboxes) rmSync(dir, { recursive: true, force: true })
 })
 
-function sandbox(url: string): string {
+/** What update-keys.json says in a project whose maintainer has made the keys. */
+const KEYS = '{ "keys": [{ "id": "0123456789abcdef", "use": "release", "publicKey": "" }] }'
+
+function sandbox(url: string, updateKeys: string | null = KEYS): string {
   const dir = mkdtempSync(join(tmpdir(), 'yakala-release-'))
   sandboxes.push(dir)
   put(join(dir, 'package.json'), JSON.stringify(packageFor(url)))
+  if (updateKeys !== null) put(join(dir, 'update-keys.json'), updateKeys)
   return dir
 }
 
@@ -59,16 +65,21 @@ interface Run {
   status: number | null
   stderr: string
   calls: string[][]
+  /** dist/build.json. */
+  stamp?: unknown
 }
 
-function runDist(url: string, args: string[]): Run {
-  const dir = sandbox(url)
+function runDist(url: string, args: string[], updateKeys?: string | null, prepare?: (dir: string) => void): Run {
+  const dir = sandbox(url, updateKeys)
   put(join(dir, 'scripts', 'dist.mjs'), read('scripts', 'dist.mjs'))
+  put(join(dir, 'scripts', 'lib', 'source-archive.mjs'), read('scripts', 'lib', 'source-archive.mjs'))
   put(join(dir, 'scripts', 'fetch-binaries.mjs'), standIn('fetch-binaries', true))
   put(join(dir, 'scripts', 'collect-licenses.mjs'), standIn('collect-licenses', true))
   put(join(dir, 'node_modules', 'electron-vite', 'bin', 'electron-vite.js'), standIn('electron-vite', false))
   put(join(dir, 'node_modules', 'electron-builder', 'cli.js'), standIn('electron-builder', false))
   const calls = join(dir, 'calls.jsonl')
+  const stamp = join(dir, 'dist', 'build.json')
+  prepare?.(dir)
   const r = spawnSync(process.execPath, [join(dir, 'scripts', 'dist.mjs'), ...args], {
     cwd: dir,
     env: { ...process.env, CALLS: calls },
@@ -77,7 +88,10 @@ function runDist(url: string, args: string[]): Run {
     timeout: 60_000
   })
   const lines = existsSync(calls) ? readFileSync(calls, 'utf8').split('\n').filter(Boolean) : []
-  return { status: r.status, stderr: r.stderr, calls: lines.map((l) => JSON.parse(l) as string[]) }
+  return {
+    ...{ status: r.status, stderr: r.stderr, calls: lines.map((l) => JSON.parse(l) as string[]) },
+    stamp: existsSync(stamp) ? (JSON.parse(readFileSync(stamp, 'utf8')) as unknown) : undefined
+  }
 }
 
 /** What electron-builder was given, without the project folder at the end. */
@@ -114,6 +128,51 @@ describe('scripts/dist.mjs', () => {
       const run = runDist(REAL, args)
       expect(run.status, run.stderr).toBe(0)
       expect(builderArgs(run), args.join(' ')).toEqual(['--win', 'nsis', '--publish', 'never'])
+    }
+  })
+
+  it('a release says which commit it was built from; a build for this computer does not, and an old note goes', () => {
+    let head = ''
+    const git = (dir: string, ...args: string[]): string => {
+      const r = spawnSync('git', ['-c', 'user.name=x', '-c', 'user.email=x@example.com', ...args], { cwd: dir, encoding: 'utf8', windowsHide: true })
+      if (r.status !== 0) throw new Error(r.stderr)
+      return r.stdout.trim()
+    }
+    const checkout = (dir: string): void => {
+      put(join(dir, '.gitignore'), 'calls.jsonl\nnode_modules\ndist\n')
+      put(join(dir, 'dist', 'build.json'), '{"commit":"old"}')
+      git(dir, 'init', '-q')
+      git(dir, 'add', '.')
+      git(dir, 'commit', '-q', '-m', 'x')
+      head = git(dir, 'rev-parse', 'HEAD')
+    }
+    expect(runDist(REAL, [], undefined, checkout).stamp).toEqual({ version: '1.2.3', commit: head, clean: true })
+    const changed = runDist(REAL, [], undefined, (dir) => {
+      checkout(dir)
+      put(join(dir, 'src', 'new.ts'), '')
+    })
+    expect(changed.stamp).toEqual({ version: '1.2.3', commit: head, clean: false })
+    expect(runDist(REAL, ['--local'], undefined, checkout).stamp).toBeUndefined()
+  })
+
+  it('refuses a release without an update key, before it runs anything: nobody could ever update it', () => {
+    for (const keys of ['{ "keys": [] }', '{}', 'broken', null]) {
+      const run = runDist(REAL, [], keys)
+      expect(run.status, String(keys)).toBe(1)
+      expect(run.stderr).toContain('npm run update:key')
+      expect(run.calls).toEqual([])
+    }
+  })
+
+  it('a build for this computer needs none, and neither does a fork that says it wants no updates', () => {
+    for (const [args, keys] of [
+      [['--local'], '{ "keys": [] }'],
+      [['--dir'], '{ "keys": [] }'],
+      [[], '{ "updates": "off", "keys": [] }']
+    ] as [string[], string][]) {
+      const run = runDist(REAL, args, keys)
+      expect(run.status, run.stderr).toBe(0)
+      expect(builderArgs(run)).toBeDefined()
     }
   })
 
@@ -221,7 +280,47 @@ describe("the installer's NSIS additions (build/installer.nsh)", () => {
   it('customInstall deletes that copy, and its folder when nothing else is in it', () => {
     const name = (JSON.parse(read('package.json')) as { name: string }).name
     expect(nsh).toContain(`!define YAKALA_UPDATER_DIR "$LOCALAPPDATA\\${name}-updater"`)
-    expect(macro('customInstall')).toEqual(['Delete "$LOCALAPPDATA\\${APP_INSTALLER_STORE_FILE}"', 'RMDir "${YAKALA_UPDATER_DIR}"'])
+    expect(macro('customInstall').slice(0, 3)).toEqual(['Delete "$LOCALAPPDATA\\${APP_INSTALLER_STORE_FILE}"', 'RMDir "${YAKALA_UPDATER_DIR}"', 'Push $R0'])
+  })
+
+  // Tried with the template's functions and real programs on two drives: without it the old Yakala was gone, and the new one was not there.
+  it('the old version is moved away on its own drive, where one that an AI app still runs can be moved', () => {
+    // It is the old one's uninstaller that does it, into its own folder in %TEMP%, with the environment that it is started with.
+    expect(read(templates, 'uninstaller.nsh'), hint).toContain('Rename "$INSTDIR$R0\\$R2" "$PLUGINSDIR\\old-install$R0\\$R2"')
+    expect(read(templates, 'include', 'installUtil.nsh'), hint).toContain(`ExecWait '"$uninstallerFileNameTemp" /S /KEEP_APP_DATA $0 _?=$installationDir' $R0`)
+    const init = macro('customInit')
+    expect(init.indexOf('!insertmacro yakalaStaysOnDrive')).toBeGreaterThan(init.indexOf('${Loop}'))
+    expect(init.indexOf('Pop $R6')).toBeGreaterThan(init.indexOf('!insertmacro yakalaStaysOnDrive'))
+    const body = macro('yakalaStaysOnDrive')
+    expect(body[0]).toBe('${If} ${FileExists} "$INSTDIR\\${APP_EXECUTABLE_FILENAME}"')
+    const at = (line: string): number => body.indexOf(line)
+    // Only when a folder cannot be moved there, and the other place can be written to.
+    expect(at('Rename "$PLUGINSDIR\\yakala-drive" "$INSTDIR\\yakala-drive"')).toBeGreaterThan(0)
+    expect(body[at('Rename "$PLUGINSDIR\\yakala-drive" "$INSTDIR\\yakala-drive"') + 1]).toBe('${If} ${Errors}')
+    expect(body.slice(at('${GetParent} "$INSTDIR" $R0'), at('${Else}'))).toEqual([
+      '${GetParent} "$INSTDIR" $R0',
+      'ClearErrors',
+      'GetTempFileName $R1 $R0',
+      '${IfNot} ${Errors}',
+      'Delete $R1',
+      `System::Call 'kernel32::SetEnvironmentVariable(t "TMP", t R0)'`,
+      '${EndIf}'
+    ])
+    expect(new Set(body.join('\n').match(/\$R\d\b/g))).toEqual(new Set(['$R0', '$R1']))
+    // Before Yakala is started it is as it was.
+    expect(macro('customInstall').slice(2)).toEqual([
+      'Push $R0',
+      'Push $R1',
+      '${GetParent} "$INSTDIR" $R0',
+      'ReadEnvStr $R1 TMP',
+      '${If} $R1 == $R0',
+      `System::Call 'kernel32::SetEnvironmentVariable(t "TMP", t "$TEMP")'`,
+      '${EndIf}',
+      'Pop $R1',
+      'Pop $R0'
+    ])
+    const section = read(templates, 'installSection.nsh')
+    expect(section.lastIndexOf('!insertmacro doStartApp'), hint).toBeGreaterThan(section.indexOf('!insertmacro customInstall'))
   })
 
   it('customUnInstall runs on a real uninstall only, before the files go', () => {
@@ -275,8 +374,31 @@ describe("the installer's NSIS additions (build/installer.nsh)", () => {
     ])
   })
 
-  it('built-in NSIS commands only: no plug-in, no program started, the registers it uses restored', () => {
-    expect(nsh).not.toMatch(/\w+::\w+/)
+  it('customInit asks for the room before anything is closed or removed, and asks nothing else', () => {
+    const script = read(templates, 'installer.nsi')
+    const section = read(templates, 'installSection.nsh')
+    // In .onInit, when the install folder is known; everything else comes in the section after it.
+    expect(script.indexOf('!insertmacro customInit'), hint).toBeGreaterThan(script.indexOf('!insertmacro initMultiUser'))
+    expect(script.indexOf('Section "install"'), hint).toBeGreaterThan(script.indexOf('!insertmacro customInit'))
+    expect(section, hint).toContain('!insertmacro CHECK_APP_RUNNING')
+    expect(section, hint).toContain('!insertmacro uninstallOldVersion SHELL_CONTEXT')
+    expect(read(templates, 'multiUser.nsh'), hint).toContain('!include FileFunc.nsh')
+    expect(read('node_modules', 'app-builder-lib', 'out', 'targets', 'nsis', 'NsisTarget.js'), hint).toContain('_UNPACKED_SIZE`')
+    const body = macro('customInit')
+    // A silent installation says nothing and ends; without an answer from Windows nothing is in the way.
+    expect(body.filter((l) => l.startsWith('MessageBox'))).toEqual(['MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION|MB_SETFOREGROUND "$R5" /SD IDCANCEL IDRETRY +3'])
+    expect(body.slice(body.findIndex((l) => l.startsWith('MessageBox')) + 1).slice(0, 3)).toEqual(['SetErrorLevel 112', 'Quit', '${Loop}'])
+    expect(macro('yakalaLacks')[0]).toBe('StrCpy ${FREE} ""')
+    expect(body.join('\n')).not.toMatch(/\b(Delete|RMDir|WriteReg\w+|DeleteReg\w+|Exec\w*|nsExec)\b/)
+    const used = new Set([...body, ...macro('yakalaLacks')].join('\n').match(/\$R\d\b/g))
+    const pushed = body.filter((l) => l.startsWith('Push ')).map((l) => l.slice(5))
+    expect(pushed).toEqual([...used].sort())
+    expect(body.filter((l) => l.startsWith('Pop ')).map((l) => l.slice(4))).toEqual([...pushed].reverse())
+  })
+
+  it('built-in NSIS commands only: no plug-in but System, no program started, the registers it uses restored', () => {
+    expect([...new Set(nsh.match(/\b\w+(?=::\w)/g))]).toEqual(['System', 'kernel32'])
+    expect(read(templates, 'include', 'allowOnlyOneInstallerInstance.nsh'), hint).toContain('System::Call')
     expect(nsh).not.toMatch(/^\s*(Exec|ExecWait|ExecShell|ExecShellWait|File|Function|Var|!addplugindir|!system|!execute)\b/m)
     const body = macro('customUnInstall')
     const pushed = body.filter((l) => l.startsWith('Push ')).map((l) => l.slice(5))

@@ -150,6 +150,54 @@ describe('startSync', () => {
     expect(list[1].actions?.map((a) => a.label)).toEqual(['Ayrıntılar'])
   })
 
+  it('a finished video that lacks pieces is not announced like a whole one, also when several finish together', async () => {
+    const { sync, ui, toasts } = await load()
+    const f = fakeApi()
+    const done = sync.startSync(f.api)
+    f.resolveAll({ list: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => makeItem({ id, status: 'merging', updatedAt: 1 })) })
+    await done
+    const finished = (id: string, missingPieces?: number): DownloadItem => makeItem({ id, status: 'completed', title: `Video ${id}`, thumbnail: 'data:,', updatedAt: 2, missingPieces })
+    const last = (): ReturnType<typeof toasts.useToasts.getState>['toasts'][number] => toasts.useToasts.getState().toasts.at(-1)!
+
+    f.emit('items', [finished('a')])
+    expect(last()).toMatchObject({ tone: 'success', title: 'İndirme tamamlandı', description: 'Video a', image: 'data:,', duration: 7000 })
+    f.emit('items', [finished('b', 2)])
+    expect(last()).toMatchObject({ tone: 'warning', title: 'İndirildi, ama 2 parçası eksik', description: 'Video b', duration: 8000 })
+    // Its picture would take the place of the triangle.
+    expect(last().image).toBeUndefined()
+    expect(last().actions?.map((a) => a.label)).toEqual(['Aç', 'Klasörde göster', 'Ayrıntılar'])
+    last().actions![2].onClick()
+    expect(ui.useUi.getState().detailsId).toBe('b')
+
+    f.emit('items', [finished('c'), finished('d')])
+    expect(last()).toMatchObject({ tone: 'success', title: 'İndirme tamamlandı', description: '2 öğe', duration: 4500 })
+    f.emit('items', [finished('e', 5), finished('f'), finished('g')])
+    expect(last()).toMatchObject({ tone: 'warning', title: 'İndirildi, ama 1 tanesinin parçaları eksik', description: '3 öğe', duration: 8000 })
+  })
+
+  it('"Ayrıntılar" of a message does nothing once its row is removed or runs again: the window would wait for a dialog that is not there', async () => {
+    const { sync, ui, toasts } = await load()
+    const f = fakeApi()
+    const done = sync.startSync(f.api)
+    f.resolveAll({ list: ['a', 'b', 'c'].map((id) => makeItem({ id, status: 'downloading', updatedAt: 1 })) })
+    await done
+    const error = { code: 'not-found', message: 'x' } as const
+    f.emit('items', [makeItem({ id: 'a', status: 'failed', updatedAt: 2, error })])
+    f.emit('items', [makeItem({ id: 'b', status: 'completed', updatedAt: 2, missingPieces: 1 })])
+    f.emit('items', [makeItem({ id: 'c', status: 'failed', updatedAt: 2, error })])
+    const details = toasts.useToasts.getState().toasts.map((x) => x.actions!.find((a) => a.label === 'Ayrıntılar')!)
+    expect(details).toHaveLength(3)
+    for (const [i, id] of ['a', 'b', 'c'].entries()) {
+      details[i].onClick()
+      expect(ui.useUi.getState().detailsId).toBe(id)
+      ui.ui.showDetails(null)
+      if (id === 'c') f.emit('items', [makeItem({ id, status: 'queued', updatedAt: 3 })])
+      else f.emit('removed', [id])
+      details[i].onClick()
+      expect(ui.useUi.getState().detailsId, id).toBeNull()
+    }
+  })
+
   it('opens the add dialog for intents and switches views', async () => {
     const { sync, ui } = await load()
     const f = fakeApi()

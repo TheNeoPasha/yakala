@@ -43,8 +43,7 @@ describe('probe fixtures', () => {
     expect(probeFixture('https://example.com/')).toMatchObject({ type: 'error', error: { code: 'unsupported' } })
     expect(probeFixture('notaurl')).toMatchObject({ type: 'error', error: { code: 'invalid-url' } })
     expect(probeFixture('https://vimeo.com/123').type).toBe('video')
-    const live = probeFixture('https://www.youtube.com/live/abc')
-    expect(live.type === 'video' && live.info.isLive).toBe(true)
+    expect(probeFixture('https://www.youtube.com/live/abc')).toMatchObject({ type: 'error', error: { code: 'live' } })
   })
 
   it('offers the full YouTube ladder with exactly one recommendation', () => {
@@ -57,6 +56,12 @@ describe('probe fixtures', () => {
     expect(r.info.qualities.filter((q) => q.id !== 'audio-mp3').every((q) => q.lossless)).toBe(true)
     expect(r.info.formats.length).toBeGreaterThan(15)
     expect(r.info.subtitles.some((s) => s.lang === 'tr')).toBe(true)
+  })
+
+  it.each(['https://www.youtube.com/watch?v=x', 'https://www.instagram.com/reel/x/', 'https://vimeo.com/1'])('%s: the sizes belong to the length', (url) => {
+    const r = probeFixture(url)
+    if (r.type !== 'video') throw new Error('expected video')
+    for (const q of r.info.qualities) expect((q.filesize! * 8) / r.info.duration! / 1e6, `${q.id}, Mbit/s`).toBeLessThan(20)
   })
 
   it('answers probe() after the configured latency', async () => {
@@ -215,6 +220,7 @@ describe('download simulation', () => {
     const states = new Set(list.map((i) => i.status))
     for (const s of ['downloading', 'merging', 'queued', 'paused', 'completed', 'failed'] as const) expect(states.has(s)).toBe(true)
     expect(list.some((i) => i.fileMissing)).toBe(true)
+    expect(list.filter((i) => i.missingPieces).map((i) => [i.id, i.status, i.fileMissing])).toEqual([['demo-gaps', 'completed', undefined]])
     expect(list.some((i) => i.error?.code === 'drm')).toBe(true)
     expect(list.some((i) => i.error?.code === 'login-required')).toBe(true)
     expect(list.some((i) => i.kind === 'file')).toBe(true)
@@ -224,6 +230,7 @@ describe('download simulation', () => {
     expect(drm.status).toBe('failed')
     expect(await api.openFile('demo-missing')).toBe(false)
     expect(await api.openFile('demo-done')).toBe(true)
+    expect(await api.openFile('demo-gaps')).toBe(true)
   })
 
   it('never exposes cookies back to the UI', async () => {

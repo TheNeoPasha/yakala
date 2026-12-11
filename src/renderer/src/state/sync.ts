@@ -5,36 +5,54 @@
 import type { ClipboardHit, ExternalIntent, YakalaAPI } from '../../../shared/types'
 import { getT } from '../i18n/useT'
 import { errorText } from '../i18n'
-import { displayTitle, isRetryable, needsBrowserSession } from '../lib/items'
+import { updates } from '../features/update/store'
+import { browserPageFor, can, displayTitle, isRetryable, lackedPieces, needsBrowserSession } from '../lib/items'
 import { displayUrl, isHttpUrl } from '../lib/urls'
 import { actions } from './actions'
-import { removeItems, replaceItems, upsertItems, useData } from './data'
+import { getItem, removeItems, replaceItems, upsertItems, useData } from './data'
 import { forgetQualityDetails } from './qualityDetails'
 import { detectTransitions, type Transitions } from './transitions'
-import { dismissToastByKey, toast } from './toasts'
+import { dismissToastByKey, toast, type ToastAction } from './toasts'
 import { ui, useUi } from './ui'
 
 function announce({ completed, failed }: Transitions): void {
   const t = getT()
+  // Not once its row was removed (no dialog would open, and the window's keys would wait for it to close) or runs again.
+  const detailsOf = (id: string): ToastAction => ({
+    label: t.common.details,
+    onClick: () => {
+      const it = getItem(id)
+      if (it && can.explain(it)) ui.showDetails(id)
+    }
+  })
   if (completed.length === 1) {
     const it = completed[0]
+    const lacks = lackedPieces(it)
     toast({
-      tone: 'success',
-      title: t.toast.completed,
+      tone: lacks ? 'warning' : 'success',
+      title: lacks ? t.toast.completedMissing(lacks) : t.toast.completed,
       description: displayTitle(it),
-      image: it.thumbnail,
+      // Without the picture the triangle is there instead.
+      image: lacks ? undefined : it.thumbnail,
       key: `done-${it.id}`,
       actions: [
         { label: t.common.open, onClick: () => void actions.openFile(it.id), primary: true },
-        { label: t.row.showInFolder, onClick: () => void actions.showInFolder(it.id) }
+        { label: t.row.showInFolder, onClick: () => void actions.showInFolder(it.id) },
+        ...(lacks ? [detailsOf(it.id)] : [])
       ]
     })
   } else if (completed.length > 1) {
-    toast({ tone: 'success', title: t.toast.completed, description: t.row.many(completed.length), key: 'done-many' })
+    const lacking = completed.filter(lackedPieces).length
+    toast({
+      tone: lacking ? 'warning' : 'success',
+      title: lacking ? t.toast.completedSomeMissing(lacking) : t.toast.completed,
+      description: t.row.many(completed.length),
+      key: 'done-many'
+    })
   }
   for (const it of failed.slice(0, 2)) {
     const msg = errorText(t, it.error?.code)
-    const details = { label: t.common.details, onClick: () => ui.showDetails(it.id) }
+    const details = detailsOf(it.id)
     // Sign-in / age-gated: the browser extension (with the browser's session) is the way forward.
     const viaExtension = needsBrowserSession(it.error?.code)
       ? {
@@ -43,6 +61,7 @@ function announce({ completed, failed }: Transitions): void {
           primary: true
         }
       : null
+    const page = browserPageFor(it.error?.code, it.request.url, it.request.pageUrl)
     toast({
       tone: 'error',
       title: msg.title,
@@ -50,6 +69,8 @@ function announce({ completed, failed }: Transitions): void {
       key: `failed-${it.id}`,
       actions: viaExtension
         ? [viaExtension, details]
+        : page
+          ? [{ label: t.add.error.openInBrowser, onClick: () => void actions.openExternal(page), primary: true }, details]
         : isRetryable(it)
           ? [{ label: t.common.retry, onClick: () => void actions.retry([it.id]), primary: true }, details]
           : [details]
@@ -96,6 +117,7 @@ export function handleIntent(intent: ExternalIntent): void {
     ui.openAdd(intent.request, { source: intent.source ?? 'app', autoProbe: intent.autoProbe !== false })
   } else if (intent.type === 'show') {
     ui.setView(intent.view ?? 'downloads')
+    if (intent.notes) updates.open('installed')
   }
 }
 

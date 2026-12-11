@@ -33,6 +33,7 @@ export interface ChromeLike {
     session: { get(k?: unknown): Promise<Record<string, unknown>> }
   }
   runtime: { id: string; getManifest(): { version: string } }
+  webRequest: { onResponseStarted: { hasListeners(): boolean } }
 }
 declare const chrome: ChromeLike
 
@@ -552,30 +553,38 @@ export function grantedExtensionCopy(): string {
  * (App.portWindow) keeps the extension's discovery off the real 47821–47830 window.
  */
 export async function launchBrowser(
-  opts: { colorScheme?: 'light' | 'dark'; scale?: number; channel?: 'msedge' | 'chrome'; grantOptional?: boolean; ports?: readonly number[] } = {}
+  opts: { colorScheme?: 'light' | 'dark'; scale?: number; channel?: 'msedge' | 'chrome'; grantOptional?: boolean; ports?: readonly number[]; locale?: string } = {}
 ): Promise<Browser> {
   const executablePath = opts.channel ? undefined : chromiumExecutable()
   if (!opts.channel && !executablePath) throw new Error('No runnable Chromium (run: npx playwright install chromium)')
   const extDir = opts.grantOptional || opts.ports?.length ? extensionCopy({ grantOptional: opts.grantOptional, ports: opts.ports }) : EXT_DIR
-  const launch = (headless: boolean) =>
+  const launch = () =>
     chromium.launchPersistentContext('', {
       ...(opts.channel ? { channel: opts.channel } : { executablePath }),
-      headless,
+      headless: true,
       viewport: { width: 1280, height: 800 },
       // YAKALA_SHOT_SCALE=2 → crisp screenshots for visual review (coordinates stay CSS pixels)
       deviceScaleFactor: opts.scale ?? (Number(process.env['YAKALA_SHOT_SCALE']) || 1),
       colorScheme: opts.colorScheme ?? 'light',
-      locale: 'tr-TR',
-      args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`, '--lang=tr-TR', '--autoplay-policy=no-user-gesture-required']
+      locale: opts.locale ?? 'tr-TR',
+      args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`, `--lang=${opts.locale ?? 'tr-TR'}`, '--autoplay-policy=no-user-gesture-required']
     })
-  let context = await launch(true)
+  let context = await launch()
   let sw = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker', { timeout: 15_000 }).catch(() => undefined))
   if (!sw) {
-    // Some Chromium builds do not load extensions headless.
+    // A very busy computer: once more, and longer. Never with a window: somebody may be working there.
     await context.close()
-    context = await launch(false)
-    sw = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker', { timeout: 15_000 }))
+    context = await launch()
+    sw = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker', { timeout: 30_000 }))
   }
+  // What a page loads before the background listens is never seen by it; a busy computer takes a while to get there.
+  const listens = (): Promise<boolean> =>
+    sw.evaluate(async () => {
+      const yes = chrome.webRequest.onResponseStarted.hasListeners()
+      await chrome.storage.session.get()
+      return yes
+    })
+  await waitFor(listens, (yes) => yes, 30_000, 'the extension’s background')
   const extensionId = new URL(sw.url()).host
   return { context, sw, extensionId, close: () => context.close() }
 }
@@ -715,6 +724,29 @@ export function panelState(page: Page): Promise<PanelState | null> {
       })
       return { open: p.hasAttribute('data-open'), view: body ? body.dataset.view || '' : '', text: p.textContent.replace(/\\s+/g, ' ').trim(), rows, box: { x: r.x, y: r.y, width: r.width, height: r.height } }
     }`
+  )
+}
+
+/**
+ * What `read` says once our UI stands still: every movement that has an end (the entry of the pill and the panel, a
+ * glide back) is over, and two looks in a row say the same. A fixed wait is too short on a busy computer.
+ */
+export function settled<T>(page: Page, read: () => Promise<T | null>, ok: (v: T) => boolean, label: string): Promise<T> {
+  let before = ''
+  return waitFor(
+    async () => {
+      const moving = await inShadow<number>(
+        page,
+        `function () { return this.getAnimations().filter((a) => a.playState !== 'finished' && Number.isFinite(a.effect.getComputedTiming().endTime)).length }`
+      )
+      const value = await read()
+      const was = before
+      before = JSON.stringify(value)
+      return moving === 0 && before === was ? value : null
+    },
+    ok,
+    10_000,
+    `${label}, standing still`
   )
 }
 

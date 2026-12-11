@@ -25,24 +25,18 @@ export function DropOverlay({ active }: { active: boolean }): ReactElement {
             className="relative flex h-full max-h-[420px] w-full max-w-[640px] flex-col items-center justify-center gap-4 rounded-[28px] bg-card/70 text-center"
           >
             <svg className="absolute inset-0 size-full" aria-hidden>
-              <defs>
-                <linearGradient id="yk-drop-grad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#7547ff" />
-                  <stop offset="1" stopColor="#ff4f9a" />
-                </linearGradient>
-              </defs>
               <rect
                 x="1.5"
                 y="1.5"
                 style={{ width: 'calc(100% - 3px)', height: 'calc(100% - 3px)' }}
                 rx="27"
                 fill="none"
-                stroke="url(#yk-drop-grad)"
+                stroke="#7547ff"
                 strokeWidth="2.5"
                 strokeDasharray="10 9"
               />
             </svg>
-            <span className="grid size-16 place-items-center rounded-20 bg-brand-gradient text-white shadow-brand animate-float">
+            <span className="grid size-16 place-items-center rounded-20 bg-brand text-white shadow-brand animate-float">
               <ArrowDownToLine className="size-7" />
             </span>
             <div>

@@ -8,19 +8,20 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { getEventListeners } from 'node:events'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingHttpHeaders } from 'node:http'
 import { createServer as createNetServer, type AddressInfo, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { API_PORT_DEFAULT, API_PORT_RANGE, EXTENSION_ORIGINS } from '../../src/shared/constants'
-import type { DownloadItem, MediaInfo, ProbeResult, Settings } from '../../src/shared/types'
+import type { DownloadItem, DownloadRequest, MediaInfo, ProbeResult, Settings } from '../../src/shared/types'
 import type { ApiServer } from '../../src/main/contracts'
 import { keyProof, startApiServer } from '../../src/main/core/api-server'
+import { createUpdateStore } from '../../src/main/update/state'
 import { fakeManager, fakeSettings, freePortWindow, recordingLogger, type FakeManager, type Recorder, type RecordingLogger } from '../api/helpers'
 // Plain JavaScript on purpose (it ships as it is and runs without a build step).
 // @ts-expect-error no type declarations
-import { API_PORTS, BRIDGE_VERSION, CALL_MS, choose, createBridge, dataDirs, LATE_MS, localKeys, proofOf, qualityIdOf, refusalOf, seenAfter, ToolError, uiWords, yakalaExe } from '../../mcp/yakala-mcp.mjs'
+import { API_PORTS, BRIDGE_VERSION, CALL_MS, choose, createBridge, dataDirs, HOME_URL, LATE_MS, localKeys, proofOf, qualityIdOf, refusalOf, seenAfter, startYakala, ToolError, uiWords, yakalaExe } from '../../mcp/yakala-mcp.mjs'
 
 const ROOT = resolve(__dirname, '..', '..')
 const SCRIPT = join(ROOT, 'mcp', 'yakala-mcp.mjs')
@@ -75,7 +76,7 @@ async function bootApp(port?: number, settings: Partial<Settings> = {}): Promise
 }
 
 interface BridgeOptions {
-  start?: () => boolean
+  start?: () => boolean | 'not-installed' | 'updating'
   startTimeoutMs?: number
   keys?: () => string[]
   pollMs?: number
@@ -194,7 +195,7 @@ describe('protocol', () => {
       expect(t.description.length).toBeGreaterThan(40)
     }
     expect(tools[0].inputSchema.required).toEqual(['url'])
-    expect(Object.keys(tools[0].inputSchema.properties)).toEqual(['url', 'quality', 'folder', 'wait_seconds'])
+    expect(Object.keys(tools[0].inputSchema.properties)).toEqual(['url', 'quality', 'folder', 'start', 'end', 'wait_seconds'])
     expect(tools[2].inputSchema.required).toEqual(['url'])
   })
 
@@ -211,7 +212,7 @@ describe('protocol', () => {
     // What "already downloaded" covers: a finished download whose file is unchanged, handed over before the page is read
     // (see 'a video downloaded before …'), and a download still in Yakala.
     expect(download.description).toMatch(
-      /What was downloaded through this connection is not downloaded again to the same folder in the same quality: a finished download asked for through this connection before, of the same link, whose file is still there, unchanged, is returned at once, also when the page cannot be read any more; one that is still in progress or paused in Yakala is returned once Yakala has read the page/
+      /What was downloaded through this connection is not downloaded again to the same folder in the same quality \(another part of it is\): a finished download asked for through this connection before, of the same link, whose file is still there, unchanged, is returned at once, also when the page cannot be read any more; one that is still in progress or paused in Yakala is returned once Yakala has read the page/
     )
     expect(download.description).not.toMatch(/As long as Yakala can still read the page/)
     // What the app saves for a program (docs §7): media files only, every other kind is refused.
@@ -248,7 +249,7 @@ describe('protocol', () => {
     expect(tools[0].description).toMatch(/Only download content the user has the right to use/)
     expect(tools[0].inputSchema.properties.quality.description).toMatch(/^"compatible" \(default; "edit" means the same\): H\.264 \+ AAC in MP4, the version that plays everywhere: phones, TVs, messaging apps, players and editing programs/)
     expect(tools[0].inputSchema.properties.folder.description).toMatch(/\(D:\\Videolar\)/)
-    expect(BRIDGE_VERSION).toBe('1.3.0')
+    expect(BRIDGE_VERSION).toBe('1.4.0')
   })
 
   test('ping, unknown methods, notifications and junk', async () => {
@@ -348,7 +349,7 @@ describe('download', () => {
   test('queues the most compatible version as a local program and returns the file once it is finished', async () => {
     const app = await bootApp()
     const { call } = bridgeOn([app.port])
-    const folder = mkdtempSync(join(tmpdir(), 'yakala-mcp-'))
+    const folder = realpathSync.native(mkdtempSync(join(tmpdir(), 'yakala-mcp-'))) // the app answers with the long name
     cleanups.push(() => rmSync(folder, { recursive: true, force: true }))
     // The manager finishes the download a moment after it was queued.
     const timer = setInterval(() => {
@@ -495,6 +496,43 @@ describe('download', () => {
     expect(res.data?.note).toMatch(/A paused download waits in Yakala until it is resumed there \(Sürdür\)/)
     // The same note when it is looked at later.
     expect((await call('status', { ids: ['item-1'], wait_seconds: 2 })).data?.note).toMatch(/resumed there/)
+  })
+
+  test('a finished video that lacks pieces: how many, what that means and what to do, each time it is answered', async () => {
+    const app = await bootApp()
+    const { call } = bridgeOn([app.port])
+    const folder = realpathSync.native(mkdtempSync(join(tmpdir(), 'yakala-mcp-missing-')))
+    cleanups.push(() => rmSync(folder, { recursive: true, force: true }))
+    const file = join(folder, 'Video.mp4')
+    writeFileSync(file, 'x'.repeat(1234))
+    const note =
+      '`missing_pieces`: this many pieces of the video are not in the file, because the site did not give them. The download is finished, ' +
+      'but picture or sound may jump there: tell the user. Another `quality` may be whole; the same one again returns this same file.'
+    later('item-1', { status: 'completed', title: 'Video', outputDir: folder, filePath: file, missingPieces: 2, progress: { downloadedBytes: 1234, totalBytes: 1234, percent: 100 } }, 300)
+    const res = await call('download', { url: URL_1, folder, wait_seconds: 20 })
+    expect(res).toMatchObject({ isError: false, data: { downloads: [{ id: 'item-1', status: 'completed', file, missing_pieces: 2 }], note } })
+    // Asked for once more it is handed over as before, and not as a whole one.
+    const again = await call('download', { url: URL_1, folder, wait_seconds: 5 })
+    expect(again.data).toMatchObject({ already_in_yakala: ['item-1'], downloads: [{ file, missing_pieces: 2 }], note })
+    expect(manager.addCalls).toHaveLength(1)
+
+    // Together with a whole one: it is clear which one is meant, and said once.
+    await call('download', { url: `${URL_1}&t=2`, wait_seconds: 0 })
+    advance('item-2', { status: 'completed', filePath: 'D:\\a.mp4' })
+    const both = await call('status', { ids: ['item-1', 'item-2'] })
+    expect(both.data?.downloads?.map((d) => d.missing_pieces)).toEqual([2, undefined])
+    expect(both.data?.note).toBe(note)
+    expect((await call('status', { ids: ['item-2'] })).data).toEqual({ downloads: [{ id: 'item-2', title: 'Untitled', status: 'completed', file: 'D:\\a.mp4' }] })
+    // They are counted in the whole video that a part was cut from.
+    advance('item-2', { missingPieces: 1, request: { url: `${URL_1}&t=2`, source: 'api', clip: { start: 60, end: 90 } } as DownloadRequest })
+    const part = await call('status', { ids: ['item-2'] })
+    expect(part.data?.downloads?.[0]).toMatchObject({ missing_pieces: 1, part: '1:00-1:30' })
+    expect(part.data?.note).toBe(`${note} With \`part\` they are counted in the whole video: some or all of them may lie outside of that part.`)
+    // Once the file is gone that is what there is to say: the same quality would be a new download.
+    advance('item-1', { fileMissing: true })
+    const gone = await call('status', { ids: ['item-1'] })
+    expect(gone.data).toEqual({ downloads: [expect.objectContaining({ id: 'item-1', note: 'The file has been moved or deleted since the download.' })] })
+    expect(gone.text).not.toContain('missing_pieces')
   })
 })
 
@@ -723,6 +761,21 @@ describe('starting Yakala', () => {
     expect(Date.now() - t0).toBeGreaterThanOrEqual(1_100)
   })
 
+  test('there is no Yakala on this computer: it says where to get it, and nothing is queued', async () => {
+    const port = await freePortWindow()
+    let asked = 0
+    const { call } = bridgeOn([port], { start: () => (asked++, 'not-installed') })
+    for (const tool of ['download', 'info']) {
+      const res = await call(tool, { url: URL_1 })
+      expect(res, tool).toMatchObject({ isError: true, text: expect.stringMatching(/^Yakala is not installed on this computer, so nothing was done\./) })
+      expect(res.text).toContain(HOME_URL)
+    }
+    expect(asked).toBe(2)
+    // Asking where downloads stand never starts anything.
+    expect((await call('status', {})).isError).toBe(false)
+    expect(asked).toBe(2)
+  })
+
   test('the program to start: the one running the script, else the usual install folder', () => {
     expect(yakalaExe('C:\\Users\\x\\AppData\\Local\\Programs\\yakala\\Yakala.exe', {})).toBe('C:\\Users\\x\\AppData\\Local\\Programs\\yakala\\Yakala.exe')
     expect(yakalaExe('D:\\apps\\YAKALA.EXE', {})).toBe('D:\\apps\\YAKALA.EXE')
@@ -730,6 +783,85 @@ describe('starting Yakala', () => {
     cleanups.push(() => rmSync(home, { recursive: true, force: true }))
     expect(yakalaExe('C:\\Program Files\\nodejs\\node.exe', { LOCALAPPDATA: home })).toBeUndefined()
     expect(yakalaExe('C:\\Program Files\\nodejs\\node.exe', {})).toBeUndefined()
+  })
+
+  /** A Windows user's folders, with a Yakala that is only a file. */
+  function windowsUser(): { env: Record<string, string>; exe: string; note: string } {
+    const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'yakala-mcp-home-')))
+    cleanups.push(() => rmSync(home, { recursive: true, force: true }))
+    const env = { SystemRoot: 'C:\\Windows', LOCALAPPDATA: join(home, 'Bir, iki = üç'), APPDATA: join(home, 'Roaming') }
+    const exe = join(env.LOCALAPPDATA, 'Programs', 'yakala', 'Yakala.exe')
+    const note = join(env.APPDATA, 'Yakala', 'update.json')
+    for (const file of [exe, note]) mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(exe, '')
+    return { env, exe, note }
+  }
+
+  /** The bridge's own start with a stand-in for Explorer: what that would be given. Nothing is started. */
+  function startFor(env: Record<string, string>, execPath = 'C:\\Program Files\\nodejs\\node.exe'): { answer: unknown; given: unknown[][] } {
+    const given: unknown[][] = []
+    const child = { on: () => child, unref: () => undefined }
+    const answer = startYakala({ env, execPath, run: (...args: unknown[]) => (given.push(args), child) })
+    return { answer, given }
+  }
+
+  test('Explorer gets the path in quotes, and only of a program that is there: for anything else it opens the Documents folder', () => {
+    const { env, exe } = windowsUser()
+    const explorer = ['C:\\Windows\\explorer.exe', [`"${exe}"`], { detached: true, stdio: 'ignore', windowsVerbatimArguments: true }]
+    expect(startFor(env)).toEqual({ answer: true, given: [explorer] })
+    expect(startFor(env, exe)).toEqual({ answer: true, given: [explorer] })
+    rmSync(exe)
+    expect(startFor(env)).toEqual({ answer: 'not-installed', given: [] })
+    // The very program that runs the bridge, removed meanwhile.
+    expect(startFor(env, exe)).toEqual({ answer: 'not-installed', given: [] })
+  })
+
+  test('while Yakala updates itself nothing is started, whether its program is there at that moment or not', () => {
+    const { env, exe, note } = windowsUser()
+    // The note as the app writes and removes it.
+    const store = createUpdateStore(note, { warn: () => undefined })
+    const pending = { from: '1.0.6', to: '1.0.7', hidden: false, at: Date.now() }
+    expect(store.set({ lastVersion: '1.0.6', pending })).toBe(true)
+    expect(startFor(env)).toEqual({ answer: 'updating', given: [] })
+    rmSync(exe)
+    expect(startFor(env)).toEqual({ answer: 'updating', given: [] })
+    expect(startFor(env, exe)).toEqual({ answer: 'updating', given: [] })
+    writeFileSync(exe, '')
+    expect(store.set({ lastVersion: '1.0.7', pending: undefined })).toBe(true)
+    expect(startFor(env).answer).toBe(true)
+  })
+
+  const MIN = 60_000
+  const PENDING = { from: '1.0.6', to: '1.0.7', hidden: false }
+  test.each<[string, number, unknown, 'updating' | true]>([
+    ['without a time in it, its file is 9 minutes old', -9 * MIN, () => ({ pending: PENDING }), 'updating'],
+    ['without a time in it, its file is 11 minutes old', -11 * MIN, () => ({ pending: PENDING }), true],
+    ['without a time in it, its file is from tomorrow', 24 * 60 * MIN, () => ({ pending: PENDING }), true],
+    ['9 minutes old, in an older file', -60 * MIN, () => ({ pending: { ...PENDING, at: Date.now() - 9 * MIN } }), 'updating'],
+    ['11 minutes old, in a newer file', 0, () => ({ pending: { ...PENDING, at: Date.now() - 11 * MIN } }), true],
+    ['from tomorrow', 0, () => ({ pending: { ...PENDING, at: Date.now() + 24 * 60 * MIN } }), true],
+    ['of another form', 0, () => ({ pending: true }), true],
+    ['none in the file', 0, () => ({ lastVersion: '1.0.6' }), true],
+    ['no object in the file', 0, () => null, true],
+    ['a damaged file', 0, '{"pending": {"from": "1.0.6", "to"', true]
+  ])('how long the note of an update is believed: %s', (_what, fileAge, content, answer) => {
+    const { env, note } = windowsUser()
+    writeFileSync(note, typeof content === 'function' ? JSON.stringify(content()) : String(content))
+    const time = new Date(Date.now() + fileAge)
+    utimesSync(note, time, time)
+    expect(startFor(env).answer).toBe(answer)
+  })
+
+  test('the AI app hears that Yakala is being updated, also when only another user’s Yakala answers', async () => {
+    const app = await bootApp()
+    for (const [port, keys] of [[await freePortWindow(), [KEY]], [app.port, [OTHER_KEY]]] as const) {
+      const { call } = bridgeOn([port], { start: () => 'updating', keys: () => [...keys] })
+      for (const tool of ['download', 'info']) {
+        const res = await call(tool, { url: URL_1 })
+        expect(res, tool).toMatchObject({ isError: true, text: expect.stringMatching(/^Yakala is being updated right now, so nothing was done. .*try again in a minute/) })
+      }
+    }
+    expect(manager.items).toEqual([])
   })
 
   test('several calls while Yakala is closed: one start for all of them (each extra start would show its window)', async () => {

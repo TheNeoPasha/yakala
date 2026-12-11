@@ -20,6 +20,7 @@ import { initSniffer, listMedia, findMedia, setVideoCount, candidatesFor } from 
 import { sanitizeCtx, buildProbeRequest, buildDownloadRequest } from './lib/context.js'
 import { initMenus, refreshMenuTitles } from './lib/menus.js'
 import { initHandoff } from './lib/handoff.js'
+import { initSelfUpdate, noteUse } from './lib/self-update.js'
 
 const I18N = globalThis.YakalaI18n
 const U = globalThis.YakalaUtil
@@ -170,6 +171,7 @@ startPart('sniffer', () => initSniffer())
 
 startPart('context menus', () =>
   initMenus((action, info, tab) => {
+    noteUse()
     void (async () => {
       if (!tab || tab.id == null || tab.id < 0) return
       await langReady
@@ -210,9 +212,12 @@ startPart('download hand-off', () =>
 
 startPart('pairing', () => pairing.initPairing())
 
+startPart('self-update', () => initSelfUpdate())
+
 startPart('keyboard shortcut', () =>
   chrome.commands.onCommand.addListener((command, tabArg) => {
     if (command !== 'download-main-video') return
+    noteUse()
     void (async () => {
       const tab = tabArg && tabArg.id != null ? tabArg : await activeTab()
       if (!tab || !U.isHttpUrl(tab.url)) return
@@ -386,11 +391,15 @@ const HANDLERS = {
   }
 }
 
+/** What a person does with the popup or the in-page button: the extension does not reload itself under their hands. */
+const BY_HAND = new Set(['yk:probe', 'yk:download', 'yk:open', 'yk:launch', 'yk:pair-start'])
+
 startPart('messages', () =>
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (!sender || sender.id !== chrome.runtime.id || !msg || typeof msg.type !== 'string') return false
     const handler = HANDLERS[msg.type]
     if (!handler) return false
+    if (BY_HAND.has(msg.type)) noteUse()
     Promise.resolve()
       .then(() => handler(msg, sender))
       .then(

@@ -9,22 +9,19 @@ import {
   sniffBody
 } from '../../src/main/engine/http/filename'
 import { buildBaseHeaders, cookieHeaderFor, DEFAULT_USER_AGENT } from '../../src/main/engine/http/headers'
-import { classifyError, classifyStatus, parseContentRange, parseRetryAfter, strongEtag } from '../../src/main/engine/http/net'
+import { bytesBefore, classifyError, classifyStatus, parseContentRange, parseRetryAfter, strongEtag } from '../../src/main/engine/http/net'
 import {
   confirmedBytes,
   connectionCount,
   pendingRanges,
   restoreSegments,
-  splitEqual,
-  takeWork,
-  type Segment
+  splitEqual
 } from '../../src/main/engine/http/segments'
 import { SpeedMeter } from '../../src/main/engine/http/speed'
 import { parseHttpState } from '../../src/main/engine/http/state'
 import type { CookieRecord } from '../../src/shared/types'
 
 const MiB = 1024 * 1024
-const KiB = 1024
 
 describe('Content-Disposition', () => {
   it('decodes RFC 5987 filename* with Turkish characters', () => {
@@ -156,6 +153,23 @@ describe('response helpers', () => {
     expect(parseContentRange('bytes 5-4/10')).toBeUndefined()
     expect(parseContentRange('items 0-1/2')).toBeUndefined()
   })
+  it('bytesBefore: what to skip of an answer that begins early, and nothing of one that is not what it says', () => {
+    const at = (range: string | undefined, length?: number): number | undefined =>
+      bytesBefore({ ...(range && { 'content-range': range }), ...(length !== undefined && { 'content-length': String(length) }) }, 100, 50)
+    expect(at('bytes 100-199/1000', 100)).toBe(0)
+    expect(at('bytes 100-199/1000'), 'chunked').toBe(0)
+    expect(at('bytes 100-149/*', 50), 'less than asked for').toBe(0)
+    expect(at('bytes 60-199/1000', 140)).toBe(40)
+    expect(at('bytes 40-199/1000', 160), 'too much to skip').toBeUndefined()
+    expect(at('bytes 101-199/1000', 99), 'too late').toBeUndefined()
+    expect(at('bytes 60-99/1000', 40), 'ends before it').toBeUndefined()
+    expect(at(undefined, 100)).toBeUndefined()
+    // The whole file under the range that was asked for, and the right piece under another one.
+    expect(at('bytes 100-199/1000', 1000)).toBeUndefined()
+    expect(at('bytes 60-199/1000', 100)).toBeUndefined()
+    // A script that counts one too few still sends the right bytes.
+    expect(at('bytes 100-199/1000', 99)).toBe(0)
+  })
   it('parses Retry-After and ETags', () => {
     expect(parseRetryAfter('3')).toBe(3000)
     const now = Date.parse('2026-01-01T00:00:00Z')
@@ -194,28 +208,6 @@ describe('segments', () => {
     expect(connectionCount(5.5 * MiB, 8, opts)).toBe(6)
     expect(connectionCount(500 * MiB, 8, opts)).toBe(8)
     expect(connectionCount(500 * MiB, 32, opts)).toBe(32)
-  })
-  it('takes free segments first, then half of the largest remainder', () => {
-    const segs = splitEqual(8 * MiB, 2)
-    expect(takeWork(segs, 1, 512 * KiB)).toBe(segs[0])
-    expect(takeWork(segs, 2, 512 * KiB)).toBe(segs[1])
-    segs[0].pos = segs[0].written = segs[0].end + 1 // worker 1 finished
-    segs[0].owner = undefined
-    segs[1].pos = segs[1].written = segs[1].start + MiB // worker 2 is 1 MB in
-    const stolen = takeWork(segs, 1, 512 * KiB)!
-    expect(stolen).toBeDefined()
-    expect(stolen.owner).toBe(1)
-    expect(stolen.end).toBe(8 * MiB - 1)
-    expect(segs[1].end).toBe(stolen.start - 1)
-    // halves of the remaining 3 MB, aligned to 4 KiB
-    expect(stolen.start % 4096).toBe(0)
-    expect(Math.abs(stolen.start - (5 * MiB + 1.5 * MiB))).toBeLessThanOrEqual(4096)
-  })
-  it('never splits below 2 × minimum piece', () => {
-    const segs: Segment[] = [{ start: 0, end: MiB - 1, pos: 100, written: 100, owner: 1 }]
-    expect(takeWork(segs, 2, 512 * KiB)).toBeUndefined()
-    segs[0].end = MiB + 100
-    expect(takeWork(segs, 2, 512 * KiB)).toBeDefined()
   })
   it('round-trips pending ranges and rejects inconsistent state', () => {
     const segs = splitEqual(4 * MiB, 4)

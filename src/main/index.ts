@@ -19,10 +19,11 @@ import type {
   Lang,
   ManagerStats
 } from '../shared/types'
-import type { ApiServer, ExtensionSeen, SavedFileProblem, SavedFileProblemKind } from './contracts'
+import type { ApiServer, ExtensionSeen, Logger, SavedFileProblem, SavedFileProblemKind } from './contracts'
 import { createChromiumFetch, createEngine } from './engine'
 import { startApiServer } from './core/api-server'
 import { loadApiToken } from './core/api-token'
+import { createAppUpdate, installerAtWork, leaveForInstaller, relaunch } from './core/app-update'
 import { defaultBrowserId, detectBrowsers } from './core/browsers'
 import { createAiLink, installTarget } from './core/ai-link'
 import {
@@ -42,9 +43,11 @@ import { createRateLimiter } from './core/limiter'
 import { createLoginItem, runReg } from './core/login-item'
 import { createDownloadManager } from './core/manager'
 import { notify } from './core/notify'
+import { packageAround } from './core/outside'
 import { findProtocolArg, parseProtocolUrl } from './core/protocol'
 import { createSettingsStore } from './core/settings'
 import { restampShortcuts } from './core/shortcuts'
+import { arrivedOutside, startOutside } from './core/start-outside'
 import { formatSpeed, strings } from './core/strings'
 import { createTray, type AppTray } from './core/tray'
 import { createMainWindow, revealWindow } from './core/windows'
@@ -58,40 +61,88 @@ if (testProfile) app.setPath('userData', process.env['YAKALA_USER_DATA']!)
 else if (isDev) app.setPath('userData', join(app.getPath('appData'), 'Yakala-dev'))
 
 const startHidden = process.argv.includes('--hidden')
+/** Is there a window and an icon by now? */
+let opened = false
+let startLog: Logger | undefined
 
 /**
  * Can Yakala write its data folder? If not, the single-instance lock below fails exactly as if
  * Yakala were already running, and the app would quit without a word (a folder with denied rights,
- * a path that is too long). Answers what went wrong, or undefined.
+ * a path that is too long). Answers what went wrong, and the package of another app in whose private
+ * copy of AppData the file really landed (core/outside.ts).
  */
-function dataFolderProblem(): string | undefined {
+function checkDataFolder(): { problem?: string; insidePackage?: string } {
   const dir = app.getPath('userData')
   try {
     mkdirSync(dir, { recursive: true })
     const probe = join(dir, `.write-test-${process.pid}`)
     writeFileSync(probe, '')
+    const insidePackage = packageAround(probe)
     rmSync(probe, { force: true })
-    return undefined
+    return { insidePackage }
   } catch (e) {
-    return `${dir}\n\n${e instanceof Error ? e.message : String(e)}`
+    return { problem: `${dir}\n\n${e instanceof Error ? e.message : String(e)}` }
   }
 }
 
-const dataProblem = dataFolderProblem()
-if (dataProblem) {
-  // Before the settings are read, so in both languages.
-  dialog.showErrorBox(
-    'Yakala açılamadı / Yakala cannot start',
-    `Yakala veri klasörüne yazamıyor. / Yakala cannot write to its data folder.\n\n${dataProblem}`
-  )
-  app.exit(1)
-} else if (!app.requestSingleInstanceLock()) {
-  app.quit()
-} else {
-  void main()
+/*
+ * The start, in this order: an installer at work comes first, because nothing may be held or written for
+ * it, and the question only reads. Then the data folder, without which the lock cannot be had. Then the
+ * lock: from here on this is the only Yakala. Then the way out of another app's package.
+ */
+const link = findProtocolArg(process.argv)
+const cameOutside = arrivedOutside()
+if (installerAtWork(testProfile)) void leaveForInstaller(startHidden || !!link)
+else start()
+
+function start(): void {
+  const { problem, insidePackage } = checkDataFolder()
+  if (problem) {
+    // Before the settings are read, so in both languages.
+    dialog.showErrorBox(
+      'Yakala açılamadı / Yakala cannot start',
+      `Yakala veri klasörüne yazamıyor. / Yakala cannot write to its data folder.\n\n${problem}`
+    )
+    app.exit(1)
+  } else if (!app.requestSingleInstanceLock()) {
+    app.quit()
+  } else if (insidePackage && app.isPackaged && !testProfile && !cameOutside) {
+    // Started by an AI app that is a package (MSIX): Windows shows this process a private copy of AppData and
+    // the registry, so settings and downloads changed here would be missing in every other Yakala.
+    void startOutside([...(startHidden ? ['--hidden'] : []), ...(link ? [link] : [])]).then((started) => {
+      if (!started) run(insidePackage)
+    })
+  } else {
+    run(insidePackage)
+  }
 }
 
-async function main(): Promise<void> {
+/**
+ * A start that breaks off before there is anything to see must not stay: it holds the lock, so that every
+ * later click on Yakala would end for it, without a word. After that a mistake is written down and Yakala goes on.
+ */
+function run(insidePackage: string | undefined): void {
+  main(insidePackage).catch((e: unknown) => {
+    if (opened) throw e
+    startLog?.error('the start broke off', e)
+    dialog.showErrorBox(
+      'Yakala açılamadı / Yakala cannot start',
+      `${e instanceof Error ? e.message : String(e)}\n\nAyrıntılar / Details: ${join(app.getPath('userData'), 'logs', 'yakala.log')}`
+    )
+    app.exit(1)
+  })
+}
+
+/** Windows' own folder for downloads. Electron throws when it is not there (deleted, or moved to a drive that is away): the usual place then. */
+function downloadsFolder(): string {
+  try {
+    return app.getPath('downloads')
+  } catch {
+    return join(app.getPath('home'), 'Downloads')
+  }
+}
+
+async function main(insidePackage: string | undefined): Promise<void> {
   app.setAppUserModelId(APP_ID)
   // Test runs (isolated profiles, private build folders) and development runs (npm run dev) must not
   // re-point the user's yakala:// handler away from the installed app. YAKALA_REGISTER_PROTOCOL=1 forces it.
@@ -100,6 +151,7 @@ async function main(): Promise<void> {
   const userData = app.getPath('userData')
   mkdirSync(userData, { recursive: true })
   const log = createLogger({ filePath: join(userData, 'logs', 'yakala.log'), debug: isDev, console: isDev })
+  startLog = log
   process.on('uncaughtException', (e) => log.error('uncaughtException', e))
   process.on('unhandledRejection', (e) => log.error('unhandledRejection', e))
   log.info(`Yakala ${app.getVersion()} starting (electron ${process.versions.electron}, dev=${isDev})`)
@@ -107,11 +159,8 @@ async function main(): Promise<void> {
 
   // Deep link that launched us (yakala://download?url=…), handled once the UI is up.
   const pendingIntents: ExternalIntent[] = []
-  const launchArg = findProtocolArg(process.argv)
-  if (launchArg) {
-    const intent = parseProtocolUrl(launchArg)
-    if (intent) pendingIntents.push(intent)
-  }
+  const launchIntent = link ? parseProtocolUrl(link) : null
+  if (launchIntent) pendingIntents.push(launchIntent)
 
   // Dev/test builds may run from a private folder (test-output/runs/<name>/app); resources stay in the repo.
   const appRoot = (!app.isPackaged && process.env['YAKALA_APP_ROOT']) || app.getAppPath()
@@ -187,7 +236,7 @@ async function main(): Promise<void> {
     filePath: join(userData, 'settings.json'),
     defaults: {
       ...DEFAULT_SETTINGS,
-      downloadDir: join(app.getPath('downloads'), 'Yakala'),
+      downloadDir: join(downloadsFolder(), 'Yakala'),
       language: app.getLocale().toLowerCase().startsWith('tr') ? 'tr' : 'en'
     },
     log: log.child('settings'),
@@ -237,6 +286,40 @@ async function main(): Promise<void> {
     onStoreProblem: savedFileNotice('list')
   })
 
+  /* ---------------- Yakala's own updates (core/app-update.ts, src/main/update) ---------------- */
+  const appUpdate = createAppUpdate({
+    userData,
+    testProfile,
+    settings,
+    manager,
+    log: log.child('update'),
+    insidePackage,
+    window: () => {
+      const minimized = !!win && !win.isDestroyed() && win.isMinimized()
+      const visible = !!win && !win.isDestroyed() && win.isVisible() && !minimized
+      return { visible, minimized, focused: visible && !!win?.isFocused() }
+    },
+    push: (status) => send(IPC.event.appUpdate, status),
+    notify: (what, version) => {
+      const [title, body] =
+        what === 'offer'
+          ? [S.updateOfferTitle(version), S.updateOfferBody]
+          : what === 'installing'
+            ? [S.updateInstallingTitle, S.updateInstallingBody]
+            : [S.updateInstalledTitle(version), S.updateInstalledBody]
+      const onClick = {
+        offer: () => revealWindow(win),
+        installing: undefined,
+        installed: () => {
+          appUpdate.hide('news')
+          deliverIntent({ type: 'show', notes: true })
+        }
+      }[what]
+      notify({ title, body, iconPath, onClick })
+    },
+    shutDown: () => shutDown()
+  })
+
   /* ---------------- window ---------------- */
   let win: BrowserWindow | null = null
   let quitting = false
@@ -260,7 +343,7 @@ async function main(): Promise<void> {
       boundsFile: join(userData, 'window-state.json'),
       rendererUrl: isDev ? process.env['ELECTRON_RENDERER_URL'] : undefined,
       rendererFile: join(__dirname, '../renderer/index.html'),
-      show: !startHidden,
+      show: !startHidden && !appUpdate.startHidden,
       isDev,
       log: log.child('window'),
       language: () => settings.get().language
@@ -278,10 +361,21 @@ async function main(): Promise<void> {
         send(IPC.event.engineStatus, engineStatus)
         send(IPC.event.extensionStatus, extensionStatus())
         send(IPC.event.pairRequest, pairing.pending())
+        appUpdate.windowShown()
         while (pendingIntents.length) send(IPC.event.intent, pendingIntents.shift())
       }, 700)
     })
+    // After an update in the tray: what is new is told when somebody can see it.
+    const shown = (): void => appUpdate.windowShown()
+    win.on('show', shown)
+    win.on('restore', shown)
     win.on('close', (e) => {
+      // While an update closes Yakala the window is only hidden: it alone hears that Windows signs out.
+      if (appUpdate.closing) {
+        e.preventDefault()
+        win?.hide()
+        return
+      }
       if (quitting) return
       if (settings.get().closeToTray) {
         e.preventDefault()
@@ -309,6 +403,7 @@ async function main(): Promise<void> {
       } catch (err) {
         log.error('could not save the download list before the session ended', err)
       }
+      appUpdate.sessionEnds()
     }
     win.on('query-session-end', saveForSessionEnd)
     win.on('session-end', (e) => {
@@ -439,6 +534,13 @@ async function main(): Promise<void> {
   }
 
   /* ---------------- local API for the browser extension ---------------- */
+  // The extension in the install folder: after an update it is newer than the one a browser still runs.
+  let extensionVersion: string | undefined
+  try {
+    extensionVersion = (JSON.parse(readFileSync(join(extensionPath, 'manifest.json'), 'utf8')) as { version?: string }).version
+  } catch {
+    /* no extension folder */
+  }
   let apiServer: ApiServer | null = null
   // Settled once manager.init() has loaded the saved list (or failed): see ApiServerDeps.ready.
   let listLoaded!: () => void
@@ -450,6 +552,7 @@ async function main(): Promise<void> {
         settings,
         log: log.child('api'),
         appVersion: app.getVersion(),
+        extensionVersion,
         allowedOrigins: EXTENSION_ORIGINS,
         localToken: apiToken,
         ready: listReady,
@@ -488,6 +591,7 @@ async function main(): Promise<void> {
     apiPort: apiServer?.port ?? settings.get().apiPort,
     extensionId: EXTENSION_ID,
     extensionPath,
+    extensionVersion,
     userDataPath: userData,
     browsers,
     defaultBrowser,
@@ -515,6 +619,11 @@ async function main(): Promise<void> {
     firefoxAddonPath,
     pairing: { pending: () => pairing.pending(), decide: decidePairing, unpair: unpairBrowser },
     updateEngine,
+    appUpdate,
+    restartOutside: async () => {
+      await shutDown()
+      if (!(await startOutside([]))) relaunch()
+    },
     aiLink: createAiLink({
       // Only an installed build ships the bridge; the paths are this process's own, never the renderer's.
       target: installTarget(app.isPackaged, process.execPath, process.resourcesPath),
@@ -549,7 +658,7 @@ async function main(): Promise<void> {
     if (!settings.get().notifyOnComplete) return
     if (win && win.isVisible() && win.isFocused()) return
     notify({
-      title: S.doneTitle,
+      title: S.doneTitle(item.missingPieces),
       body: item.title,
       iconPath,
       onClick: () => revealWindow(win)
@@ -589,7 +698,7 @@ async function main(): Promise<void> {
       if (!win || !win.isVisible()) {
         notify({
           title: S.clipboardTitle,
-          body: `${hit.site ? hit.site + ' — ' : ''}${S.clipboardBody}`,
+          body: `${hit.site ? hit.site + ' · ' : ''}${S.clipboardBody}`,
           iconPath,
           silent: true,
           onClick: () => deliverIntent({ type: 'add', request: { url }, autoProbe: true, source: 'clipboard' })
@@ -601,6 +710,7 @@ async function main(): Promise<void> {
   /* ---------------- quit ---------------- */
   let disposed = false
   const requestQuit = async (): Promise<void> => {
+    if (appUpdate.closing) return
     if (manager.stats().active > 0 && win && !win.isDestroyed()) {
       revealWindow(win)
       const { response } = await dialog.showMessageBox(win, {
@@ -619,13 +729,13 @@ async function main(): Promise<void> {
     app.quit()
   }
 
-  app.on('before-quit', (e) => {
-    quitting = true
-    if (disposed) return
-    e.preventDefault()
-    void (async () => {
-      clip.stop()
+  /** Stops and saves everything, once, and never fails; the window stays until the caller ends the process. */
+  let stopping: Promise<void> | undefined
+  const shutDown = (): Promise<void> =>
+    (stopping ??= (async () => {
+      quitting = true
       try {
+        clip.stop()
         await Promise.race([
           (async () => {
             await manager.dispose()
@@ -638,19 +748,33 @@ async function main(): Promise<void> {
       } catch (err) {
         log.error('shutdown error', err)
       }
-      // What a shutdown cut short (the 6 s above) left of the video details and cookie files.
-      engine.disposeSync()
-      tray?.destroy()
+      try {
+        // What a shutdown cut short (the 6 s above) left of the video details and cookie files.
+        engine.disposeSync()
+        tray?.destroy()
+      } catch (err) {
+        log.error('shutdown error', err)
+      }
       disposed = true
-      app.quit()
-    })()
+    })())
+
+  app.on('before-quit', (e) => {
+    // Yakala closes for the installer already: the updater starts it and ends this process. A sign-out
+    // of Windows does not come through here (saveForSessionEnd).
+    if (appUpdate.closing) return e.preventDefault()
+    quitting = true
+    if (disposed) return
+    e.preventDefault()
+    appUpdate.dispose()
+    void shutDown().then(() => app.quit())
   })
 
   app.on('second-instance', (_e, argv) => {
     const arg = findProtocolArg(argv)
     const intent = arg ? parseProtocolUrl(arg) : null
     if (intent) deliverIntent(intent)
-    else revealWindow(win)
+    // --hidden: started by Windows at sign-in, not by a person.
+    else if (!argv.includes('--hidden')) revealWindow(win)
   })
 
   /* ---------------- start ---------------- */
@@ -670,8 +794,10 @@ async function main(): Promise<void> {
     onResumeAll: () => void manager.resumeAll(),
     onQuit: () => void requestQuit()
   })
+  opened = true
 
   void startApi()
+  appUpdate.begin()
 
   engineStatus = await engine.init(onEngineStatus)
   onEngineStatus(engineStatus)
@@ -683,6 +809,8 @@ async function main(): Promise<void> {
   }
   send(IPC.event.items, manager.list())
   onStats(manager.stats())
+  // What was paused for an update goes on.
+  void appUpdate.listLoaded()
 
   // Keep yt-dlp fresh — sites change all the time. Never in the middle of downloads.
   const maybeAutoUpdate = (): void => {

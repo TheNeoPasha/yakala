@@ -30,6 +30,40 @@ export function sourceTreeProblem(git, version) {
   return null
 }
 
+/** What an installer was built from (scripts/dist.mjs writes it to dist/build.json). `clean`: nothing was changed beside that commit. */
+export function buildStamp(git, version) {
+  try {
+    return { version, commit: git(['rev-parse', 'HEAD']), clean: !git(['status', '--porcelain']) }
+  } catch {
+    return { version, commit: null, clean: false } // not a git checkout: npm run paket refuses that anyway
+  }
+}
+
+/** Why the installer in dist\ is not the one of this checkout's commit, or null when it is. `stamp`: dist/build.json, when it is there. */
+export function installerProblem(git, stamp) {
+  const again = 'run `npm run dist` again'
+  if (!stamp?.commit) return `dist\\build.json does not say which commit the installer was built from: ${again}`
+  if (stamp.commit !== git(['rev-parse', 'HEAD'])) return `the installer was built from commit ${String(stamp.commit).slice(0, 7)}, not from this one: ${again}`
+  return stamp.clean === true ? null : `the installer was built while files were changed and not committed: ${again}`
+}
+
+/**
+ * The extension's files changed since the last release, but not its version. Browsers then keep the old
+ * ones: the extension loads itself anew only when the app ships a higher version (extension/lib/self-update.js).
+ */
+export function extensionVersionProblem(git, version) {
+  const now = `v${version}`
+  let last
+  try {
+    last = git(['describe', '--tags', '--abbrev=0', '--match', 'v*', `${now}^`])
+  } catch {
+    return null // the first release
+  }
+  if (!git(['diff', '--name-only', last, now, '--', 'extension'])) return null
+  const at = (ref) => JSON.parse(git(['show', `${ref}:extension/manifest.json`])).version
+  return at(last) === at(now) ? `extension/ changed since ${last}, but extension/manifest.json still says ${at(now)}: raise its version, or browsers go on with the old files` : null
+}
+
 /** Entries of the archive (top folder `prefix`) that must never be published. */
 export function forbiddenEntries(names, prefix) {
   return names.filter((name) => {

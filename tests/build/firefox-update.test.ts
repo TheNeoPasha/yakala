@@ -27,6 +27,7 @@ interface BuildModule {
   UPDATES_FILE: string
   publishedRepository(pkg: unknown): string | null
   updateUrlOf(pkg: unknown): string | null
+  chromeBackground(version: unknown): string
   firefoxManifest(m: unknown, o?: { updateUrl?: string | null }): Record<string, unknown>
   zipFiles(entries: Array<{ name: string; data: Buffer }>): Buffer
   buildFirefox(o?: { root?: string; out?: string }): { srcDir: string; manifest: Record<string, unknown> }
@@ -51,7 +52,11 @@ afterEach(() => {
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-const chromeManifest = (): Record<string, unknown> => JSON.parse(readFileSync(join(ROOT, 'extension', 'manifest.json'), 'utf8')) as Record<string, unknown>
+/** extension/manifest.json, also as that of another version (which has another name for the background's file). */
+function chromeManifest(version?: string): Record<string, unknown> {
+  const m = JSON.parse(readFileSync(join(ROOT, 'extension', 'manifest.json'), 'utf8')) as Record<string, unknown>
+  return version ? { ...m, version, background: { service_worker: B.chromeBackground(version), type: 'module' } } : m
+}
 const geckoOf = (m: Record<string, unknown>): Record<string, unknown> => (m['browser_specific_settings'] as { gecko: Record<string, unknown> }).gecko
 const sha256 = (b: Buffer): string => createHash('sha256').update(b).digest('hex')
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -66,7 +71,7 @@ function project(repository: unknown, version = '1.0.6'): string {
 
 /** A zip shaped like a Mozilla-signed add-on (its META-INF/ files) with the generated manifest. */
 function signedXpi(o: { version?: string; id?: string; updateUrl?: string | null; signed?: boolean; build?: string } = {}): Buffer {
-  const manifest = B.firefoxManifest({ ...chromeManifest(), version: o.version ?? '1.1.0' }, { updateUrl: o.updateUrl === undefined ? UPDATES : o.updateUrl })
+  const manifest = B.firefoxManifest(chromeManifest(o.version ?? '1.1.0'), { updateUrl: o.updateUrl === undefined ? UPDATES : o.updateUrl })
   if (o.id) geckoOf(manifest)['id'] = o.id
   const entries = [
     { name: 'background.js', data: Buffer.from(`// ${o.build ?? 'first build'}\n`) },
@@ -128,6 +133,7 @@ describe('update_url', () => {
       mkdirSync(join(root, 'extension'))
       writeFileSync(join(root, 'extension', 'manifest.json'), JSON.stringify(chromeManifest()))
       writeFileSync(join(root, 'extension', 'background.js'), '// stand-in\n')
+      writeFileSync(join(root, 'extension', B.chromeBackground(chromeManifest()['version'])), "import './background.js'\n")
       const { srcDir, manifest } = B.buildFirefox({ root })
       expect(geckoOf(manifest)['update_url']).toBe(expected)
       expect(geckoOf(JSON.parse(readFileSync(join(srcDir, 'manifest.json'), 'utf8')) as Record<string, unknown>)['update_url']).toBe(expected)

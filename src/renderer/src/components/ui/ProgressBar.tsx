@@ -8,7 +8,7 @@ interface ProgressBarProps {
   /** 0..100, or undefined for an indeterminate bar. */
   value?: number
   tone?: ProgressTone
-  /** Moving sheen while data is flowing. */
+  /** A calm pulse while data is flowing. */
   active?: boolean
   size?: 'xs' | 'sm' | 'md'
   className?: string
@@ -16,8 +16,8 @@ interface ProgressBarProps {
 }
 
 const fills: Record<ProgressTone, string> = {
-  brand: 'bg-brand-gradient',
-  paused: 'bg-[linear-gradient(90deg,#71717a,#a1a1aa)] light:bg-[linear-gradient(90deg,#a1a1aa,#c4c4cc)]',
+  brand: 'bg-brand',
+  paused: 'bg-[#8b8b94] light:bg-[#b4b4bc]',
   success: 'bg-success',
   danger: 'bg-danger'
 }
@@ -41,7 +41,7 @@ export function ProgressBar({ value, tone = 'brand', active, size = 'sm', classN
         <div className={cn('absolute inset-y-0 left-0 w-2/5 rounded-full animate-indeterminate', fills[tone])} />
       ) : (
         // Only transforms move: a full-width rounded "window" slides in from the left while the
-        // gradient inside slides back by the same amount, so the colours stay anchored to the
+        // fill inside slides back by the same amount, so the colours stay anchored to the
         // track. Both run on the compositor; a width transition re-laid out and re-painted the
         // whole window every frame while anything was downloading.
         <div
@@ -49,11 +49,10 @@ export function ProgressBar({ value, tone = 'brand', active, size = 'sm', classN
           className="absolute inset-0 overflow-hidden rounded-full transition-transform duration-500 ease-out"
           style={{ transform: `translateX(${offset}%)` }}
         >
-          <div className={cn('absolute inset-0 transition-transform duration-500 ease-out', fills[tone])} style={{ transform: `translateX(${-offset}%)` }}>
-            {active ? (
-              <span className="absolute inset-y-0 left-0 w-1/3 bg-[linear-gradient(90deg,transparent,rgb(255_255_255/0.45),transparent)] animate-sheen" />
-            ) : null}
-          </div>
+          <div
+            className={cn('absolute inset-0 transition-transform duration-500 ease-out', fills[tone], active && 'animate-breathe')}
+            style={{ transform: `translateX(${-offset}%)` }}
+          />
         </div>
       )}
     </div>

@@ -5,12 +5,13 @@
  * copies, `-x --audio-format best` copies the audio stream; the single lossy path is the
  * explicit `audio-mp3` quality. Never `--recode-video`, never encoder postprocessor args.
  */
-import { win32 } from 'node:path'
+import { extname, win32 } from 'node:path'
 import { ENGINE_DEFAULTS } from '../../../shared/constants'
 import type { Settings, SubtitleOptions } from '../../../shared/types'
 import { escapeOutputTemplate } from '../../util/files'
 import { THUMBNAIL_EXTS } from './codecs'
 import { headerArgs } from './headers'
+import { itemOf } from './playlist'
 import { PROGRESS_ARGS } from './progress'
 import { FORMAT_ID_RE, isValidSelector, parseQualityId, ruleSelector, type QualityKind } from './selectors'
 
@@ -27,6 +28,8 @@ export interface CommonArgsInput {
   extractorArgs?: readonly string[]
   /** `--force-ipv4`: the last fallback of a YouTube download that keeps being refused. */
   forceIpv4?: boolean
+  /** Folder with Yakala's plugin for yt-dlp (checkArgs): only for runs after which ffmpeg gets the files. */
+  plugins?: string
 }
 
 /**
@@ -50,6 +53,12 @@ export function buildCommonArgs(o: CommonArgsInput): string[] {
   return args
 }
 
+/**
+ * Every file of the page is looked at before yt-dlp hands it to ffmpeg and ffprobe: they go by what is in it, and open what a
+ * DASH manifest names, also \\server\share (resources/plugins/yakala).
+ */
+export const checkArgs = (plugins: string | undefined): string[] => (plugins ? ['--plugin-dirs', plugins, '--use-postprocessor', 'YakalaCheck:when=before_dl'] : [])
+
 export interface DownloadPlan {
   /** Predicted container, when the probe told us (decides --embed-thumbnail). */
   ext?: string
@@ -71,7 +80,7 @@ export interface DownloadArgsInput extends CommonArgsInput {
   limitBytesPerSec?: number
   subtitles?: SubtitleOptions
   plan?: DownloadPlan
-  /** Format ids yt-dlp reported for this download in an earlier run: its file names carry them. */
+  /** Format ids yt-dlp reported for this download in an earlier run: where there are several, its file names carry them. */
   formatIds?: readonly string[]
   /** Write the folder in the extended-length form whatever its length (a plain one failed). */
   extendedPaths?: boolean
@@ -83,12 +92,59 @@ export interface DownloadArgsInput extends CommonArgsInput {
   /** -N for this download; default the connections setting (YouTube: youtubeConnections()). */
   connections?: number
   /**
-   * A YouTube download: a fragment that cannot be fetched fails the run (the fallback takes over)
-   * instead of leaving a 10 MiB hole. No --throttled-rate: yt-dlp checks it on every single request
-   * (each fragment connection gets a part of the line) and re-extracts without end on a slow line.
+   * A YouTube download: no --throttled-rate. yt-dlp checks it on every single request (each fragment
+   * connection gets a part of the line) and re-extracts without end on a slow line.
    */
   youtube?: boolean
+  /** Another wait before a piece is asked for again (tests). */
+  retrySleep?: string
+  /**
+   * The site did not have so many pieces of this video: for the next one that does not come it is not asked so often, and
+   * what comes after them stays at its time.
+   */
+  gaps?: number
+  /**
+   * A piece of the subtitles does not come. 'alone': a run for nothing but them, that leaves such pieces out. 'there': the
+   * one after it, for the video; it takes them as they are in the folder.
+   */
+  subtitlesFirst?: 'alone' | 'there'
+  /**
+   * A look (missing.ts): only this format, to the file it has in the folder, and pieces that do not come are left out. With
+   * `upTo` it ends at the first of them instead: then all before it are in the file.
+   */
+  look?: { formatId: string; file: string; upTo?: boolean }
+  /**
+   * Only a part of the video is wanted. The picture is cut afterwards (clip/cut.ts); sound that
+   * ExtractAudio rewrites is cut there, in the same step.
+   */
+  clip?: {
+    start: number
+    end?: number
+    /** Only its pieces are fetched (clip/plan.ts). */
+    pieces?: boolean
+    /** …of an HLS stream. */
+    hls?: boolean
+    /** A file that the server says is larger is not fetched; yt-dlp then ends well, without one. */
+    mostBytes?: number
+  }
 }
+
+/** In these ffmpeg's seek does not land on the keyframe it is asked for: a part is cut out of a copy in MKV. */
+const REMUX_FOR_CUT = ['ts', 'mts', 'm2ts', 'mpg', 'mpeg', 'flv', 'wmv', 'asf'].map((ext) => `${ext}>mkv`).join('/')
+/**
+ * MPEG-TS: ffmpeg closes a jump of more than 10 s in the timestamps, and has to: after an advertisement they may go on with
+ * any other time. The gap between the first piece and the part must stay, and so must one where pieces are missing, or
+ * picture, sound and subtitles would not belong together any more. Pieces are hardly ever longer than 10 s, never 30.
+ */
+const keepGap = (i: DownloadArgsInput): string[] => {
+  const most = i.clip?.pieces && i.clip.hls ? 1_000_000 : 30 * (i.gaps ?? 0)
+  return most ? [`-dts_delta_threshold ${most}`] : []
+}
+/**
+ * An MP4 has 31 bits for the time from one frame to the next: 6.6 hours with the 90,000 ticks a second of MPEG-TS, and then
+ * the part would be somewhere else. With these it is 19 hours. (48,000 Hz sound has 12.4 hours, whatever one says.)
+ */
+const longGap = (i: DownloadArgsInput): string[] => (i.clip?.pieces && i.clip.start > 20_000 ? ['-video_track_timescale 30000'] : [])
 
 export interface ResolvedFormat {
   kind: QualityKind
@@ -104,14 +160,16 @@ export function resolveFormat(qualityId: string | undefined, formatSelector: str
   return { kind, selector, audio }
 }
 
+const seconds = (n: number): string => String(Math.round(n * 1000) / 1000)
 const SUB_LANG_RE = /^[A-Za-z0-9][\w-]{0,31}$/
 
 export function buildDownloadArgs(i: DownloadArgsInput): string[] {
+  if (i.look) return lookArgs(i, i.look)
   const s = i.settings
   const fmt = resolveFormat(i.qualityId, i.formatSelector, s.container)
   const isAudio = fmt.audio !== false
   const isCompat = fmt.kind.type === 'compat'
-  const args = buildCommonArgs(i)
+  const args = [...buildCommonArgs(i), ...checkArgs(i.plugins)]
 
   args.push('-f', fmt.selector)
 
@@ -131,16 +189,19 @@ export function buildDownloadArgs(i: DownloadArgsInput): string[] {
   } else {
     args.push('--merge-output-format', i.plan?.merge ?? 'mp4/mkv')
   }
+  if (i.clip && !isAudio && !args.includes('--remux-video')) args.push('--remux-video', REMUX_FOR_CUT)
 
   // Container-level embedding only (lossless).
   if (s.embedMetadata) args.push('--embed-metadata')
   else args.push('--no-embed-metadata')
   // "En uyumlu" (most compatible) is exactly one video + one audio stream. In MP4, chapters
   // become an extra QuickTime text track, so they are left out of that file (metadata stays).
-  if (s.embedChapters && !isCompat) args.push('--embed-chapters')
+  // The sound of a part is cut before yt-dlp would write the chapters of the whole video into it.
+  if (s.embedChapters && !isCompat && !(i.clip && isAudio)) args.push('--embed-chapters')
   else args.push('--no-embed-chapters')
   args.push('--no-embed-info-json')
-  if (s.embedThumbnail && thumbnailAllowed(i, fmt)) args.push('--embed-thumbnail')
+  const alone = i.subtitlesFirst === 'alone'
+  if (s.embedThumbnail && !alone && thumbnailAllowed(i, fmt)) args.push('--embed-thumbnail')
 
   const subs = i.subtitles ?? s.subtitles
   if (!isAudio && subs?.enabled) {
@@ -149,7 +210,11 @@ export function buildDownloadArgs(i: DownloadArgsInput): string[] {
       args.push('--write-subs')
       if (subs.auto) args.push('--write-auto-subs')
       args.push('--sub-langs', langs.join(','))
-      if (subs.embed) {
+      if (i.subtitlesFirst === 'there') args.push('--no-overwrites')
+      if (alone) {
+        // It says which pieces it goes on without (Heard).
+        args.push('--skip-download', '--no-quiet')
+      } else if (subs.embed) {
         // With --write-subs yt-dlp keeps the .vtt files after embedding them; the user asked for
         // the track inside the video only. (Both flags are needed for manual + auto captions.)
         args.push('--embed-subs', '--compat-options', 'no-keep-subs')
@@ -164,33 +229,79 @@ export function buildDownloadArgs(i: DownloadArgsInput): string[] {
 
   const connections = Math.max(1, Math.min(32, Math.round(i.connections || s.connections || 1)))
   args.push(
-    '--no-playlist',
+    // A page with several videos of its own (an Instagram post) is a list all the same: one of them, and yt-dlp ends with 101.
+    ...which(i.url),
+    '--max-downloads',
+    '1',
     '-N',
     String(connections),
     '--retries',
     '10',
     '--fragment-retries',
-    '10',
-    '--file-access-retries',
-    '5',
+    // About 35 s for a piece that is refused. A part has better ways on than asking again (the page, the whole): 7 s.
+    alone ? '2' : i.clip?.pieces || i.gaps ? '3' : '10',
     '--retry-sleep',
-    'fragment:exp=1:4',
+    `fragment:${i.retrySleep ?? (alone ? '0.5' : 'exp=1:4')}`,
+    // No connection, or an error of the server's own: ten tries in 17 s instead of ten at once.
+    '--retry-sleep',
+    `http:${i.retrySleep ?? 'exp=0.5:2'}`,
+    ...FILE_ACCESS,
     '--no-mtime',
     '--windows-filenames',
     '--continue'
   )
-  const limited = !!i.limitBytesPerSec && i.limitBytesPerSec > 0
-  if (limited) args.push('--limit-rate', String(Math.max(1024, Math.floor(i.limitBytesPerSec ?? 0))))
-  // yt-dlp skips a fragment it cannot fetch (fine for a live-ish HLS stream); in a YouTube format
-  // that is 10 MiB missing from the middle of the video. Fail instead: the fallback fetches it whole.
-  if (i.youtube) args.push('--abort-on-unavailable-fragments')
+  if (i.limitBytesPerSec) args.push('--limit-rate', limitRate(i.limitBytesPerSec))
+  // yt-dlp would go on without a piece it cannot fetch and say that the video is done. What happens instead: for
+  // YouTube the fallback (YouTubeTransport), for a part clip/, for everything else missing.ts.
+  if (!alone) args.push('--abort-on-unavailable-fragments')
+  // Yakala deletes the pieces once they are in the file, see joined.ts.
+  args.push('--keep-fragments')
+  const gap = keepGap(i)
+  const ffmpeg = [...gap, ...longGap(i)]
+  if (ffmpeg.length) args.push('--ppa', `ffmpeg:${ffmpeg.join(' ')}`)
+  if (i.clip) {
+    if (i.clip.mostBytes) args.push('--max-filesize', String(i.clip.mostBytes))
+    if (isAudio) {
+      const length = i.clip.end === undefined ? [] : [`-t ${seconds(i.clip.end - i.clip.start)}`]
+      // After the input (not a seek): a WebM file put together from pieces can only be read from the front.
+      args.push('--ppa', `ExtractAudio+ffmpeg_o:${[...gap, `-ss ${seconds(i.clip.start)}`, ...length].join(' ')}`)
+    }
+  }
   args.push(...PROGRESS_ARGS)
   const ids = [...selectorIds(fmt.selector), ...(i.formatIds ?? [])]
   args.push('-o', outputTemplate(i.outputDir, i.base, ids, i.extendedPaths === true))
   if (i.infoJson) args.push('--load-info-json', i.infoJson)
-  else args.push('--', i.url)
+  else args.push('--', itemOf(i.url).page)
   return args
 }
+
+/** Which of the page's videos: the one that the address names (playlist.ts), else the first or only one. */
+function which(url: string): string[] {
+  const { item, id } = itemOf(url)
+  if (!item) return ['--no-playlist']
+  // Only that very video: when the post has changed, yt-dlp passes over another one at that place (download.ts says so).
+  return ['--playlist-items', String(item), ...(id ? ['--match-filter', `id='${id}'`] : [])]
+}
+
+/** It puts nothing together and rewrites nothing: what it leaves is the file as it was, with more pieces after it. */
+function lookArgs(i: DownloadArgsInput, look: NonNullable<DownloadArgsInput['look']>): string[] {
+  const args = [...buildCommonArgs(i), '-f', look.formatId, '--fixup', 'never', ...which(i.url), '-N', '1']
+  // About one second for each piece that does not come.
+  const wait = i.retrySleep ?? '0.5'
+  args.push('--retries', '1', '--fragment-retries', '2', '--retry-sleep', `fragment:${wait}`, '--retry-sleep', `http:${wait}`)
+  args.push(...FILE_ACCESS, '--no-mtime', '--windows-filenames', '--continue', '--keep-fragments')
+  // It says which pieces it goes on without, and why (Heard).
+  args.push(look.upTo ? '--abort-on-unavailable-fragments' : '--no-quiet')
+  if (i.limitBytesPerSec) args.push('--limit-rate', limitRate(i.limitBytesPerSec))
+  const ext = extname(look.file)
+  const name = outputTemplate(i.outputDir, look.file.slice(0, -ext.length), [...(i.formatIds ?? []), look.formatId], i.extendedPaths === true)
+  return [...args, ...PROGRESS_ARGS, '-o', name.replace(/%\(ext\)s$/, escapeOutputTemplate(ext.slice(1))), '--', itemOf(i.url).page]
+}
+
+/** A file that another program has open when it gets its name, or when it goes on: ten tries in 6 s. */
+const FILE_ACCESS = ['--file-access-retries', '10', '--retry-sleep', 'file_access:exp=0.05:1']
+
+const limitRate = (bytesPerSec: number): string => String(Math.max(1024, Math.floor(bytesPerSec)))
 
 /** Windows' classic limit: a full path of 260 characters or more fails where long paths are off. */
 const MAX_PATH = 260

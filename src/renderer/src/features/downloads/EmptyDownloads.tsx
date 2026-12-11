@@ -32,7 +32,7 @@ export function EmptyDownloads(): ReactElement {
             className="relative rounded-14 border border-line bg-card p-3.5 text-left shadow-card"
           >
             <div className="flex items-center gap-2">
-              <span className="grid size-6 place-items-center rounded-full bg-brand-gradient text-11 font-bold text-white">{i + 1}</span>
+              <span className="grid size-6 place-items-center rounded-full bg-brand text-11 font-bold text-white">{i + 1}</span>
               <span className="text-subtle [&_svg]:size-4">{STEP_ICONS[i]}</span>
             </div>
             <p className="mt-2.5 text-13 font-semibold text-fg">{step.title}</p>

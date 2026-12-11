@@ -666,8 +666,9 @@ describe('endpoints', () => {
     const req = (url: string): DownloadRequest => ({ url, source: 'extension', cookies: [cookie] })
     manager.items = [
       { ...makeItem(req('https://a.example/1'), 'done-old', 'completed'), updatedAt: now - 3 * 3600_000 },
-      { ...makeItem(req('https://a.example/2'), 'done-new', 'completed'), updatedAt: now - 60_000 },
-      { ...makeItem(req('https://a.example/3'), 'paused', 'paused'), updatedAt: now - 1000 },
+      { ...makeItem(req('https://a.example/2'), 'done-new', 'completed'), updatedAt: now - 60_000, missingPieces: 2 },
+      // (From an earlier download of the same row.)
+      { ...makeItem(req('https://a.example/3'), 'paused', 'paused'), updatedAt: now - 1000, missingPieces: 3 },
       {
         ...makeItem(req('https://a.example/4'), 'running', 'downloading'),
         progress: { downloadedBytes: 500, totalBytes: 1000, percent: 50, speed: 2048, eta: 3 },
@@ -679,6 +680,7 @@ describe('endpoints', () => {
     expect(body.stats).toEqual(manager.stats())
     expect(body.recent.map((r) => r.id)).toEqual(['running', 'paused', 'done-new'])
     expect(body.recent[0]).toMatchObject({ status: 'downloading', percent: 50, speed: 2048, eta: 3, downloadedBytes: 500, totalBytes: 1000 })
+    expect(body.recent.map((r) => r.missingPieces)).toEqual([undefined, undefined, 2])
     expect(res.text).not.toContain(SECRET)
     expect(res.text).not.toContain('secret.mp4')
     expect(res.text).not.toContain('request')
@@ -1247,9 +1249,12 @@ describe('trusted local programs (no Origin + the local key), e.g. the MCP bridg
       { ...makeItem(req(`https://a.example${TOKEN_PATH}`), 'done', 'completed'), title: 'Bitti', filePath: 'D:\\Kurgu\\Bitti.mp4', outputDir: 'D:\\Kurgu', qualityLabel: '1080p', qualityDetail: 'H.264 · AAC', site: 'YouTube', duration: 19 },
       { ...makeItem(req('https://b.example/v'), 'running', 'downloading'), filePath: 'D:\\Kurgu\\Yarim.mp4', progress: { downloadedBytes: 50, totalBytes: 200, percent: 25, speed: 10, eta: 15 } },
       { ...makeItem(req('https://c.example/v'), 'broken', 'failed'), error: { code: 'drm', message: 'This video is DRM protected', detail: 'stderr line with a path' } },
-      { ...makeItem(req('https://d.example/v'), 'gone', 'completed'), filePath: 'D:\\Kurgu\\Silindi.mp4', fileMissing: true }
+      { ...makeItem(req('https://d.example/v'), 'gone', 'completed'), filePath: 'D:\\Kurgu\\Silindi.mp4', fileMissing: true },
+      { ...makeItem(req('https://e.example/v'), 'lacking', 'completed'), filePath: 'D:\\Kurgu\\Eksik.mp4', missingPieces: 2 },
+      // What an earlier download of the same row lacked says nothing about this one.
+      { ...makeItem(req('https://f.example/v'), 'again', 'paused'), missingPieces: 2 }
     ]
-    const res = await local('items', { ids: ['done', 'running', 'broken', 'gone', 'nope', 'done'] })
+    const res = await local('items', { ids: ['done', 'running', 'broken', 'gone', 'lacking', 'again', 'nope', 'done'] })
     expect(res.status).toBe(200)
     expect(res.json()).toEqual({
       ok: true,
@@ -1257,7 +1262,9 @@ describe('trusted local programs (no Origin + the local key), e.g. the MCP bridg
         { id: 'done', title: 'Bitti', status: 'completed', kind: 'media', outputDir: 'D:\\Kurgu', filePath: 'D:\\Kurgu\\Bitti.mp4', site: 'YouTube', duration: 19, qualityLabel: '1080p', qualityDetail: 'H.264 · AAC', downloadedBytes: 0 },
         { id: 'running', title: 'Untitled', status: 'downloading', kind: 'media', outputDir: 'C:\\Users\\test\\Downloads\\Yakala', percent: 25, speed: 10, eta: 15, downloadedBytes: 50, totalBytes: 200 },
         { id: 'broken', title: 'Untitled', status: 'failed', kind: 'media', outputDir: 'C:\\Users\\test\\Downloads\\Yakala', downloadedBytes: 0, error: { code: 'drm', message: 'This video is DRM protected' } },
-        { id: 'gone', title: 'Untitled', status: 'completed', kind: 'media', outputDir: 'C:\\Users\\test\\Downloads\\Yakala', filePath: 'D:\\Kurgu\\Silindi.mp4', fileMissing: true, downloadedBytes: 0 }
+        { id: 'gone', title: 'Untitled', status: 'completed', kind: 'media', outputDir: 'C:\\Users\\test\\Downloads\\Yakala', filePath: 'D:\\Kurgu\\Silindi.mp4', fileMissing: true, downloadedBytes: 0 },
+        { id: 'lacking', title: 'Untitled', status: 'completed', kind: 'media', outputDir: 'C:\\Users\\test\\Downloads\\Yakala', filePath: 'D:\\Kurgu\\Eksik.mp4', missingPieces: 2, downloadedBytes: 0 },
+        { id: 'again', title: 'Untitled', status: 'paused', kind: 'media', outputDir: 'C:\\Users\\test\\Downloads\\Yakala', downloadedBytes: 0 }
       ],
       missing: ['nope']
     })

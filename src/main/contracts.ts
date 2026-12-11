@@ -97,12 +97,19 @@ export interface TaskCallbacks {
   ): void
   /** Opaque resume state; persisted with the item and handed back on the next start(). */
   onEngineState(state: Record<string, unknown>): void
+  /**
+   * Resolves once everything handed to onEngineState is saved (never rejects). For the moment before a
+   * partial file is emptied: the saved state must not claim its old content any more. Optional.
+   */
+  saveNow?(): Promise<void>
   onLog?(line: string): void
 }
 
 export interface TaskResult {
   filePath: string
   size: number
+  /** See DownloadItem.missingPieces. */
+  missingPieces?: number
 }
 
 export interface DownloadTask {
@@ -122,6 +129,8 @@ export interface StartContext {
   limiter: RateLimiter
   /** In-memory cookies for this item (never persisted). */
   cookies?: CookieRecord[]
+  /** The rows of the list, this download's too, only to be read: what belongs to another one is not this one's. */
+  others?(): readonly DownloadItem[]
 }
 
 /* ------------------------------------------------------------------------------------ */
@@ -158,8 +167,11 @@ export interface Engine {
   probe(req: ProbeRequest, settings: Settings, signal?: AbortSignal): Promise<ProbeResult>
   /** Start (or resume, when item.engineState / partial files exist) a download. item.kind decides the engine. */
   start(item: DownloadItem, ctx: StartContext, cb: TaskCallbacks): DownloadTask
-  /** Delete partial / temporary data of an item that is NOT running (e.g. canceling a paused item). Never touches a completed file. */
-  discard(item: DownloadItem): Promise<void>
+  /**
+   * Delete partial / temporary data of an item that is NOT running (e.g. canceling a paused item). Never touches a completed
+   * file. `others`: as in StartContext.
+   */
+  discard(item: DownloadItem, others?: StartContext['others']): Promise<void>
   /** Kill every child process (app quit). Partial data is kept. */
   dispose(): Promise<void>
 }
@@ -189,14 +201,16 @@ export interface HttpProbeResult {
   manifest?: 'hls' | 'dash'
   /** true → text/html (let yt-dlp try the page). */
   isHtml: boolean
+  /** What the answer was about when it said more than its status (http/links.ts): the link has expired, the site wants to see a browser. */
+  refusal?: ErrorCode
   file?: FileInfo
 }
 
 export interface HttpEngine {
   probe(url: string, opts?: HttpProbeOptions): Promise<HttpProbeResult>
   start(item: DownloadItem, ctx: StartContext, cb: TaskCallbacks): DownloadTask
-  /** Delete the .part / state files of a non-running item. */
-  discard(item: DownloadItem): Promise<void>
+  /** Delete the .part of a non-running item. `others`: as in StartContext. */
+  discard(item: DownloadItem, others?: StartContext['others']): Promise<void>
   dispose(): Promise<void>
 }
 
@@ -250,6 +264,13 @@ export type CreateSettingsStore = (opts: {
 /* Download manager — src/main/core/manager.ts exports createDownloadManager()           */
 /* ------------------------------------------------------------------------------------ */
 
+/** What became of a download the browser offered (DownloadManager.take). */
+export type TakeOutcome =
+  /** Yakala downloads it: the first bytes are on the way. `duplicate`: it already did. */
+  | { ok: true; item: DownloadItem; duplicate: boolean }
+  /** The browser has to keep it: nothing of it is in the list or on the disk. */
+  | { ok: false; error: AppError }
+
 export interface DownloadManager {
   /** Load persisted items (interrupted downloads come back as 'paused', queued stay queued) and start the queue. */
   init(): Promise<void>
@@ -269,6 +290,12 @@ export interface DownloadManager {
    * Missing qualityId → settings.defaultQuality ('ask' is treated as 'best' here).
    */
   add(reqs: DownloadRequest[]): Promise<DownloadItem[]>
+  /**
+   * Takes over a download the browser is running (kind 'file'): starts it at once, whatever the queue
+   * holds, and answers when its first bytes have arrived. Anything else (a refusal, a web page, another
+   * size than the browser's, no answer in time) leaves no trace, and the browser keeps its download.
+   */
+  take(req: DownloadRequest): Promise<TakeOutcome>
   pause(ids: string[]): Promise<void>
   resume(ids: string[]): Promise<void>
   cancel(ids: string[]): Promise<void>
@@ -370,6 +397,8 @@ export interface ApiServerDeps {
   settings: SettingsStore
   log: Logger
   appVersion: string
+  /** The version of the browser extension this app ships: an older one that runs from the same folder reloads itself (ping). */
+  extensionVersion?: string
   /** Allowed Origin header values (chrome-extension://<id>). */
   allowedOrigins: string[]
   /** The local key (core/api-token.ts): a request without an Origin that presents it is a trusted local program. */

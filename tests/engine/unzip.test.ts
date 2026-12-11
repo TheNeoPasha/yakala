@@ -162,7 +162,7 @@ describe('unzipFlat', () => {
     await finish(b)
   })
 
-  it('a link entry cannot redirect the files "inside" it (GHSA-7pqw-9j4j-h8q3, GHSA-jmr9-qjv8-65gv)', async () => {
+  it('a link entry cannot redirect the files "inside" it', async () => {
     const b = box('link-dir', [])
     // pkg/bin is a link to a folder outside; a general-purpose extractor that recreates it would then
     // write pkg/bin/ffmpeg.exe through the link.

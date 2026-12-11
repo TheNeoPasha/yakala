@@ -13,6 +13,21 @@ export interface Segment {
   written: number
   /** Worker id currently downloading it; undefined = free for anyone. */
   owner?: number
+  /** After a resume that the server cannot vouch for: this many bytes before `pos` are fetched again and compared. */
+  verify?: number
+  /** An idle connection has asked the server for its upper half (see proposeSplit). */
+  splitting?: boolean
+  /** Its owner waits for the server's answer: nobody brings it yet (see joinNext). */
+  asked?: boolean
+}
+
+/** A take-over that has been asked for but not carried out yet. */
+export interface Split {
+  victim: Segment
+  /** First byte asked for. */
+  at: number
+  /** The victim's end when it was asked. */
+  end: number
 }
 
 export const KiB = 1024
@@ -32,6 +47,20 @@ export function splitEqual(size: number, n: number): Segment[] {
   return out
 }
 
+/**
+ * Divides the largest pieces until there are `n`, none below `minPiece`: for a download that goes on with fewer of
+ * them than it may have connections. Nobody has asked for them yet, so nothing is at stake (see joinNext).
+ */
+export function divide(segments: Segment[], n: number, minPiece: number, align = 4 * KiB): void {
+  while (segments.length < n) {
+    const v = segments.reduce((a, b) => (remaining(b) > remaining(a) ? b : a))
+    if (remaining(v) < 2 * minPiece) return
+    const at = middle(v, minPiece, align)
+    segments.push({ start: at, end: v.end, pos: at, written: at })
+    v.end = at - 1
+  }
+}
+
 /** Number of connections to open for a file of `size` bytes. */
 export function connectionCount(size: number, maxConnections: number, opts: { threshold: number; unit: number }): number {
   if (size < opts.threshold) return 1
@@ -46,23 +75,28 @@ export function isComplete(s: Segment): boolean {
   return s.written > s.end
 }
 
-/**
- * Work for an idle connection: first any free unfinished segment; otherwise take over the
- * upper half of the largest segment someone else is downloading, if that remainder is at
- * least `2 × minPiece` (dynamic segmentation: it keeps every connection busy to the end).
- * Mutates `segments` (assigns owner, shrinks the victim, appends the new segment).
- */
-export function takeWork(segments: Segment[], worker: number, minPiece: number, align = 4 * KiB): Segment | undefined {
+/** Work nobody does right now, for an idle connection (assigns the owner). */
+export function takeFree(segments: readonly Segment[], worker: number): Segment | undefined {
   for (const s of segments) {
     if (s.owner === undefined && s.pos <= s.end) {
       s.owner = worker
       return s
     }
   }
+  return undefined
+}
+
+/**
+ * Dynamic segmentation keeps every connection busy to the end: an idle one takes over the upper half of
+ * the largest segment someone else is downloading, if that remainder is at least `2 × minPiece`. This
+ * only says where; the victim goes on undisturbed until the server has answered for that half
+ * (commitSplit). A link that gives no further request (it has expired, it works once) thus loses nothing.
+ */
+export function proposeSplit(segments: readonly Segment[], worker: number, minPiece: number, align = 4 * KiB): Split | undefined {
   let victim: Segment | undefined
   let best = 0
   for (const s of segments) {
-    if (s.owner === undefined || s.owner === worker) continue
+    if (s.owner === undefined || s.owner === worker || s.splitting) continue
     const r = remaining(s)
     if (r > best) {
       best = r
@@ -70,14 +104,62 @@ export function takeWork(segments: Segment[], worker: number, minPiece: number, 
     }
   }
   if (!victim || best < 2 * minPiece) return undefined
-  let at = victim.pos + Math.floor(best / 2)
+  return { victim, at: middle(victim, minPiece, align), end: victim.end }
+}
+
+function middle(s: Segment, minPiece: number, align: number): number {
+  const at = s.pos + Math.floor(remaining(s) / 2)
   const aligned = Math.ceil(at / align) * align
   // Alignment is a nicety; never at the cost of leaving either side below minPiece.
-  if (aligned - victim.pos >= minPiece && victim.end - aligned + 1 >= minPiece) at = aligned
-  const stolen: Segment = { start: at, end: victim.end, pos: at, written: at, owner: worker }
-  victim.end = at - 1
-  segments.push(stolen)
-  return stolen
+  return aligned - s.pos >= minPiece && s.end - aligned + 1 >= minPiece ? aligned : at
+}
+
+/**
+ * Carries a split out: shrinks the victim and adds the new segment. The victim went on meanwhile: when it
+ * is past the middle by now the rest is halved again, as long as at most `maxSkip` bytes of the answer
+ * have to be thrown away for it. Undefined: not worth it any more.
+ */
+export function commitSplit(segments: Segment[], split: Split, worker: number, minPiece: number, maxSkip: number, align = 4 * KiB): Segment | undefined {
+  const v = split.victim
+  if (v.end !== split.end) return undefined
+  let at = split.at
+  if (v.pos > at) {
+    if (remaining(v) < 2 * minPiece) return undefined
+    at = middle(v, minPiece, align)
+    if (at - split.at > maxSkip) return undefined
+  }
+  const taken: Segment = { start: at, end: v.end, pos: at, written: at, owner: worker }
+  v.end = at - 1
+  segments.push(taken)
+  return taken
+}
+
+/**
+ * The segment right behind `seg`, when nobody brings it and nothing of it is there: joined to `seg`, so
+ * that the running answer (which reaches to byte `cover`) is simply read on. This is how a link that
+ * serves a single request is downloaded over that one: its stream is never given up for a piece that
+ * somebody has only asked for.
+ */
+export function joinNext(segments: Segment[], seg: Segment, cover: number): boolean {
+  const i = segments.findIndex((s) => s.start === seg.end + 1)
+  if (i < 0) return false
+  const n = segments[i]
+  if ((n.owner !== undefined && !n.asked) || n.pos !== n.start || n.written !== n.start || cover < n.end) return false
+  seg.end = n.end
+  segments.splice(i, 1)
+  // Whoever still waits for an answer for it, or for its half, finds nothing left of it.
+  n.end = n.start - 1
+  return true
+}
+
+/** Marks what a resume has to compare: up to `bytes` of the finished stretch right before each resume point. */
+export function markForCheck(segments: readonly Segment[], bytes: number): void {
+  let floor = 0
+  for (const s of segments) {
+    const back = Math.min(bytes, s.pos - floor)
+    if (back > 0) s.verify = back
+    floor = s.end + 1
+  }
 }
 
 /** Bytes confirmed on disk across all segments of a file of `size` bytes. */

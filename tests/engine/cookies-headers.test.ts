@@ -68,6 +68,8 @@ describe('headers', () => {
       referer: 'https://page/',
       'User-Agent': 'Mozilla/5.0',
       Origin: 'https://page',
+      // yt-dlp sends these headers to every host a page leads to: no password or token among them
+      Authorization: 'Bearer SECRET',
       Cookie: 'SID=1',
       Host: 'x',
       Range: 'bytes=0-',
@@ -96,6 +98,11 @@ describe('headers', () => {
     expect(withReferer([], 'https://news.example/article', 'https://cdn.example/master.m3u8')).toEqual([['Referer', 'https://news.example/article']])
     expect(withReferer([['Referer', 'x']], 'https://page', 'https://cdn')).toEqual([['Referer', 'x']])
     expect(withReferer([], 'https://same', 'https://same')).toEqual([])
+    expect(withReferer([], 'https://same/post', 'https://same/post#yakala-video=2')).toEqual([])
+    // A browser never sends what is behind the #, and a row's link may be the page the extension saw.
+    expect(withReferer([], 'https://same/post#yakala-video=2:a', 'https://same/post#yakala-video=2:a')).toEqual([])
+    expect(withReferer([], 'https://news.example/a#part', 'https://cdn.example/m.m3u8')).toEqual([['Referer', 'https://news.example/a']])
+    expect(sanitizeHeaders({ Referer: 'https://x.example/p#yakala-video=2', Origin: 'https://x.example' })).toEqual([['Referer', 'https://x.example/p'], ['Origin', 'https://x.example']])
     expect(withReferer([], 'javascript:alert(1)', 'https://cdn')).toEqual([])
     expect(withReferer([], undefined, 'https://cdn')).toEqual([])
   })

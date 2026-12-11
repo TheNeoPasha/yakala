@@ -393,7 +393,8 @@ export async function launchRealApp(lib: LaunchLib, fresh = true): Promise<Launc
   await assertNoOtherYakala()
   const build = process.env['YAKALA_REBUILD'] === '1' && !rebuilt
   rebuilt = true
-  const launched = await lib.launchApp({ name: REAL_RUN, port: REAL_PORT, fresh, build, env: { TEMP: REAL_TEMP, TMP: REAL_TEMP } })
+  // Turkish on every computer: the suites press its buttons by their Turkish texts.
+  const launched = await lib.launchApp({ name: REAL_RUN, port: REAL_PORT, fresh, build, settings: { language: 'tr' }, env: { TEMP: REAL_TEMP, TMP: REAL_TEMP } })
   // The suites address REAL_PORT directly: make sure this app, not something else, holds it.
   const bound = (await launched.win.evaluate('window.yakala.getAppInfo().then((i) => i.apiPort)')) as number
   if (bound !== REAL_PORT) {

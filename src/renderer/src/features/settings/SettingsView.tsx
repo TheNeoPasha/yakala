@@ -31,6 +31,7 @@ import { actions } from '../../state/actions'
 import { useData } from '../../state/data'
 import { useUi, type SettingsSection } from '../../state/ui'
 import { shortcutList, ShortcutTable } from '../shell/TopBar'
+import { UpdateRows } from '../update/UpdateRows'
 import { ConnectionsSection } from './ConnectionsSection'
 import { EngineSection } from './EngineSection'
 import { Row, Section, SliderRow, SwitchRow } from './parts'
@@ -325,6 +326,7 @@ function AboutSection(): ReactElement {
           <p className="mt-0.5 text-12 text-subtle">{COPYRIGHT}</p>
         </div>
       </div>
+      <UpdateRows />
       <div className="px-5 py-4" data-about="license">
         <p className="text-13 font-medium text-fg">{ab.license}</p>
         <p className="mt-0.5 text-12 leading-[17px] text-muted">{ab.licenseText}</p>

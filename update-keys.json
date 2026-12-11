@@ -1,0 +1,14 @@
+{
+  "keys": [
+    {
+      "id": "ff18e948772c5dbf",
+      "use": "release",
+      "publicKey": "MCowBQYDK2VwAyEAX3u4boaguNfFcbyELgVvNG5pqvhrL7GPopxTJNefbEI="
+    },
+    {
+      "id": "e16605423432a90e",
+      "use": "backup",
+      "publicKey": "MCowBQYDK2VwAyEAkzAGcSE2M0KvjJzBP46EABV6xF8IRwJPoGd0tG3c5Hw="
+    }
+  ]
+}

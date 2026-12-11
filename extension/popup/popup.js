@@ -24,6 +24,7 @@ const state = {
   connection: 'checking', // checking | connected | offline | launching | pair (Yakala runs, pair first) | refused (an older Yakala)
   pair: null, // lib/pairing.js state while connection is 'pair'
   access: true, // Firefox: the add-on may read every site
+  updateHint: null, // { version, why }: the app ships a newer extension, and reloading by itself did not help
   media: [],
   recent: [],
   settings: { showButton: true, handoff: false, disabledSites: [], movedButton: false },
@@ -112,6 +113,45 @@ function accessSection() {
     )
   )
 }
+
+/** A newer extension is out and lib/self-update.js could not load it: say how to do it by hand. */
+function updateHintSection() {
+  const hint = state.updateHint
+  if (!hint || state.connection !== 'connected') return null
+  return h(
+    'div',
+    { class: 'card' },
+    h(
+      'div',
+      { class: 'notice' },
+      h('span', { class: 'empty-icon' }, icon('reload', 16)),
+      h(
+        'div',
+        null,
+        h('strong', null, t('popupUpdateTitle', { v: hint.version })),
+        t(hint.why === 'other-folder' ? 'popupUpdateFolder' : 'popupUpdateReload'),
+        h('div', { class: 'notice-actions' }, h('button', { class: 'small-btn', type: 'button', id: 'update-how', onclick: () => void send({ type: 'yk:open', view: 'extension' }) }, t('popupUpdateHow')))
+      )
+    )
+  )
+}
+
+async function refreshUpdateHint() {
+  let next = null
+  try {
+    const { updateHint } = await chrome.storage.session.get('updateHint')
+    if (updateHint && typeof updateHint.version === 'string') next = updateHint
+  } catch {
+    next = null
+  }
+  if (JSON.stringify(next) === JSON.stringify(state.updateHint)) return
+  state.updateHint = next
+  updateSection('update')
+}
+// The background decides a moment after it has asked the app.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'session' && 'updateHint' in changes) void refreshUpdateHint()
+})
 
 const ALL_SITES = { origins: ['<all_urls>'] }
 
@@ -224,9 +264,17 @@ function mediaSection() {
   return h('section', null, h('div', { class: 'section-title' }, t('popupMediaTitle'), h('span', { class: 'count' }, String(current.length))), card)
 }
 
+/** A finished video whose site did not have all of it (Yakala 1.0.6 and newer say so): what to say about it, and what it means. */
+function missingOf(item) {
+  const n = item.status === 'completed' && Number.isInteger(item.missingPieces) ? item.missingPieces : 0
+  if (n < 1) return null
+  return n === 1 ? { text: t('popupMissingOne'), tip: t('popupMissingTipOne') } : { text: t('popupMissing', { n }), tip: t('popupMissingTip') }
+}
+
 function recentRow(item) {
   const lang = I18N.getLang()
-  const statusText = t(`status.${item.status}`)
+  const missing = missingOf(item)
+  const statusText = missing ? missing.text : t(`status.${item.status}`)
   const right = []
   if (item.status === 'downloading') {
     if (item.percent !== undefined) right.push(U.formatPercent(item.percent, lang))
@@ -244,13 +292,19 @@ function recentRow(item) {
   if (['probing', 'merging', 'processing'].includes(item.status) || (item.status === 'downloading' && item.percent === undefined)) bar.setAttribute('data-indeterminate', '')
   return h(
     'div',
-    { class: 'dl-row', 'data-status': item.status },
+    { class: 'dl-row', 'data-status': item.status, 'data-missing': missing ? '' : undefined },
     thumb,
     h(
       'div',
       { class: 'dl-text' },
       h('div', { class: 'dl-title', title: item.title }, item.title),
-      h('div', { class: 'dl-meta' }, h('span', null, [statusText, item.qualityLabel].filter(Boolean).join(' · ')), h('span', null, right.join(' · '))),
+      h(
+        'div',
+        { class: 'dl-meta' },
+        h('span', { class: 'dl-state', title: missing?.tip }, [statusText, item.qualityLabel].filter(Boolean).join(' · ')),
+        missing ? h('span', { class: 'sr-only' }, missing.tip) : null,
+        h('span', null, right.join(' · '))
+      ),
       bar
     )
   )
@@ -391,7 +445,7 @@ function footer() {
   )
 }
 
-const SECTIONS = { pair: pairSection, access: accessSection, media: mediaSection, downloads: downloadsSection, settings: settingsSection }
+const SECTIONS = { pair: pairSection, access: accessSection, update: updateHintSection, media: mediaSection, downloads: downloadsSection, settings: settingsSection }
 
 /** A home section with a stable id; an empty, hidden placeholder when there is nothing to show. */
 function section(name) {
@@ -414,7 +468,7 @@ function render() {
   keepFocus(() => {
     const parts = [header()]
     if (state.detail) parts.push(detailView())
-    else parts.push(h('main', { class: 'main' }, section('pair'), section('access'), hero(), section('media'), section('downloads'), section('settings')))
+    else parts.push(h('main', { class: 'main' }, section('pair'), section('access'), section('update'), hero(), section('media'), section('downloads'), section('settings')))
     parts.push(footer())
     app.replaceChildren(...parts.filter(Boolean))
   })
@@ -636,6 +690,7 @@ async function refreshStatus() {
   } else {
     setConnection(next)
   }
+  void refreshUpdateHint()
   if (next === 'pair') await refreshPair()
 }
 

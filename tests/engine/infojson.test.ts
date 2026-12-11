@@ -7,7 +7,8 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { CookieRecord } from '../../src/shared/types'
-import { createInfoJsonStore, formatIdsOf, infoKey, requestFingerprint, urlExpiry, type ProbedInfo } from '../../src/main/engine/ytdlp/infojson'
+import { createInfoJsonStore, formatIdsOf, requestFingerprint, urlExpiry, type ProbedInfo } from '../../src/main/engine/ytdlp/infojson'
+import { linkKey } from '../../src/main/engine/ytdlp/playlist'
 import { ROOT } from './helpers/media'
 
 const TMP = join(ROOT, 'test-output', 'engine-unit-infojson')
@@ -84,10 +85,10 @@ describe('what the JSON says', () => {
     expect(formatIdsOf({ formats: [{ format_id: '18' }, { format_id: '140' }, { format_id: '18' }, { format_id: null }, {}] })).toEqual(['18', '140'])
   })
 
-  it('infoKey: one key per link, without the fragment', () => {
-    expect(infoKey(`${URL1}#t=10`)).toBe(infoKey(URL1))
-    expect(infoKey('not a url')).toBeUndefined()
-    expect(infoKey(undefined)).toBeUndefined()
+  it('linkKey: one key per link, without the fragment', () => {
+    expect(linkKey(`${URL1}#t=10`)).toBe(linkKey(URL1))
+    expect(linkKey('not a url')).toBeUndefined()
+    expect(linkKey(undefined)).toBeUndefined()
   })
 })
 

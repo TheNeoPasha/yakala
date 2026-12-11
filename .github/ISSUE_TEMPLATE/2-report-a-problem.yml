@@ -1,0 +1,89 @@
+name: Report a problem
+description: Something does not work or behaves in an unexpected way.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everyone can read what you write here. **Leave out your name, e-mail address, user folder, cookies and passwords.** Cover them in screenshots, too.
+  - type: input
+    id: version
+    attributes:
+      label: Yakala version
+      description: In Yakala, **Settings → About**.
+      placeholder: 1.0.6
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows
+      options:
+        - Windows 11
+        - Windows 10
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where is the problem?
+      options:
+        - In the Yakala window
+        - In the browser extension
+        - In the AI connection
+        - While installing, updating or removing
+    validations:
+      required: true
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Browser
+      description: If the problem is in the extension, choose the browser. If not, choose "Not about a browser".
+      options:
+        - Not about a browser
+        - Chrome
+        - Edge
+        - Brave
+        - Opera, Opera GX or Opera Air
+        - Vivaldi
+        - Yandex Browser
+        - Firefox or a browser based on it
+        - Another browser
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: For example, I press "Download", the list opens, but the download does not start.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How does it happen, step by step?
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: site
+    attributes:
+      label: On which site?
+      description: The site's name is enough (for example vimeo.com). Add the link of the video only if it is public and you want to share it.
+  - type: textarea
+    id: error
+    attributes:
+      label: Error text
+      description: You can copy it from **Details** in the download's row. Delete private links and folder paths first.
+      render: text
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you send it
+      options:
+        - label: I did not include personal data (name, e-mail address, folder paths, cookies, passwords).
+          required: true
+        - label: The video is not from a DRM-protected service.
+          required: true

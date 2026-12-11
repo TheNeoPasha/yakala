@@ -25,12 +25,15 @@ export function isFile(p: string | null | undefined): p is string {
   }
 }
 
-/** First `<dir>/<name>` on PATH that exists. WindowsApps "app execution aliases" are skipped (0-byte stubs). */
+/** "C:\…": a relative entry means "wherever the app runs", and looking into \\host\share signs in to that host. */
+const LOCAL_FOLDER = process.platform === 'win32' ? /^[a-z]:[\\/]/i : /^\//
+
+/** First `<dir>/<name>` on PATH that exists, full local folders only. WindowsApps "app execution aliases" are skipped (0-byte stubs). */
 export function findOnPath(name: string, pathValue: string | undefined = getEnv(process.env, 'PATH')): string | undefined {
   if (!pathValue) return undefined
   for (const raw of pathValue.split(delimiter)) {
     const dir = raw.trim().replace(/^"(.*)"$/, '$1')
-    if (!dir || /\\WindowsApps\\?$/i.test(dir)) continue
+    if (!LOCAL_FOLDER.test(dir) || /\\WindowsApps\\?$/i.test(dir)) continue
     const p = join(dir, name)
     if (isFile(p)) return p
   }

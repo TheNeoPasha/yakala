@@ -8,6 +8,7 @@
  * CHANGING THIS FILE CHANGES THE CONTRACT BETWEEN MODULES. Do not edit it from a module
  * agent; report the needed change instead.
  */
+import type { AppUpdateStatus } from './app-update'
 
 /* ------------------------------------------------------------------------------------ */
 /* Basics                                                                                */
@@ -41,11 +42,16 @@ export type ErrorCode =
   | 'not-found' // 404, deleted
   | 'rate-limited' // 429, "confirm you're not a bot"
   | 'network' // DNS, timeout, connection reset
+  | 'pieces-refused' // the site gives some pieces of the video, and not the others
+  | 'no-parts' // only the whole of this video can be downloaded, and it is large
   | 'live' // live stream not supported for this action
   | 'disk-full'
   | 'permission' // cannot write to the target folder
   | 'engine-missing' // yt-dlp / ffmpeg not available
   | 'invalid-url'
+  | 'link-expired' // it worked before and is refused now, or its own time is over
+  | 'browser-check' // "verify you are human": Cloudflare and the like, only a browser passes it
+  | 'not-a-file' // a web page came where a file was expected
   | 'paused' // internal: task stopped by pause()
   | 'canceled' // internal: task stopped by cancel()
   | 'unknown'
@@ -119,6 +125,8 @@ export interface QualityOption {
   compatible?: boolean
   /** Engine's suggestion for the default selection. Exactly one option should have it. */
   recommended?: boolean
+  /** For a part, the whole of this quality may have to be downloaded first (the site may not serve it in pieces), and it is not small. */
+  wholeFirst?: true
   /** Opaque, engine-generated yt-dlp selector. The UI passes it back unchanged in DownloadRequest.formatSelector. */
   formatSelector?: string
 }
@@ -148,6 +156,25 @@ export interface RawFormat {
   hasVideo: boolean
   hasAudio: boolean
   hdr?: boolean
+  /** See QualityOption.wholeFirst. */
+  wholeFirst?: true
+}
+
+/** One chapter of a video, in seconds from its beginning. */
+export interface Chapter {
+  start: number
+  end: number
+  title: string
+}
+
+/** A part of a video, in seconds from its beginning. Without `end`: to the end of the video. */
+export interface ClipRange {
+  start: number
+  end?: number
+  /** Title of the chapter it was picked from (file name, list). */
+  chapter?: string
+  /** The person was told that the whole video is downloaded first: its size does not matter then. */
+  whole?: true
 }
 
 export interface MediaInfo {
@@ -168,6 +195,8 @@ export interface MediaInfo {
   qualities: QualityOption[]
   formats: RawFormat[]
   subtitles: SubtitleTrack[]
+  /** The video's chapters, when it has at least two. */
+  chapters?: Chapter[]
   /** HTTP headers the download needs (Referer etc.), carried over from sniffed streams. */
   headers?: Record<string, string>
 }
@@ -262,6 +291,11 @@ export interface SubtitleOptions {
 
 export interface DownloadRequest {
   url: string
+  /**
+   * Files: where `url` led when it was looked at moments ago (FileInfo.finalUrl). Asked first; when it refuses
+   * (it has expired, it works once), the link itself is. In memory only, like the cookies.
+   */
+  finalUrl?: string
   /** Absent → manager probes first (status 'probing'). */
   kind?: DownloadKind
   qualityId?: QualityId
@@ -285,6 +319,8 @@ export interface DownloadRequest {
   /** In memory only — stripped before anything is written to disk. */
   cookies?: CookieRecord[]
   subtitles?: SubtitleOptions
+  /** Only this part of the video. `duration` stays the video's, `expectedSize` is the part's. */
+  clip?: ClipRange
   playlist?: { id: string; title: string; index: number; count: number }
   /** When probing is needed: treat watch?v=..&list=.. as a single video. Default true. */
   noPlaylist?: boolean
@@ -310,6 +346,8 @@ export interface DownloadProgress {
   fragments?: { done: number; total: number }
   /** Active HTTP connections (file engine). */
   connections?: number
+  /** It had begun and started over: what was there is not the server’s file (any more). */
+  restarted?: true
 }
 
 export interface DownloadItem {
@@ -337,6 +375,8 @@ export interface DownloadItem {
   completedAt?: number
   /** Completed, but the file is no longer on disk. */
   fileMissing?: boolean
+  /** Completed, but the site did not have this many of the video's pieces: picture or sound may jump there. */
+  missingPieces?: number
   /** Opaque, engine-owned resume state (persisted). */
   engineState?: Record<string, unknown>
   /**
@@ -400,6 +440,8 @@ export interface Settings {
   closeToTray: boolean
   launchAtStartup: boolean
   autoUpdateEngine: boolean
+  /** Look for a new version of Yakala at start and once a day (src/main/update). Nothing is installed by it. */
+  checkAppUpdates: boolean
   engineChannel: 'stable' | 'nightly'
   /** e.g. 'http://127.0.0.1:8080' or 'socks5://…'. '' = none. */
   proxy: string
@@ -469,6 +511,8 @@ export interface AppInfo {
   extensionId: string
   /** Folder containing the unpacked browser extension (for "Load unpacked"). */
   extensionPath: string
+  /** The version of the extension in that folder: browsers that run an older one are told about it. */
+  extensionVersion?: string
   userDataPath: string
   browsers: BrowserInfo[]
   /** The installed browser Windows opens web links with (listed first in the guide). */
@@ -642,7 +686,8 @@ export interface ClipboardHit {
 export type ExternalIntent =
   /** Open the add dialog prefilled; autoProbe → start probing immediately. */
   | { type: 'add'; request: ProbeRequest; autoProbe: boolean; source: DownloadRequest['source'] }
-  | { type: 'show'; view?: 'downloads' | 'settings' | 'extension' }
+  /** `notes`: the list of what is new in the version that runs. */
+  | { type: 'show'; view?: 'downloads' | 'settings' | 'extension'; notes?: boolean }
 
 /** Aggregate numbers (tray tooltip, taskbar progress, sidebar). */
 export interface ManagerStats {
@@ -701,6 +746,19 @@ export interface YakalaAPI {
   getEngineStatus(): Promise<EngineStatus>
   updateEngine(): Promise<EngineStatus>
 
+  /* Yakala's own updates (src/main/update). The window names no version, address or file. */
+  getAppUpdate(): Promise<AppUpdateStatus>
+  /** "Güncellemeleri denetle". */
+  checkAppUpdate(): Promise<AppUpdateStatus>
+  /** "Güncelle": fetches and checks the installer, then installs once no download runs ('now': at once, pausing them). */
+  startAppUpdate(when: 'idle' | 'now'): Promise<AppUpdateStatus>
+  /** "İptal", or "Sonra" while it waits: what was fetched stays for the next time. */
+  stopAppUpdate(): Promise<AppUpdateStatus>
+  /** "Sonra" (the offer, for three days), the notice after an update, a problem that was read. */
+  hideAppUpdate(what: 'offer' | 'news' | 'problem'): Promise<AppUpdateStatus>
+  /** Only for the problem 'inside-package': starts Yakala again from the desktop. */
+  restartOutside(): Promise<void>
+
   /* app / browser integration */
   getAppInfo(): Promise<AppInfo>
   getExtensionStatus(): Promise<ExtensionStatus>
@@ -739,6 +797,7 @@ export interface YakalaAPI {
   onStats(cb: (stats: ManagerStats) => void): Unsubscribe
   onSettings(cb: (settings: Settings) => void): Unsubscribe
   onEngineStatus(cb: (status: EngineStatus) => void): Unsubscribe
+  onAppUpdate(cb: (status: AppUpdateStatus) => void): Unsubscribe
   onExtensionStatus(cb: (status: ExtensionStatus) => void): Unsubscribe
   /** A pairing request arrived (or the waiting one was answered / expired: null). */
   onPairRequest(cb: (request: PairRequest | null) => void): Unsubscribe

@@ -50,6 +50,14 @@ describe('manager.hasUrl', () => {
     h.engine.last(file.id)!.fail('not-found')
     await waitFor(() => h.manager.get(file.id)?.status === 'failed')
     expect(h.manager.hasUrl?.('https://files.example/a.mp4')).toBe(false)
+
+    // A row of a post with several videos: the post's own link is in the list too.
+    const post = 'https://www.instagram.com/p/X/'
+    const [second] = await h.manager.add([{ url: `${post}#yakala-video=2:abc`, kind: 'media', title: 'Second', qualityId: 'best', source: 'app' }])
+    expect([h.manager.hasUrl?.(post), h.manager.hasUrl?.('https://www.instagram.com/p/Y/')]).toEqual([true, false])
+    // The engine gets the row's link as it is: which video it is stands in it (engine/ytdlp/playlist.ts).
+    await waitFor(() => h.engine.tasks.some((t) => t.item.id === second.id))
+    expect(h.engine.tasks.find((t) => t.item.id === second.id)?.item.request.url).toBe(`${post}#yakala-video=2:abc`)
   })
 
   it('stays cheap with thousands of items', async () => {

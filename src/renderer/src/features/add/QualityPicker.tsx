@@ -32,7 +32,8 @@ function QualityCard({
   tabbable,
   onSelect,
   buttonRef,
-  badge
+  badge,
+  size
 }: {
   option: QualityOption
   selected: boolean
@@ -41,6 +42,7 @@ function QualityCard({
   buttonRef: (el: HTMLButtonElement | null) => void
   /** Why this card is the pre-selected one ("Önerilen" / "Varsayılan"), if it is. */
   badge?: DefaultReason
+  size?: { bytes?: number; approx?: boolean }
 }): ReactElement {
   const t = useT()
   const fmt = useFmt()
@@ -60,26 +62,26 @@ function QualityCard({
         'group relative flex min-h-[92px] flex-col items-start rounded-14 p-3 text-left transition-[background-color,border-color,box-shadow,transform] duration-150',
         'active:scale-[0.985]',
         selected
-          ? 'ring-brand-gradient shadow-[0_8px_24px_-12px_rgb(117_71_255/0.6)] [--yk-ring-bg:color-mix(in_oklab,var(--yk-card),var(--yk-brand)_7%)]'
+          ? 'brand-frame shadow-[0_8px_24px_-12px_rgb(117_71_255/0.6)] [--yk-ring-bg:color-mix(in_oklab,var(--yk-card),var(--yk-brand)_7%)]'
           : 'border-[1.5px] border-line bg-sunken hover:border-line-strong hover:bg-raised light:bg-card'
       )}
     >
       <span
         className={cn(
           'absolute right-2.5 top-2.5 grid size-[18px] place-items-center rounded-full border transition-colors',
-          selected ? 'border-transparent bg-brand-gradient text-white' : 'border-line-strong text-transparent'
+          selected ? 'border-transparent bg-brand text-white' : 'border-line-strong text-transparent'
         )}
         aria-hidden
       >
         <Check className="size-3" strokeWidth={3.5} />
       </span>
-      <span className={cn('pr-6 text-[19px] font-bold leading-6 tracking-[-0.02em] tabular', top ? 'text-brand-gradient' : 'text-fg')}>
+      <span className={cn('pr-6 text-[19px] font-bold leading-6 tracking-[-0.02em] tabular', top ? 'text-brand-fg' : 'text-fg')}>
         {option.label}
       </span>
       {option.detail ? <span className="mt-0.5 line-clamp-1 pr-1 text-12 text-muted">{option.detail}</span> : null}
       <span className="mt-auto flex w-full flex-wrap items-center gap-1 pt-2">
         <span className="mr-auto text-13 font-semibold text-fg tabular">
-          {option.filesize ? fmt.bytes(option.filesize, { approx: option.filesizeApprox }) : <span className="font-normal text-subtle">{t.add.sizeUnknown}</span>}
+          {size?.bytes ? fmt.bytes(size.bytes, { approx: size.approx }) : <span className="font-normal text-subtle">{t.add.sizeUnknown}</span>}
         </span>
         {option.hdr ? <Badge tone="hdr">{t.add.hdr}</Badge> : null}
         {option.lossless === false ? <Badge tone="warning">{t.add.converted}</Badge> : null}
@@ -112,7 +114,8 @@ export function QualityGrid({
   selectedId,
   onSelect,
   label,
-  defaultPick
+  defaultPick,
+  sizeOf = (o) => ({ bytes: o.filesize, approx: o.filesizeApprox })
 }: {
   options: QualityOption[]
   selectedId: string | null
@@ -120,6 +123,8 @@ export function QualityGrid({
   label: string
   /** The pre-selected option and why; that card (only that one) carries the badge. */
   defaultPick?: DefaultPick
+  /** The size a card shows: the part's while only a part is downloaded. */
+  sizeOf?: (o: QualityOption) => { bytes?: number; approx?: boolean }
 }): ReactElement {
   const current = options.findIndex((o) => o.id === selectedId)
   const { refs, onKeyDown } = useRovingRadios(options.length, current, (i) => onSelect(options[i]))
@@ -132,6 +137,7 @@ export function QualityGrid({
           selected={o.id === selectedId}
           tabbable={current < 0 ? i === 0 : i === current}
           onSelect={() => onSelect(o)}
+          size={sizeOf(o)}
           badge={defaultPick?.option.id === o.id ? defaultPick.reason : undefined}
           buttonRef={(el) => {
             refs.current[i] = el

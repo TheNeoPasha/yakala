@@ -40,6 +40,7 @@ import type {
   ProbeResult,
   SubtitleOptions
 } from '../../shared/types'
+import { clipEnd, clipKey, coerceClip } from '../../shared/clip'
 import { EngineError, type ApiServer, type ApiServerDeps, type ExtensionSeen, type Logger, type StartApiServer } from '../contracts'
 import { isMediaFile } from '../engine/filetypes'
 import { sameToken } from './api-token'
@@ -373,6 +374,16 @@ function optPlaylist(v: unknown, field: string): DownloadRequest['playlist'] {
   return { id, title: optText(v.title, `${field}.title`, MAX_TITLE) ?? '', index, count }
 }
 
+/** A part of the video, in seconds. Refused when it cannot be used: the whole video is not what was asked for. */
+function optClip(v: unknown, field: string): DownloadRequest['clip'] {
+  if (absent(v)) return undefined
+  const clip = coerceClip(v)
+  if (!clip) bad(field, 'expected { start, end? } in seconds, with at least one second between them')
+  // Only the window tells a person that a large video is downloaded whole for it.
+  delete clip.whole
+  return clip
+}
+
 function parseProbeRequest(v: unknown, field: string): ProbeRequest {
   if (!isObj(v)) bad(field, 'expected an object')
   const req: ProbeRequest = { url: reqUrl(v.url, `${field}.url`) }
@@ -415,10 +426,13 @@ function parseDownloadRequest(v: unknown, field: string, from: { fromExtension: 
   const expectedSize = optNumber(v.expectedSize, `${field}.expectedSize`, 0, Number.MAX_SAFE_INTEGER)
   const filenameRaw = optText(v.filename, `${field}.filename`, 400)
   const pageUrl = optUrl(v.pageUrl, `${field}.pageUrl`)
+  const finalUrl = optUrl(v.finalUrl, `${field}.finalUrl`)
   const headers = optHeaders(v.headers, `${field}.headers`)
   const cookies = optCookies(v.cookies, `${field}.cookies`)
   const subtitles = optSubtitles(v.subtitles, `${field}.subtitles`)
   const playlist = optPlaylist(v.playlist, `${field}.playlist`)
+  const clip = optClip(v.clip, `${field}.clip`)
+  if (clip && kind === 'file') bad(`${field}.clip`, 'a file is saved whole')
   const noPlaylist = optBool(v.noPlaylist, `${field}.noPlaylist`)
   const startPaused = optBool(v.startPaused, `${field}.startPaused`)
   // A browser must never decide where files are written: `outputDir` is read for trusted local
@@ -445,10 +459,14 @@ function parseDownloadRequest(v: unknown, field: string, from: { fromExtension: 
   // goes in `headers`): for its downloads the manager keeps the link it asked for there, and
   // findDownloaded counts on that.
   if (pageUrl && req.source === 'extension') req.pageUrl = pageUrl
+  // Where the browser (or the probe) saw the link lead. Never a program's word for it: its download would be
+  // another link's file, and be handed to it again as that link's (findDownloaded).
+  if (finalUrl && kind === 'file' && req.source === 'extension') req.finalUrl = finalUrl
   if (headers) req.headers = headers
   if (cookies) req.cookies = cookies
   if (subtitles) req.subtitles = subtitles
   if (playlist) req.playlist = playlist
+  if (clip) req.clip = clip
   if (noPlaylist !== undefined) req.noPlaylist = noPlaylist
   if (startPaused !== undefined) req.startPaused = startPaused
   return req
@@ -512,6 +530,8 @@ interface RecentItem {
   eta?: number
   downloadedBytes: number
   totalBytes?: number
+  /** Only when completed: the site did not have this many of the video's pieces. */
+  missingPieces?: number
   errorCode?: string
 }
 
@@ -558,6 +578,7 @@ function recentItems(items: DownloadItem[], now: number): RecentItem[] {
       if (i.progress?.speed !== undefined) r.speed = i.progress.speed
       if (i.progress?.eta !== undefined) r.eta = i.progress.eta
       if (i.progress?.totalBytes !== undefined) r.totalBytes = i.progress.totalBytes
+      if (i.status === 'completed' && i.missingPieces) r.missingPieces = i.missingPieces
       if (i.error) r.errorCode = i.error.code
       return r
     })
@@ -636,6 +657,8 @@ async function findDownloaded(items: DownloadItem[], req: DownloadRequest, defau
     if (i.status !== 'completed' || !i.filePath || !isMediaFile(i.filePath)) continue
     // A link that is a file itself has no quality to compare (the manager stores "file" for it).
     if (i.kind !== 'file' && i.request.qualityId !== req.qualityId) continue
+    // The same part of it, as it was asked; a part is never the whole video, nor the other way round.
+    if (clipKey(i.request.clip) !== clipKey(req.clip)) continue
     // The link as it was asked. The manager replaces `url` with the address the site reports and keeps
     // the asked one in pageUrl, which a program with the key never sends itself. Every video of a
     // playlist inherits the list's page instead, so for those only their own url counts.
@@ -664,8 +687,12 @@ interface ItemState {
   /** Only when completed: before that the path is not final and the file is not whole. */
   filePath?: string
   fileMissing?: boolean
+  /** The site did not have this many of the video's pieces. */
+  missingPieces?: number
   site?: string
   duration?: number
+  /** Only this part of the video was asked for (`duration` is the part's). */
+  clip?: { start: number; end?: number }
   qualityLabel?: string
   qualityDetail?: string
   percent?: number
@@ -691,9 +718,15 @@ function itemState(i: DownloadItem): ItemState {
     // Also without a path: the manager drops the path of an older row whose file now belongs to a
     // newer download, and a "completed" without a file must not read as a finished file.
     if (i.fileMissing || !i.filePath) s.fileMissing = true
+    if (i.missingPieces) s.missingPieces = i.missingPieces
   }
   if (i.site) s.site = i.site
   if (i.duration !== undefined) s.duration = i.duration
+  const clip = i.request.clip
+  if (clip) {
+    const end = clipEnd(clip, i.request.duration)
+    s.clip = { start: clip.start, ...(end === undefined ? {} : { end }) }
+  }
   if (i.qualityLabel) s.qualityLabel = i.qualityLabel
   if (i.qualityDetail) s.qualityDetail = i.qualityDetail
   if (i.progress?.percent !== undefined) s.percent = i.progress.percent
@@ -946,9 +979,12 @@ export const startApiServer: StartApiServer = async (deps: ApiServerDeps): Promi
         ok: true,
         app: 'yakala',
         version: deps.appVersion,
+        ...(deps.extensionVersion ? { extension: deps.extensionVersion } : {}),
         apiVersion: API_VERSION,
         language: s.language,
         defaultQuality: s.defaultQuality,
+        // For a program that has to know before it asks (the extension ships with the app's protocol version).
+        ...(fromExtension ? {} : { features: ['clip'] }),
         // A paired add-on learns that its secret still counts (the pinned extension never pairs).
         ...(addon ? { paired: true } : {}),
         ...(askedStore ? { store: storeId } : {})
@@ -988,8 +1024,17 @@ export const startApiServer: StartApiServer = async (deps: ApiServerDeps): Promi
       // is queued. Seen with the bridge of an older Yakala still running in an open AI app session.
       if (from.assistant && !local) throw new ApiHttpError(403, 'key-required', RECONNECT)
       const request = parseDownloadRequest(body.request, 'request', from)
-      const mode = optEnum(body.mode, 'mode', ['quick', 'ask', 'reuse'] as const) ?? 'quick'
+      const mode = optEnum(body.mode, 'mode', ['quick', 'ask', 'reuse', 'take'] as const) ?? 'quick'
       const host = hostOf(request.url)
+      // "take": a download the browser is running right now (the extension's hand-off). Yakala starts it
+      // at once and says whether it has it; the extension cancels the browser's own only then.
+      if (mode === 'take') {
+        if (!from.fromExtension) throw new ApiHttpError(403, 'forbidden', 'Only the browser extension hands downloads over')
+        if (request.kind !== 'file') bad('request.kind', 'only files are handed over')
+        const t = await deps.manager.take(request)
+        if (!t.ok) return { reply: { ok: true, action: 'refused', reason: t.error.code }, host }
+        return { reply: { ok: true, action: 'taken', items: [{ id: t.item.id, title: t.item.title, status: t.item.status, duplicate: t.duplicate }] }, host }
+      }
       // "reuse": only what is downloaded already; nothing is queued and no window opens. A program asks
       // this before it has the page read, so that a video it was given before is handed over even when
       // the page cannot be read any more (taken down, no connection, a site that limits requests).

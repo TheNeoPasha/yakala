@@ -29,7 +29,7 @@ export function Switch({ checked, onCheckedChange, label, id, disabled, size = '
       aria-label={label}
       className={cn(
         'group relative inline-flex shrink-0 items-center rounded-full border border-line-strong bg-[var(--yk-track)] transition-[background-color,border-color] duration-200',
-        'data-[state=checked]:border-transparent data-[state=checked]:bg-brand-gradient disabled:opacity-45',
+        'data-[state=checked]:border-transparent data-[state=checked]:bg-brand disabled:opacity-45',
         size === 'md' ? 'h-[22px] w-[38px]' : 'h-[18px] w-[30px]'
       )}
     >
@@ -64,8 +64,8 @@ export function Checkbox({ checked, onCheckedChange, label, disabled, className 
       aria-label={label}
       className={cn(
         'grid size-[18px] shrink-0 place-items-center rounded-[6px] border border-line-strong bg-card transition-colors',
-        'data-[state=checked]:border-transparent data-[state=checked]:bg-brand-gradient',
-        'data-[state=indeterminate]:border-transparent data-[state=indeterminate]:bg-brand-gradient disabled:opacity-40',
+        'data-[state=checked]:border-transparent data-[state=checked]:bg-brand',
+        'data-[state=indeterminate]:border-transparent data-[state=indeterminate]:bg-brand disabled:opacity-40',
         className
       )}
     >
@@ -101,7 +101,7 @@ export function Slider({ value, min, max, step = 1, onValueChange, onValueCommit
       className={cn('relative flex h-5 w-full touch-none select-none items-center', className)}
     >
       <RSlider.Track className="relative h-1.5 grow overflow-hidden rounded-full bg-[var(--yk-track)]">
-        <RSlider.Range className="absolute h-full rounded-full bg-brand-gradient" />
+        <RSlider.Range className="absolute h-full rounded-full bg-brand" />
       </RSlider.Track>
       <RSlider.Thumb
         aria-label={label}
@@ -117,6 +117,8 @@ export interface SelectOption<V extends string> {
   value: V
   label: ReactNode
   hint?: ReactNode
+  /** The label in full, for one that may be too long for the list. */
+  title?: string
 }
 
 interface SelectProps<V extends string> {
@@ -125,9 +127,11 @@ interface SelectProps<V extends string> {
   options: ReadonlyArray<SelectOption<V>>
   label: string
   className?: string
+  /** Shown while `value` is '' (nothing chosen). */
+  placeholder?: ReactNode
 }
 
-export function Select<V extends string>({ value, onValueChange, options, label, className }: SelectProps<V>): ReactElement {
+export function Select<V extends string>({ value, onValueChange, options, label, className, placeholder }: SelectProps<V>): ReactElement {
   return (
     <RSelect.Root value={value} onValueChange={(v) => onValueChange(v as V)}>
       <RSelect.Trigger
@@ -138,9 +142,11 @@ export function Select<V extends string>({ value, onValueChange, options, label,
           className
         )}
       >
-        <RSelect.Value />
+        <span className="min-w-0 truncate">
+          <RSelect.Value placeholder={placeholder} />
+        </span>
         <RSelect.Icon>
-          <ChevronDown className="size-4 text-muted" />
+          <ChevronDown className="size-4 shrink-0 text-muted" />
         </RSelect.Icon>
       </RSelect.Trigger>
       <RSelect.Portal>
@@ -148,17 +154,20 @@ export function Select<V extends string>({ value, onValueChange, options, label,
           position="popper"
           sideOffset={6}
           collisionPadding={FLOATING_COLLISION_PADDING}
-          className="z-[75] max-h-[min(360px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-14 bg-popover p-1 shadow-pop animate-pop-in"
+          className="z-[75] max-h-[min(360px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[min(420px,calc(100vw-32px))] overflow-hidden rounded-14 bg-popover p-1 shadow-pop animate-pop-in"
         >
           <RSelect.Viewport>
             {options.map((o) => (
               <RSelect.Item
                 key={o.value}
                 value={o.value}
+                title={o.title}
                 className="relative flex h-8 cursor-default select-none items-center gap-2 rounded-8 pl-2.5 pr-8 text-13 text-fg outline-none data-[highlighted]:bg-raised"
               >
-                <RSelect.ItemText>{o.label}</RSelect.ItemText>
-                {o.hint ? <span className="ml-auto text-12 text-subtle">{o.hint}</span> : null}
+                <span className="min-w-0 truncate">
+                  <RSelect.ItemText>{o.label}</RSelect.ItemText>
+                </span>
+                {o.hint ? <span className="ml-auto shrink-0 text-12 text-subtle">{o.hint}</span> : null}
                 <RSelect.ItemIndicator className="absolute right-2.5">
                   <Check className="size-4 text-brand-fg" />
                 </RSelect.ItemIndicator>

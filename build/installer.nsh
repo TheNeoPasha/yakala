@@ -1,18 +1,130 @@
 # Yakala's additions to electron-builder's one-click installer: electron-builder includes
-# build/installer.nsh by itself (nsis.include defaults to it). Built-in NSIS commands and LogicLib
-# only, so the installer and its uninstaller carry the same plug-ins as before.
+# build/installer.nsh by itself (nsis.include defaults to it). Built-in NSIS commands, LogicLib and
+# FileFunc only, and of the plug-ins System, which electron-builder's own installer uses as well: so the
+# installer and its uninstaller carry the same plug-ins as before.
 
 !define YAKALA_RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !define YAKALA_APPROVED_KEY "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
 !define YAKALA_PROTOCOL_KEY "Software\Classes\yakala"
 !define YAKALA_UPDATER_DIR "$LOCALAPPDATA\yakala-updater"
 
+# ${FREE} = the free MB of ${DRIVE} ("C:") when they are fewer than ${NEED}, else "": also when Windows
+# does not say how many there are. Changes $R5 and $R6.
+!macro yakalaLacks DRIVE NEED FREE
+  StrCpy ${FREE} ""
+  System::Call 'kernel32::GetDiskFreeSpaceEx(t "${DRIVE}\", *l .R5, *l, *l) i .R6'
+  ${If} $R6 <> 0
+    System::Int64Op $R5 / 1048576
+    Pop $R5
+    ${If} $R5 < ${NEED}
+      StrCpy ${FREE} $R5
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+# The old version's uninstaller moves its files to a folder of its own in %TEMP% before it deletes them, also the
+# Yakala.exe that an open AI app still runs: on one drive Windows allows that. For another drive Windows copies
+# that file, leaves the running one where it is, and says that all is well. The old Yakala would be gone then, and
+# the new one could not be put in its place. So when %TEMP% is on another drive, the old version's uninstaller,
+# which inherits this, gets the folder in which Yakala's lies for that. Changes $R0 and $R1.
+!macro yakalaStaysOnDrive
+  ${If} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+    InitPluginsDir
+    CreateDirectory "$PLUGINSDIR\yakala-drive"
+    ClearErrors
+    # Windows moves no folder to another drive, however %TEMP% has got there (a letter, a link).
+    Rename "$PLUGINSDIR\yakala-drive" "$INSTDIR\yakala-drive"
+    ${If} ${Errors}
+      RMDir "$PLUGINSDIR\yakala-drive"
+      ${GetParent} "$INSTDIR" $R0
+      ClearErrors
+      GetTempFileName $R1 $R0
+      ${IfNot} ${Errors}
+        Delete $R1
+        System::Call 'kernel32::SetEnvironmentVariable(t "TMP", t R0)'
+      ${EndIf}
+    ${Else}
+      RMDir "$INSTDIR\yakala-drive"
+    ${EndIf}
+    ClearErrors
+  ${EndIf}
+!macroend
+
+# Before anything is closed or removed: is there room? electron-builder's installer does not ask. On a full
+# drive it removes the old Yakala, cannot copy the new one, and says that Yakala "cannot be closed". It
+# unpacks into %TEMP% and copies the files from there into the install folder, where an old Yakala makes room
+# first. The packed files are about a third of the others; half is taken here.
+!macro customInit
+  !define /math YAKALA_FILES_MB ${APP_64_UNPACKED_SIZE} / 1024
+  !define /math YAKALA_PACKED_MB ${YAKALA_FILES_MB} / 2
+  !define /math YAKALA_TEMP_MB ${YAKALA_FILES_MB} + ${YAKALA_PACKED_MB}
+
+  Push $R0
+  Push $R1
+  Push $R2
+  Push $R3
+  Push $R4
+  Push $R5
+  Push $R6
+  ${Do}
+    ${GetRoot} "$TEMP" $R0
+    ${GetRoot} "$INSTDIR" $R1
+    StrCpy $R2 ${YAKALA_TEMP_MB}
+    StrCpy $R3 100
+    ${IfNot} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      IntOp $R3 $R3 + ${YAKALA_FILES_MB}
+    ${EndIf}
+    ${If} $R0 == $R1
+      IntOp $R3 $R3 + $R2
+    ${Else}
+      !insertmacro yakalaLacks $R0 $R2 $R4
+    ${EndIf}
+    ${If} $R0 == $R1
+    ${OrIf} $R4 == ""
+      StrCpy $R0 $R1
+      StrCpy $R2 $R3
+      !insertmacro yakalaLacks $R0 $R2 $R4
+    ${EndIf}
+    ${If} $R4 == ""
+      ${ExitDo}
+    ${EndIf}
+    # Turkish or English, like the app. 112 is Windows' number for a full drive.
+    ${If} $LANGUAGE == 1055
+      StrCpy $R5 "Yakala'yı kurmak için yeterli boş yer yok.$\n$\n$R0 diskinde $R4 MB boş yer var, kurulum sırasında $R2 MB gerekiyor.$\n$\nBiraz yer açıp yeniden dene ya da iptal et. Bilgisayarında hiçbir şey değişmedi."
+    ${Else}
+      StrCpy $R5 "There is not enough free space to install Yakala.$\n$\nDrive $R0 has $R4 MB free, and the installation needs $R2 MB while it runs.$\n$\nMake some room and try again, or cancel. Nothing on your computer has been changed."
+    ${EndIf}
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION|MB_SETFOREGROUND "$R5" /SD IDCANCEL IDRETRY +3
+    SetErrorLevel 112
+    Quit
+  ${Loop}
+  !insertmacro yakalaStaysOnDrive
+  Pop $R6
+  Pop $R5
+  Pop $R4
+  Pop $R3
+  Pop $R2
+  Pop $R1
+  Pop $R0
+!macroend
+
 # After the files are in place. electron-builder copies the installer to
 # %LOCALAPPDATA%\yakala-updater\installer.exe for electron-updater, and no option turns that off.
-# Yakala has no updater: the copy (about 220 MB) goes.
+# Yakala's own updater (src/main/update) has no use for it: the copy (about 220 MB) goes. And what is started
+# from here on has the person's own %TEMP% again (yakalaStaysOnDrive).
 !macro customInstall
   Delete "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
   RMDir "${YAKALA_UPDATER_DIR}"
+
+  Push $R0
+  Push $R1
+  ${GetParent} "$INSTDIR" $R0
+  ReadEnvStr $R1 TMP
+  ${If} $R1 == $R0
+    System::Call 'kernel32::SetEnvironmentVariable(t "TMP", t "$TEMP")'
+  ${EndIf}
+  Pop $R1
+  Pop $R0
 !macroend
 
 # ${OUT} = 1 when the command line in ${CMD} starts a program inside $INSTDIR, quoted or not

@@ -120,10 +120,14 @@ export function siteOf(url) {
  * page the user clicked on), a URL of another site gets no SameSite=Strict cookies — a page can
  * point its <video> anywhere, and the browser itself never sends Strict cookies on a cross-site
  * request or link click. Lax/None ones still go, exactly as a click on a link would send them.
+ * `strict` false: the page is not known, so it may be one of another site.
  * `partitions` (Firefox): a URL of another site also gets its cookies of the page's partition.
  */
-export async function collectCookies(urls, tab, { topUrl, partitions = U.isFirefox } = {}) {
+export async function collectCookies(urls, tab, { topUrl, strict = true, partitions = U.isFirefox } = {}) {
   const storeId = await cookieStoreFor(tab)
+  // A private window whose own cookies cannot be found gets none: the lookup without a store would
+  // answer with the normal profile's.
+  if (tab && tab.incognito && !storeId) return []
   const unique = [...new Set(urls.filter((u) => U.isHttpUrl(u)))].slice(0, MAX_COOKIE_URLS)
   const topSite = U.isHttpUrl(topUrl) ? siteOf(topUrl) : ''
   const out = new Map()
@@ -136,7 +140,7 @@ export async function collectCookies(urls, tab, { topUrl, partitions = U.isFiref
     if (crossSite && partitions) lists.push(await getAllCookies({ ...details, partitionKey: { topLevelSite: topLevelSite(topUrl) } }, topUrl))
     for (const list of lists) {
       for (const c of Array.isArray(list) ? list : []) {
-        if (crossSite && c.sameSite === 'strict') continue
+        if ((crossSite || !strict) && c.sameSite === 'strict') continue
         const key = `${c.domain}\t${c.path}\t${c.name}`
         if (!out.has(key)) out.set(key, toRecord(c))
       }
@@ -231,6 +235,8 @@ export async function buildDownloadRequest(partial, tab, ctx = {}, extra = {}) {
   if (!url) throw Object.assign(new Error('bad url'), { code: 'invalid-url' })
   const req = { url, source: 'extension' }
   if (partial.kind === 'media' || partial.kind === 'file') req.kind = partial.kind
+  const finalUrl = req.kind === 'file' ? U.httpOnly(partial.finalUrl) : undefined
+  if (finalUrl) req.finalUrl = finalUrl
   const qualityId = str(partial.qualityId, 200)
   const formatSelector = str(partial.formatSelector, 1000)
   if (qualityId) req.qualityId = qualityId
@@ -261,7 +267,7 @@ export async function buildDownloadRequest(partial, tab, ctx = {}, extra = {}) {
   const headers = mergeHeaders(sniffed, partial.headers)
   if (pageUrl && !Object.keys(headers).some((k) => k.toLowerCase() === 'referer')) headers.Referer = pageUrl
   if (Object.keys(headers).length) req.headers = headers
-  const cookies = await collectCookies([url, pageUrl], tab, { topUrl: pageUrl })
+  const cookies = await collectCookies([url, finalUrl, pageUrl], tab, { topUrl: pageUrl })
   if (cookies.length) req.cookies = cookies
   return req
 }

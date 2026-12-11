@@ -1,0 +1,89 @@
+name: Sorun bildir
+description: Bir şey çalışmıyor ya da beklediğin gibi davranmıyor.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Burada yazdıklarını herkes görür. **Adını, e-postanı, kullanıcı klasörünün yolunu, çerez ya da parola yazma.** Ekran görüntüsünde bunlar görünüyorsa önce kapat.
+  - type: input
+    id: surum
+    attributes:
+      label: Yakala sürümü
+      description: Yakala'da **Ayarlar → Hakkında**.
+      placeholder: 1.0.6
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows
+      options:
+        - Windows 11
+        - Windows 10
+    validations:
+      required: true
+  - type: dropdown
+    id: nerede
+    attributes:
+      label: Sorun nerede?
+      options:
+        - Yakala'nın penceresinde
+        - Tarayıcı eklentisinde
+        - Yapay zekâ bağlantısında
+        - Kurulumda, güncellemede ya da kaldırmada
+    validations:
+      required: true
+  - type: dropdown
+    id: tarayici
+    attributes:
+      label: Tarayıcı
+      description: Sorun eklentideyse hangisinde olduğunu seç. Değilse "Tarayıcıyla ilgisi yok" de.
+      options:
+        - Tarayıcıyla ilgisi yok
+        - Chrome
+        - Edge
+        - Brave
+        - Opera, Opera GX ya da Opera Air
+        - Vivaldi
+        - Yandex Browser
+        - Firefox ya da türevi
+        - Başka bir tarayıcı
+    validations:
+      required: true
+  - type: textarea
+    id: ne-oldu
+    attributes:
+      label: Ne oldu, ne bekliyordun?
+      placeholder: Ör. "İndir"e basınca liste açılıyor ama indirme başlamıyor.
+    validations:
+      required: true
+  - type: textarea
+    id: adimlar
+    attributes:
+      label: Adım adım nasıl oluyor?
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: site
+    attributes:
+      label: Hangi sitede?
+      description: Yalnızca sitenin adı yeter (ör. vimeo.com). Videonun linkini ancak herkese açıksa ve paylaşmak istersen yaz.
+  - type: textarea
+    id: hata
+    attributes:
+      label: Hata metni
+      description: İndirme satırındaki **Ayrıntılar**'dan kopyalayabilirsin. İçinde özel bir link ya da klasör yolu varsa önce sil.
+      render: text
+  - type: checkboxes
+    id: onay
+    attributes:
+      label: Göndermeden önce
+      options:
+        - label: Kişisel bilgi (ad, e-posta, klasör yolu, çerez, parola) yazmadım.
+          required: true
+        - label: Video DRM korumalı bir servisten değil.
+          required: true

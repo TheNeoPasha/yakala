@@ -212,6 +212,80 @@ describe('controls', () => {
     expect(h.engine.discarded.map((i) => i.id)).toContain(b.id)
   })
 
+  // Which files of an older version belong to another download: the engine asks for that when it needs it (download.ts).
+  it('the engine sees the whole list, as it is when it looks', async () => {
+    const h = await harness()
+    const [a, b] = await h.manager.add([fileReq(1), fileReq(2)])
+    await waitFor(() => h.engine.tasks.length === 2)
+    const others = h.engine.last(a.id)!.ctx.others!
+    expect(others().map((i) => i.id)).toEqual([a.id, b.id])
+    const [c] = await h.manager.add([fileReq(3)])
+    expect(others().map((i) => i.id)).toEqual([a.id, b.id, c.id])
+    await h.manager.pause([b.id])
+    await waitFor(() => h.manager.get(b.id)?.status === 'paused')
+    await h.manager.cancel([b.id])
+    expect(h.engine.discarded.map((i) => i.id)).toEqual([b.id])
+    expect(h.engine.besides).toEqual([[a.id, b.id, c.id]])
+  })
+
+  it('a finished video has the number of the pieces its site did not have, also after a restart; a whole one has none', async () => {
+    const h = await harness()
+    const told: Array<[string, number | undefined]> = []
+    h.manager.onCompleted((i) => told.push([i.id, i.missingPieces]))
+    const [a, b] = await h.manager.add([fileReq(1), fileReq(2)])
+    await waitFor(() => h.engine.tasks.length === 2)
+    const files = [join(h.settings.get().downloadDir, 'a.mp4'), join(h.settings.get().downloadDir, 'b.mp4')]
+    for (const f of files) await writeFile(f, 'x')
+    h.engine.last(a.id)!.complete(files[0], 1, 2)
+    h.engine.last(b.id)!.complete(files[1], 1)
+    await waitFor(() => told.length === 2)
+    // The notification is made of what is told here.
+    expect(told).toEqual([[a.id, 2], [b.id, undefined]])
+    expect(h.manager.get(a.id)).toMatchObject({ status: 'completed', missingPieces: 2 })
+    expect(h.manager.get(b.id)).not.toHaveProperty('missingPieces')
+    await h.manager.dispose()
+    const again = await makeHarness(h.dir, { storePath: h.storePath })
+    open.push(again)
+    expect(again.manager.get(a.id)).toMatchObject({ status: 'completed', missingPieces: 2 })
+    expect(again.manager.get(b.id)).not.toHaveProperty('missingPieces')
+  })
+
+  it('a download that is whole this time does not keep the number of the time before, and neither does a new one of the same link', async () => {
+    const dir = join(base, randomBytes(3).toString('hex'))
+    await mkdir(dir, { recursive: true })
+    const storePath = join(dir, 'downloads.json')
+    const saved = (id: string, n: number): DownloadItem => ({
+      id,
+      kind: 'file',
+      status: 'paused',
+      request: fileReq(n, { qualityId: 'file' }),
+      title: id,
+      outputDir: join(dir, 'Yakala'),
+      progress: { downloadedBytes: 0 },
+      createdAt: n,
+      updatedAt: n,
+      missingPieces: 3
+    })
+    await writeFile(storePath, JSON.stringify({ version: 2, items: [saved('whole', 1), saved('less', 2)] }))
+    const h = await makeHarness(dir, { storePath })
+    open.push(h)
+    await h.manager.resume(['whole', 'less'])
+    await waitFor(() => h.engine.tasks.length === 2)
+    h.engine.last('whole')!.complete()
+    h.engine.last('less')!.complete(undefined, 1000, 1)
+    await waitFor(() => h.manager.stats().completed === 2)
+    expect(h.manager.get('whole')).not.toHaveProperty('missingPieces')
+    expect(h.manager.get('less')?.missingPieces).toBe(1)
+
+    // "Tekrar indir", and the same link in another quality: an item of its own.
+    const [next] = await h.manager.add([fileReq(2)])
+    expect(next.id).not.toBe('less')
+    await waitFor(() => h.engine.tasks.length === 3)
+    h.engine.last(next.id)!.complete()
+    await waitFor(() => h.manager.get(next.id)?.status === 'completed')
+    expect(h.manager.get(next.id)).not.toHaveProperty('missingPieces')
+  })
+
   it('a download in progress answers a program with the key only when it is a program’s own; anyone else is answered with any', async () => {
     const h = await harness()
     const paused = { startPaused: true }
@@ -577,6 +651,17 @@ describe('duplicates, retries, validation', () => {
     expect(h.events.failed).toEqual([a.id])
   })
 
+  it('a site that does not give all pieces of a video may give them a little later', async () => {
+    const h = await harness()
+    const [a] = await h.manager.add([fileReq(1)])
+    for (let n = 1; n <= 3; n++) {
+      await waitFor(() => h.engine.tasks.length === n)
+      h.engine.tasks[n - 1].fail('pieces-refused', 'HTTP 403')
+    }
+    await waitFor(() => h.manager.get(a.id)?.status === 'failed')
+    expect(h.manager.get(a.id)?.error?.code).toBe('pieces-refused')
+  })
+
   it('does not auto-retry permanent errors; progress earns a fresh retry budget', async () => {
     const h = await harness()
     const [a, b] = await h.manager.add([fileReq(1), fileReq(2)])
@@ -803,12 +888,26 @@ describe('persistence', () => {
     expect(await h.manager.add([fileReq(3)])).toEqual([])
   })
 
-  it('prunes the oldest finished items beyond the cap', async () => {
+  it('Windows ends the session while dispose still waits for a task: the list is saved as far as it is', async () => {
+    const h = await harness({ tuning: { storeDebounceMs: 60_000, storeProgressDebounceMs: 60_000, disposeTimeoutMs: 300 } })
+    h.engine.hangOnStop = true
+    const [a] = await h.manager.add([fileReq(1)])
+    await waitFor(() => h.engine.tasks.length === 1)
+    h.engine.tasks[0].progress(700, 1000)
+    const closing = h.manager.dispose()
+    h.manager.flushSync?.()
+    const saved = JSON.parse(await readFile(h.storePath, 'utf8')) as { items: DownloadItem[] }
+    expect(saved.items).toMatchObject([{ id: a.id, progress: { downloadedBytes: 700 } }])
+    await closing
+  })
+
+  it('prunes the oldest finished items beyond the cap, with what there is of one that failed', async () => {
     const h = await harness({ tuning: { maxFinished: 3 } })
     const items = await h.manager.add([1, 2, 3, 4, 5].map((n) => fileReq(n)))
     await waitFor(() => h.engine.tasks.length === 3)
-    for (const t of [...h.engine.tasks]) {
-      t.complete()
+    for (const [n, t] of [...h.engine.tasks].entries()) {
+      if (n) t.complete()
+      else t.fail('not-found')
       await sleep(5)
     }
     await waitFor(() => h.engine.tasks.length === 5)
@@ -818,5 +917,6 @@ describe('persistence', () => {
     }
     await waitFor(() => h.manager.list().length === 3)
     expect(h.manager.list().map((i) => i.id).sort()).toEqual(items.slice(2).map((i) => i.id).sort())
+    expect(h.engine.discarded.map((i) => i.id)).toEqual([items[0].id])
   })
 })

@@ -2,7 +2,9 @@
  * Pure helpers that turn a probe result + the user's choices into DownloadRequests.
  * Kept free of React/DOM so they are unit-tested.
  */
+import { clipBytes } from '../../../../shared/clip'
 import type {
+  ClipRange,
   DownloadRequest,
   FileInfo,
   MediaInfo,
@@ -22,6 +24,8 @@ export interface AddContext {
   source: DownloadRequest['source']
   /** Only set when the user picked another folder in the dialog. */
   outputDir?: string
+  /** Only this part of the video (the dialog's "Bir kısmını indir"). */
+  clip?: ClipRange
 }
 
 export type PlaylistPreset = 'best' | 'compat-best' | 'h1080' | 'h720' | 'audio' | 'audio-mp3'
@@ -232,6 +236,14 @@ export function buildVideoRequest(info: MediaInfo, choice: VideoChoice, subtitle
   // Subtitles only make sense for video downloads.
   const isAudio = choice.kind === 'option' ? choice.option.kind === 'audio' : !choice.format.hasVideo
   if (subtitles && !isAudio) req.subtitles = subtitles
+  if (ctx.clip) {
+    // The dialog said that the whole may have to be downloaded first: its size is no reason to refuse then.
+    const whole = choice.kind === 'option' ? choice.option.wholeFirst : choice.format.wholeFirst
+    req.clip = whole ? { ...ctx.clip, whole: true } : ctx.clip
+    const bytes = clipBytes(req.expectedSize, info.duration, ctx.clip, !isAudio)
+    if (bytes) req.expectedSize = bytes
+    else delete req.expectedSize
+  }
   return { request: req, detail }
 }
 
@@ -306,6 +318,7 @@ export function buildFileRequest(file: FileInfo, baseName: string, ext: string, 
   }
   if (cleanBase && cleanBase !== originalBase) req.filename = cleanBase
   if (file.size) req.expectedSize = file.size
+  if (file.finalUrl && file.finalUrl !== file.url) req.finalUrl = file.finalUrl
   const headers = headersFor(file, ctx)
   if (headers) req.headers = headers
   return { request: req }

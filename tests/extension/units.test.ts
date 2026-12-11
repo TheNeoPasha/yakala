@@ -664,8 +664,8 @@ describe('remembered pill places in storage (lib/util.js buttonSpots)', () => {
 describe('strings (lib/i18n.js)', () => {
   test('the pill’s tooltip and the popup’s reset action, in both languages and in _locales', () => {
     const { tr, en } = I18N.STRINGS
-    expect(tr.downloadTip).toBe('İndir — sürükleyerek taşıyabilirsin')
-    expect(en.downloadTip).toBe('Download — drag to move')
+    expect(tr.downloadTip).toBe('İndir (sürükleyerek taşıyabilirsin)')
+    expect(en.downloadTip).toBe('Download (drag to move)')
     expect(tr.setResetSpot).toBe('Düğme konumunu sıfırla')
     expect(en.setResetSpot).toBe('Reset button position')
     const locale = (l: string): Record<string, { message: string }> => JSON.parse(readFileSync(join(EXT, '_locales', l, 'messages.json'), 'utf8'))
@@ -680,7 +680,7 @@ describe('strings (lib/i18n.js)', () => {
   })
 
   test('every user-facing error code has a title and a body', () => {
-    const codes = ['unsupported', 'drm', 'login-required', 'private', 'age-restricted', 'geo-blocked', 'not-found', 'rate-limited', 'network', 'live', 'disk-full', 'permission', 'engine-missing', 'invalid-url', 'unknown', 'timeout', 'busy', 'ext-updated', 'pair-required', 'forbidden']
+    const codes = ['unsupported', 'drm', 'login-required', 'private', 'age-restricted', 'geo-blocked', 'not-found', 'rate-limited', 'network', 'live', 'disk-full', 'permission', 'engine-missing', 'invalid-url', 'link-expired', 'browser-check', 'not-a-file', 'unknown', 'timeout', 'busy', 'ext-updated', 'pair-required', 'forbidden']
     for (const code of codes) {
       expect(I18N.STRINGS.tr[`err.${code}.title`], code).toBeTruthy()
       expect(I18N.STRINGS.tr[`err.${code}.body`], code).toBeTruthy()
@@ -716,6 +716,35 @@ describe('strings (lib/i18n.js)', () => {
     const { en: appEn } = await import('../../src/renderer/src/i18n/en')
     expect(I18N.STRINGS.tr.badgeCompat).toBe(appTr.add.compatible)
     expect(I18N.STRINGS.en.badgeCompat).toBe(appEn.add.compatible)
+  })
+
+  test('a link that no longer works: the title of the app, and neither of the two reasons is claimed to be the one', async () => {
+    const { tr: appTr } = await import('../../src/renderer/src/i18n/tr')
+    const { en: appEn } = await import('../../src/renderer/src/i18n/en')
+    const { tr, en } = I18N.STRINGS
+    for (const [ext, app, reasons] of [
+      [tr, appTr.errors['link-expired'], /yalnızca kısa bir süre ya da oturumun açıkken çalışır/],
+      [en, appEn.errors['link-expired'], /only for a short time or only while you are signed in/]
+    ] as const) {
+      expect(`${ext['err.link-expired.title']}.`).toBe(app.title)
+      expect(ext['err.link-expired.body']).toMatch(reasons)
+      expect(app.hint).toMatch(reasons)
+    }
+  })
+
+  test('a finished video that lacks pieces: what that means, in the words of the app', async () => {
+    const { tr: appTr } = await import('../../src/renderer/src/i18n/tr')
+    const { en: appEn } = await import('../../src/renderer/src/i18n/en')
+    for (const [ext, app] of [
+      [I18N.STRINGS.tr, appTr],
+      [I18N.STRINGS.en, appEn]
+    ] as const) {
+      expect(ext.popupMissingTipOne).toBe(app.row.missingPiecesTip(1))
+      expect(ext.popupMissingTip).toBe(app.row.missingPiecesTip(2))
+      // It begins with the word of a whole one.
+      expect(ext.popupMissingOne).toMatch(new RegExp(`^${ext['status.completed']}, 1 `))
+      expect(ext.popupMissing).toMatch(new RegExp(`^${ext['status.completed']}, \\{n\\} `))
+    }
   })
 
   test('the page an extension cannot work on is named for every browser, not a web store', () => {

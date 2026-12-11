@@ -50,6 +50,45 @@ function thumbOf(e: YtInfo): string | undefined {
   return undefined
 }
 
+/**
+ * A post with several videos (Instagram, X) has one address for all of them. A row of its list has that address with the video's
+ * place and id behind it, in the part that no server sees: the queue, the extension and the AI connection can ask for that one
+ * video like for any other. The engine takes it off again and asks yt-dlp for that one of the list (itemOf), and only if it is
+ * still that video: a post can change after its list was read.
+ */
+const ITEM = /[#&]yakala-video=([1-9]\d{0,3})(?::([\w-]{1,80}))?$/
+const ID = /^[\w-]{1,80}$/
+
+/** What a row that cannot be found any more says. */
+export const GONE = 'This video is not on the page any more'
+
+/** The page's own address, and which of its videos is meant (1-based, as yt-dlp counts; undefined: the page as it is). */
+export function itemOf(url: string): { page: string; item?: number; id?: string } {
+  const m = ITEM.exec(url)
+  if (!m || url.indexOf('#') === -1 || url.indexOf('#') > m.index) return { page: url }
+  const page = url.slice(0, m.index)
+  return m[2] ? { page, item: Number(m[1]), id: m[2] } : { page, item: Number(m[1]) }
+}
+
+/** An id that could not stand there as it is is left out: then only the place counts. One that is there already is replaced. */
+export function withItem(page: string, item: number, id?: string): string {
+  const bare = itemOf(page).page
+  return `${bare}${bare.includes('#') ? '&' : '#'}yakala-video=${item}${id && ID.test(id) ? `:${id}` : ''}`
+}
+
+/** One key per link however it is written: without the part behind #, but with which of the page's videos it is. */
+export function linkKey(url: string | undefined): string | undefined {
+  if (!url) return undefined
+  const { page, item, id } = itemOf(url.trim())
+  try {
+    const u = new URL(page)
+    u.hash = ''
+    return item ? withItem(u.toString(), item, id) : u.toString()
+  } catch {
+    return undefined
+  }
+}
+
 /** A URL usable for a later download of the entry, or undefined. */
 export function entryUrl(e: YtInfo): string | undefined {
   const u = str(e.url)
@@ -66,6 +105,18 @@ export function entryUrl(e: YtInfo): string | undefined {
 const UNAVAILABLE_TITLE = /^\[(?:private|deleted|unavailable|removed)[^\]]*\]$/i
 
 const MAX_ENTRIES = 1000
+
+/**
+ * A complete video whose only address is that of the page itself: which one it is, says its place in the list. Not for one in a
+ * list within the list: yt-dlp's --playlist-items counts in both.
+ */
+function itemUrl(e: YtInfo, json: YtInfo, inputUrl: string): string | undefined {
+  const n = e.playlist_index
+  if ((e._type ?? 'video') !== 'video' || typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 9999) return undefined
+  if (!(Array.isArray(json.entries) && json.entries.includes(e))) return undefined
+  const own = linkKey(entryUrl(e))
+  return own && [linkKey(itemOf(inputUrl).page), linkKey(str(json.webpage_url))].includes(own) ? withItem(inputUrl, n, str(e.id)) : undefined
+}
 
 /** Nested playlists (a channel root lists its Videos / Live / Shorts tabs) are flattened one level, de-duplicated. */
 function flatEntries(json: YtInfo): YtInfo[] {
@@ -91,7 +142,7 @@ function flatEntries(json: YtInfo): YtInfo[] {
 export function buildPlaylist(json: YtInfo, inputUrl: string): PlaylistInfo {
   const entries: PlaylistEntry[] = []
   flatEntries(json).forEach((e, i) => {
-    const url = entryUrl(e)
+    const url = itemUrl(e, json, inputUrl) ?? entryUrl(e)
     const title = text(e.title) ?? str(e.id) ?? `#${i + 1}`
     const availability = str(e.availability)
     const unavailable =

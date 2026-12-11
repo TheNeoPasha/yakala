@@ -52,18 +52,18 @@
 .yk-btn[data-dim] { opacity: 0; translate: 0 -2px; pointer-events: none; }
 .yk-btn::before {
   content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
-  background: linear-gradient(135deg, rgba(150, 120, 255, 0.9), rgba(255, 79, 154, 0.75));
+  background: rgba(150, 120, 255, 0.9);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   opacity: 0.7; transition: opacity .16s ease;
 }
-.yk-btn:hover, .yk-btn[data-active] { background: linear-gradient(135deg, rgba(117, 71, 255, 0.96), rgba(255, 79, 154, 0.94)); border-color: rgba(255, 255, 255, 0.3); }
+.yk-btn:hover, .yk-btn[data-active] { background: rgba(117, 71, 255, 0.96); border-color: rgba(255, 255, 255, 0.3); }
 .yk-btn:hover::before, .yk-btn[data-active]::before { opacity: 0; }
 .yk-btn:focus-visible { box-shadow: 0 0 0 3px rgba(150, 115, 255, 0.65), 0 10px 28px -8px rgba(0, 0, 0, 0.55); }
 .yk-btn:active { scale: 0.96; }
 .yk-ic {
   width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none;
-  background: linear-gradient(135deg, #7547ff, #ff4f9a); box-shadow: 0 2px 8px -2px rgba(117, 71, 255, 0.9);
+  background: #7547ff; box-shadow: 0 2px 8px -2px rgba(117, 71, 255, 0.9);
   transition: background-color .16s ease, box-shadow .16s ease;
 }
 .yk-btn:hover .yk-ic, .yk-btn[data-active] .yk-ic { background: rgba(255, 255, 255, 0.24); box-shadow: none; }
@@ -98,7 +98,7 @@
 }
 .yk-toast[data-show] { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0s; }
 .yk-toast[data-theme="light"] { background: rgba(255, 255, 255, 0.97); color: #111114; border-color: rgba(17, 17, 20, 0.08); box-shadow: 0 18px 44px -16px rgba(28, 20, 60, 0.35), 0 2px 8px rgba(28, 20, 60, 0.08); }
-.yk-toast-ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none; color: #fff; background: linear-gradient(135deg, #7547ff, #ff4f9a); }
+.yk-toast-ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none; color: #fff; background: #7547ff; }
 .yk-toast[data-tone="error"] .yk-toast-ic { background: #ef4444; }
 .yk-toast[data-tone="info"] .yk-toast-ic { background: rgba(117, 71, 255, 0.9); }
 

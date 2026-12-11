@@ -1,4 +1,4 @@
-/** Confirmation + error-details dialogs for the list. */
+/** Confirmation + details dialogs for the list. */
 import { Check, Copy, ExternalLink, Puzzle, Trash, X } from 'lucide-react'
 import { useState, type ReactElement } from 'react'
 import type { DownloadItem } from '../../../../shared/types'
@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { errorText } from '../../i18n'
 import { useFmt, useT } from '../../i18n/useT'
-import { displayTitle, isRetryable, itemExt, itemSite, itemType, needsBrowserSession } from '../../lib/items'
+import { displayTitle, browserPageFor, isRetryable, itemExt, itemSite, itemType, lackedPieces, needsBrowserSession } from '../../lib/items'
 import { actions, copyText } from '../../state/actions'
 import { useData } from '../../state/data'
 import { ui, useUi } from '../../state/ui'
@@ -83,6 +83,32 @@ function AffectedItems({ items }: { items: DownloadItem[] }): ReactElement | nul
   )
 }
 
+/** What a finished video lacks: the tooltip of its row, for those who cannot point at it. */
+export function MissingPiecesDialog(): ReactElement {
+  const t = useT()
+  const id = useUi((s) => s.detailsId)
+  const item = useData((s) => (id ? s.items.get(id) : undefined))
+  const lacks = item ? lackedPieces(item) : 0
+  const close = (): void => ui.showDetails(null)
+  return (
+    <Dialog
+      open={lacks > 0}
+      onOpenChange={(o) => !o && close()}
+      size="sm"
+      closeLabel={t.common.close}
+      title={t.row.missingPieces(lacks)}
+      description={t.row.missingPiecesTip(lacks, !!item?.request.clip)}
+      footer={
+        <Button className="ml-auto" onClick={close} autoFocus>
+          {t.common.close}
+        </Button>
+      }
+    >
+      <AffectedItems items={item ? [item] : []} />
+    </Dialog>
+  )
+}
+
 export function ErrorDetailsDialog(): ReactElement {
   const t = useT()
   const id = useUi((s) => s.detailsId)
@@ -95,6 +121,7 @@ export function ErrorDetailsDialog(): ReactElement {
   const sessionFix = needsBrowserSession(err?.code)
   const offerExtension = sessionFix || (err?.code === 'rate-limited' && !connected)
   const retry = !!item && isRetryable(item)
+  const page = item ? browserPageFor(err?.code, item.request.url, item.request.pageUrl) : undefined
 
   const all = [
     `${t.details.code}: ${err?.code ?? 'unknown'}`,
@@ -107,7 +134,7 @@ export function ErrorDetailsDialog(): ReactElement {
 
   return (
     <Dialog
-      open={!!id && !!item}
+      open={!!item && !lackedPieces(item)}
       onOpenChange={(o) => {
         if (!o) {
           ui.showDetails(null)
@@ -128,13 +155,18 @@ export function ErrorDetailsDialog(): ReactElement {
           </Button>
           {item && retry ? (
             <Button
-              variant={sessionFix ? 'secondary' : 'primary'}
+              variant={sessionFix || page ? 'secondary' : 'primary'}
               onClick={() => {
                 void actions.retry([item.id])
                 ui.showDetails(null)
               }}
             >
               {t.common.retry}
+            </Button>
+          ) : null}
+          {page ? (
+            <Button variant="primary" icon={<ExternalLink className="size-4" />} onClick={() => void actions.openExternal(page)}>
+              {t.add.error.openInBrowser}
             </Button>
           ) : null}
           {item && offerExtension ? (

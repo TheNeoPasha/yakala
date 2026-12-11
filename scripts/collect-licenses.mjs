@@ -527,7 +527,7 @@ export function bundledPackages() {
   return [...unique.values()].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version))
 }
 
-function noticesText(packages) {
+export function noticesText(packages) {
   const out = [
     'Yakala - third-party notices',
     '='.repeat(28),

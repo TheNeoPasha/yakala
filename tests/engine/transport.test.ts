@@ -9,6 +9,7 @@ import { afterAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { SubtitleOptions } from '../../src/shared/types'
 import type { RunHandle, RunOptions, RunResult } from '../../src/main/engine/ytdlp/run'
 
 /** One scripted yt-dlp run: what it prints (stdout, stderr), whether it writes the file, its exit code. */
@@ -103,12 +104,12 @@ function deps(withInfo = true) {
 }
 
 const YT = 'https://www.youtube.com/watch?v=jNQXAC9IVRw'
-function start(opts: { url?: string; engineState?: Record<string, unknown>; limit?: number; withInfo?: boolean; connections?: number } = {}) {
+function start(opts: { url?: string; engineState?: Record<string, unknown>; limit?: number; withInfo?: boolean; connections?: number; subtitles?: SubtitleOptions } = {}) {
   const item = {
     id: `y${n}`,
     kind: 'media' as const,
     status: 'queued' as const,
-    request: { url: opts.url ?? YT, qualityId: 'best', formatSelector: '399+251/bv*+ba/b', source: 'app' as const },
+    request: { url: opts.url ?? YT, qualityId: 'best', formatSelector: '399+251/bv*+ba/b', source: 'app' as const, subtitles: opts.subtitles },
     title: 'Klip',
     outputDir: dir,
     progress: { downloadedBytes: 0 },
@@ -219,7 +220,7 @@ describe('YouTube: fragments from the probe’s info JSON, then the fallbacks', 
       expect(calls[0]).not.toContain('--extractor-args')
       expect(calls[0]).not.toContain('--load-info-json')
       expect(flag(calls[0], '-N')).toBe('1')
-      expect(states[0]).toMatchObject({ yt: 'plain' })
+      expect(states.at(-1)).toMatchObject({ yt: 'plain' })
       expect(offered).toEqual([]) // a plain run never takes the dashy info JSON
     }
     // An IPv4 state stays IPv4.
@@ -229,13 +230,13 @@ describe('YouTube: fragments from the probe’s info JSON, then the fallbacks', 
     expect(calls[0]).toContain('--force-ipv4')
   })
 
-  test('after a fallback that finished, the fragment run’s .ytdl and -Frag files are removed; the video stays', async () => {
-    // What the fragment run leaves when it is refused half-way. (The .part is what the plain run
-    // continued; the real yt-dlp merges it away, this stand-in does not.)
+  test('after a fallback that finished, nothing of the fragment run stays, only the video', async () => {
+    // What the fragment run leaves when it is refused half-way. (The .part is what the plain run continued: the real
+    // yt-dlp puts it into the video.)
     script.push({ out: [FORMAT], err: ['ERROR: unable to download video data: HTTP Error 403: Forbidden'], leaves: ['.f399.mp4.ytdl', '.f399.mp4.part-Frag3.part', '.f399.mp4.part'], code: 1 })
     script.push({ out: [FORMAT, DONE], file: true, code: 0 })
     await start({ withInfo: false }).done
-    expect(readdirSync(dir).sort()).toEqual(['Klip.f399.mp4.part', 'Klip.mkv'])
+    expect(readdirSync(dir).sort()).toEqual(['Klip.mkv'])
   })
 
   test('under a speed limit: one connection, the limit, and no throttled-rate', async () => {
@@ -262,7 +263,7 @@ describe('other sites', () => {
     await start({ url: 'https://vimeo.example/v/1.m3u8', connections: 12 }).done
     const a = calls[0]
     expect(flag(a, '-N')).toBe('12')
-    expect(a).not.toContain('--abort-on-unavailable-fragments')
+    expect(a).toContain('--abort-on-unavailable-fragments')
     expect(a).not.toContain('--throttled-rate')
     expect(flag(a, '--load-info-json')).toBe(infoFile)
   })
@@ -276,6 +277,21 @@ describe('other sites', () => {
     expect(calls[1].slice(-2)).toEqual(['--', url])
     expect(discarded).toBe(1)
     expect(existsSync(join(dir, 'Klip.mkv'))).toBe(false)
+  })
+
+  // yt-dlp reads the pieces of subtitles, and ends at one that is none. (With the real one: missing-offline.test.ts.)
+  test.each([
+    ['from the page', [`ERROR: Parse error at position 0 (near '<!doctype html>')`]],
+    ['from the info JSON', [`yt_dlp.webvtt.ParseError: Parse error at position 0 (near '<!doctype html>')`, "[PYI-7:ERROR] Failed to execute script '__main__' due to unhandled exception!"]]
+  ])('a page comes instead of a piece of the subtitles (%s): they are asked for alone, and the video comes without them', async (_, err) => {
+    script.push({ err, code: 1 }, { err, code: 1 }, { out: ['YKF {"format_id": "hls-720", "ext": "mp4"}', DONE], file: true, code: 0 })
+    await start({ url: 'https://vimeo.example/v/1.m3u8', subtitles: { enabled: true, langs: ['tr'], embed: false, auto: false } }).done
+    expect(calls.map((a) => [a.includes('--write-subs'), a.includes('--skip-download')])).toEqual([
+      [true, false],
+      [true, true],
+      [false, false]
+    ])
+    expect(readdirSync(dir)).toEqual(['Klip.mkv'])
   })
 })
 

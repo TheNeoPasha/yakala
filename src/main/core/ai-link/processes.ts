@@ -8,6 +8,7 @@
  * names only. Neither starts anything else, and neither is ever asked at start-up.
  */
 import type { spawn as nodeSpawn } from 'node:child_process'
+import { windowsPowerShellEnv } from '../../util/system32'
 import { runCli, type RunDeps } from './cli'
 import { systemFile } from './system'
 
@@ -40,7 +41,7 @@ async function withPowerShell(names: readonly string[], run: RunDeps): Promise<R
   const ran = await runCli(
     { path: systemFile(run.env, 'WindowsPowerShell', 'v1.0', 'powershell.exe'), kind: 'exe' },
     ['-NoProfile', '-NonInteractive', '-Command', script],
-    run
+    { ...run, env: windowsPowerShellEnv(run.env) }
   )
   if (ran.code !== 0 || !ran.output.split(/\r?\n/).some((line) => line.trim() === LISTED)) return null
   const found: RunningProgram[] = []

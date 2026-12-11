@@ -6,10 +6,10 @@ import { existsSync, mkdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium, type Page } from 'playwright'
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
-import type { ProbeResult } from '../../src/shared/types'
+import type { DownloadItem, ProbeResult } from '../../src/shared/types'
+import { makeItem } from '../api/helpers'
 import {
   badgeText,
-  BIG_FILE_SIZE,
   buttonState,
   inShadow,
   center,
@@ -163,7 +163,7 @@ describe.skipIf(!canRun)('browser extension (Chromium E2E)', () => {
     const { page } = await open('/plain.html')
     const { video, button } = await hover(page)
     expect(button.label).toContain('İndir')
-    expect(button.title).toBe('İndir — sürükleyerek taşıyabilirsin')
+    expect(button.title).toBe('İndir (sürükleyerek taşıyabilirsin)')
     expect(intersects(button.box, video)).toBe(false)
     expect(Math.abs(button.box.x + button.box.width - (video.x + video.width))).toBeLessThanOrEqual(1) // right edges aligned
     expect(Math.abs(button.box.y + button.box.height - (video.y - 8))).toBeLessThanOrEqual(1) // 8 px above the video
@@ -361,6 +361,64 @@ describe.skipIf(!canRun)('browser extension (Chromium E2E)', () => {
     await page.close()
   })
 
+  test('popup: a finished video that lacks pieces is not shown like a whole one, in both languages', async () => {
+    const { page, tabId } = await open('/plain.html')
+    const had = app.manager.items
+    const done = (id: string, age: number, missingPieces?: number): DownloadItem => ({
+      ...makeItem({ url: `https://example.com/${id}`, source: 'extension' }, id, 'completed'),
+      title: `Karadeniz Yaylalarında Bir Gün (${id})`,
+      qualityLabel: '1080p60',
+      progress: { downloadedBytes: 1_181_116_006, totalBytes: 1_181_116_006, percent: 100 },
+      updatedAt: Date.now() - age,
+      missingPieces
+    })
+    // The whole one is also what every finished download of an older Yakala looks like: it does not have the field.
+    app.manager.items = [done('two', 1_000, 2), done('one', 2_000, 1), done('whole', 3_000)]
+    try {
+      for (const [language, connected, says, means] of [
+        [
+          'en',
+          'Connected',
+          ['Completed, 2 pieces missing · 1080p60', 'Completed, 1 piece missing · 1080p60', 'Completed · 1080p60'],
+          'The site did not give these pieces of the video. Picture or sound may jump there. It may be whole if you download it again in another quality.'
+        ],
+        [
+          'tr',
+          'Bağlı',
+          ['Tamamlandı, 2 parçası eksik · 1080p60', 'Tamamlandı, 1 parçası eksik · 1080p60', 'Tamamlandı · 1080p60'],
+          'Site videonun bu parçalarını vermedi. O yerlerde görüntü ya da ses atlayabilir. Başka bir kalitede yeniden indirirsen tam olabilir.'
+        ]
+      ] as const) {
+        app.settings.update({ language })
+        for (const scheme of ['light', 'dark'] as const) {
+          const popup = await browser.context.newPage()
+          await popup.emulateMedia({ colorScheme: scheme })
+          await popup.setViewportSize({ width: 360, height: 600 })
+          await popup.goto(`chrome-extension://${browser.extensionId}/popup/popup.html?tab=${tabId}`)
+          await expect.poll(() => popup.locator('.pill').textContent(), { timeout: 10_000 }).toContain(connected)
+          const states = popup.locator('.dl-row .dl-state')
+          await expect.poll(() => states.allTextContents(), { timeout: 10_000 }).toEqual(says)
+          // All of it fits next to the size, and what it means is a tooltip and can be heard.
+          expect(await states.evaluateAll((all) => all.every((el) => el.scrollWidth <= el.clientWidth))).toBe(true)
+          expect(await states.first().getAttribute('title')).toBe(means)
+          expect(await popup.locator('.dl-row').first().ariaSnapshot()).toContain(means)
+          expect(await popup.locator('.dl-row').last().ariaSnapshot()).not.toContain(means.slice(0, 20))
+          // Not the green of a whole one.
+          const colours = await popup.evaluate<string[]>(`[...document.querySelectorAll('.dl-row .bar > i')].map((el) => getComputedStyle(el).backgroundColor)`)
+          expect(colours[0]).toBe(colours[1])
+          expect(colours[0]).not.toBe(colours[2])
+          await popup.waitForTimeout(300)
+          await popup.screenshot({ path: shot(`06-popup-missing-${language}-${scheme}`), fullPage: true })
+          await popup.close()
+        }
+      }
+    } finally {
+      app.manager.items = had
+      app.settings.update({ language: 'tr' })
+    }
+    await page.close()
+  })
+
   test('app not running → friendly offline state with a start button', async () => {
     await app.stop()
     try {
@@ -542,58 +600,20 @@ describe.skipIf(!canRun)('browser extension (Chromium E2E)', () => {
     expect((await browser.sw.evaluate(() => chrome.storage.local.get('handoff'))).handoff).not.toBe(true)
   })
 
-  test('download hand-off (opt-in, permission granted): big files go to Yakala, small ones stay in the browser', async () => {
+  test('hand-off with the permission granted: the switch is on at once (what it does then: handoff.e2e.test.ts)', async () => {
     // a second browser whose user already said "İzin ver" (automation cannot click Chrome's prompt)
     const granted = await launchBrowser({ grantOptional: true, ports: app.portWindow })
     try {
       expect(granted.extensionId).toBe(EXTENSION_ID)
-      if (app.override) await granted.sw.evaluate((ports) => chrome.storage.local.set({ apiPortsOverride: ports }), app.override)
-      await granted.context.addCookies([{ name: 'yk_test', value: 'cerez-123', url: site.origin }])
-      // the popup shows the switch as on only with the permission; turning it on needs no prompt now
       const page = await granted.context.newPage()
       const url = `${site.origin}/files.html?t=${++seq}`
       await page.goto(url)
-      const tabId = await tabIdOf(granted.sw, url)
       const popup = await granted.context.newPage()
-      await popup.goto(`chrome-extension://${granted.extensionId}/popup/popup.html?tab=${tabId}`)
+      await popup.goto(`chrome-extension://${granted.extensionId}/popup/popup.html?tab=${await tabIdOf(granted.sw, url)}`)
       await expect.poll(() => popup.locator('#set-handoff').getAttribute('aria-checked')).toBe('false')
       await popup.locator('#set-handoff').click()
       await expect.poll(() => popup.locator('#set-handoff').getAttribute('aria-checked')).toBe('true')
       expect((await granted.sw.evaluate(() => chrome.storage.local.get('handoff'))).handoff).toBe(true)
-      await popup.close()
-      await page.bringToFront()
-      const before = app.manager.addCalls.length
-      await page.locator('#big').click()
-      await waitFor(async () => app.manager.addCalls.length, (n) => n === before + 1, 10_000, 'hand-off add')
-      const req = app.manager.addCalls.at(-1)![0]
-      expect(req).toMatchObject({
-        url: `${site.origin}/files/arsiv.zip`,
-        kind: 'file',
-        qualityId: 'file',
-        source: 'extension',
-        expectedSize: BIG_FILE_SIZE,
-        pageUrl: url,
-        headers: { Referer: url }
-      })
-      expect(req.cookies?.some((c) => c.name === 'yk_test')).toBe(true)
-      // the browser's own copy was canceled and removed from its list
-      await waitFor(
-        () => granted.sw.evaluate((u) => chrome.downloads.search({ url: u }), `${site.origin}/files/arsiv.zip`),
-        (list) => list.length === 0,
-        8_000,
-        'browser download erased'
-      )
-      // a small file is left to the browser
-      await page.locator('#small').click()
-      await waitFor(
-        () => granted.sw.evaluate((u) => chrome.downloads.search({ url: u }), `${site.origin}/files/kucuk.zip`),
-        (list) => list.length === 1,
-        8_000,
-        'small file stays in the browser'
-      )
-      await page.waitForTimeout(500)
-      expect(app.manager.addCalls.length).toBe(before + 1)
-      await page.close()
     } finally {
       await granted.close()
     }
@@ -733,7 +753,7 @@ describe.skipIf(!canRun)('browser extension (Chromium E2E)', () => {
       await page.bringToFront()
       const { button } = await hover(page)
       expect(button.label).toContain('Download')
-      expect(button.title).toBe('Download — drag to move')
+      expect(button.title).toBe('Download (drag to move)')
       await page.mouse.click(...center(button.box))
       const panel = await waitFor(() => panelState(page), (p) => p.view === 'result', 10_000, 'english menu')
       expect(panel.text).toContain('Audio only')

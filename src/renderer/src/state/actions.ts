@@ -31,6 +31,7 @@ function askedAgain(r: DownloadRequest): DownloadRequest {
   if (r.noPlaylist !== undefined) req.noPlaylist = r.noPlaylist
   if (r.subtitles) req.subtitles = r.subtitles
   if (r.filename) req.filename = r.filename
+  if (r.clip) req.clip = r.clip
   return req
 }
 

@@ -19,24 +19,24 @@ import { ui, useUi, type OpenedBrowser } from '../../state/ui'
 import { anotherBrowserConnected, geckoCopy, guideBrowser, guideBrowsers, guideCopy, isGecko, orderBrowsers, setupStart, type SetupStart } from './guide'
 
 const BROWSER_COLORS: Record<BrowserInfo['id'], string> = {
-  chrome: 'linear-gradient(135deg,#4285f4,#34a853 55%,#fbbc05)',
-  edge: 'linear-gradient(135deg,#0c59a4,#1fb6e8 60%,#52d17c)',
-  brave: 'linear-gradient(135deg,#fb542b,#ff7a3d)',
-  opera: 'linear-gradient(135deg,#ff1b2d,#a70014)',
-  'opera-gx': 'linear-gradient(135deg,#fa1e4e,#2b0a14)',
-  'opera-air': 'linear-gradient(135deg,#8fd3fe,#b48cf2)',
-  vivaldi: 'linear-gradient(135deg,#ef3939,#b71c1c)',
-  yandex: 'linear-gradient(135deg,#ffcc00,#fc3f1d)',
-  chromium: 'linear-gradient(135deg,#5a8dee,#2f6bd8)',
-  thorium: 'linear-gradient(135deg,#4f8cff,#1b3f8f)',
-  comet: 'linear-gradient(135deg,#20b8cd,#0b3b40)',
-  whale: 'linear-gradient(135deg,#3ecbe8,#2e6bf0)',
-  coccoc: 'linear-gradient(135deg,#8bc34a,#2e9d4f)',
-  firefox: 'linear-gradient(135deg,#ff9500,#e31587 60%,#592acb)',
-  librewolf: 'linear-gradient(135deg,#00acff,#0060a8)',
-  waterfox: 'linear-gradient(135deg,#00a6e0,#1e3a8a)',
-  zen: 'linear-gradient(135deg,#f7845e,#6a3cc8)',
-  floorp: 'linear-gradient(135deg,#2d6cdf,#7b4ff2)'
+  chrome: '#4285f4',
+  edge: '#0c59a4',
+  brave: '#fb542b',
+  opera: '#ff1b2d',
+  'opera-gx': '#fa1e4e',
+  'opera-air': '#8fd3fe',
+  vivaldi: '#ef3939',
+  yandex: '#ffcc00',
+  chromium: '#5a8dee',
+  thorium: '#4f8cff',
+  comet: '#20b8cd',
+  whale: '#3ecbe8',
+  coccoc: '#8bc34a',
+  firefox: '#ff9500',
+  librewolf: '#00acff',
+  waterfox: '#00a6e0',
+  zen: '#f7845e',
+  floorp: '#2d6cdf'
 }
 
 function Step({ n, title, text, children, done }: { n: number; title: ReactNode; text: ReactNode; children?: ReactNode; done?: boolean }): ReactElement {
@@ -51,7 +51,7 @@ function Step({ n, title, text, children, done }: { n: number; title: ReactNode;
       <span
         className={cn(
           'grid size-8 shrink-0 place-items-center rounded-full text-13 font-bold',
-          done ? 'bg-success text-white' : 'bg-brand-gradient text-white shadow-brand'
+          done ? 'bg-success text-white' : 'bg-brand text-white shadow-brand'
         )}
         aria-label={t.extension.stepLabel(n)}
       >
@@ -250,8 +250,6 @@ function Guide(): ReactElement {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}>
       <div className="relative overflow-hidden rounded-20 border border-line bg-card p-6 shadow-card">
-        <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-brand/20 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-28 right-24 size-56 rounded-full bg-brand-2/15 blur-3xl" />
         <div className="relative flex items-center gap-6 @max-[720px]/main:flex-col @max-[720px]/main:items-start">
           <div className="min-w-0 flex-1">
             <StatusBadge />

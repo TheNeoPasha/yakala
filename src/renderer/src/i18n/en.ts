@@ -1,5 +1,6 @@
 /** English UI copy. Must mirror tr.ts exactly (checked by the Dict type and by tests). */
 import type { Dict } from './tr'
+import { updateEn } from './update.en'
 
 /** Counts with thousands separators: 2,000 items. */
 const num = (n: number): string => n.toLocaleString('en-US')
@@ -73,7 +74,7 @@ export const en: Dict = {
     aria: 'Video link',
     button: 'Catch it',
     buttonTip: 'Resolve the link and show the qualities',
-    helper: 'Works on YouTube, Instagram, TikTok, X and thousands of sites · Original quality, lossless',
+    helper: 'Works on YouTube, Instagram, TikTok, X and hundreds of other sites · Original quality, lossless',
     invalid: 'That doesn’t look like a link. Paste an address that starts with https://.',
     clipboardEmpty: 'There’s no link on the clipboard. Copy a video link first.',
     pasteHint: 'paste'
@@ -111,13 +112,21 @@ export const en: Dict = {
     completed: 'Completed',
     canceled: 'Canceled',
     fileMissing: 'File was moved or deleted',
+    missingPieces: (n) => `Done, but the site did not have ${plural(n, 'piece', 'pieces')} of it`,
+    missingPiecesTip: (n, ofPart) =>
+      (n === 1
+        ? 'The site did not give this piece of the video. Picture or sound may jump there. It may be whole if you download it again in another quality.'
+        : 'The site did not give these pieces of the video. Picture or sound may jump there. It may be whole if you download it again in another quality.') +
+      (ofPart ? ' What is missing may also lie outside of the part you downloaded.' : ''),
     remaining: (eta) => `${eta} left`,
     connections: (n) => plural(n, 'connection', 'connections'),
     starting: 'Starting…',
+    restarted: 'Didn’t match the server’s file, starting over',
     lossless: 'Lossless',
     losslessTip: 'Original video and audio, saved without re-encoding.',
     converted: 'Converted',
     convertedDone: 'Converted',
+    clipTip: 'Only this part of the video.',
     convertedTip: 'Audio is converted to MP3 (lossy); every other option is the original.',
     pause: 'Pause',
     resume: 'Resume',
@@ -146,7 +155,7 @@ export const en: Dict = {
       { title: 'Pick a quality', text: 'The right one is already selected' }
     ],
     cta: 'Install the browser extension',
-    ctaHint: 'The extension puts a Download button next to every video.',
+    ctaHint: 'The extension puts a Download button next to videos.',
     filtered: {
       active: 'Nothing is downloading right now.',
       completed: 'No completed downloads yet.',
@@ -165,6 +174,8 @@ export const en: Dict = {
     startedMany: (n) => `${plural(n, 'download', 'downloads')} queued`,
     startedHint: 'You can follow it in the list.',
     completed: 'Download complete',
+    completedMissing: (n) => `Downloaded, but ${plural(n, 'piece is', 'pieces are')} missing`,
+    completedSomeMissing: (n) => `Downloaded, but ${num(n)} ${n === 1 ? 'is' : 'are'} missing pieces`,
     clipboard: 'There’s a video link on your clipboard',
     download: 'Download',
     removed: (n) => (n === 1 ? 'Removed from the list' : `${num(n)} items removed from the list`),
@@ -205,7 +216,6 @@ export const en: Dict = {
     microcopy: ['Looking for the video…', 'Reading the qualities…', 'Matching audio and video…', 'Almost there…'],
     fetch: 'Fetch info',
     live: 'Live stream',
-    liveWarning: 'This is a live stream. It’s recorded while it runs; some sites don’t support this.',
     quality: 'Quality',
     audioOnly: 'Audio only',
     allFormats: 'All formats',
@@ -235,6 +245,21 @@ export const en: Dict = {
     download: 'Download',
     summaryFormat: (id) => `Format ${id}`,
     bestAudioMerged: 'with best audio',
+    clip: {
+      open: 'Download a part',
+      openTip: 'Download only the range you want, for example 1:20–\u20601:50.',
+      closeTip: 'Switches this off: the whole video is downloaded.',
+      start: 'Start',
+      end: 'End',
+      length: (t: string) => `Length: ${t}`,
+      chapter: 'Pick a chapter',
+      noteVideo: 'To keep the quality, the video may start a few seconds before the moment you chose.',
+      noteAudio: 'The sound starts exactly where you chose.',
+      noteWhole: (size: string) => `On this site the whole video${size ? ` (${size})` : ''} may have to be downloaded first; your part is then cut out of it.`,
+      badTime: 'Write the time like 1:20 or 1:02:03.',
+      badOrder: 'The end must come after the start.',
+      tooLate: (d: string) => `This video is ${d} long.`
+    },
     by: (name) => name,
     formats: {
       id: 'ID',
@@ -291,18 +316,23 @@ export const en: Dict = {
     'blocked-type': { title: 'The AI connection does not save this kind of file.', hint: 'Through an AI app only video, audio, image and subtitle files are downloaded. If you need this file, paste the link into Yakala yourself.' },
     unsupported: { title: 'No downloadable video was found on this page.', hint: 'Make sure the link points to the video itself, or try the page with the browser extension.' },
     drm: { title: 'This video is DRM protected and can’t be downloaded.', hint: 'Services like Netflix, Disney+ and Spotify encrypt their content. Yakala never breaks that protection.' },
+    'no-parts': { title: 'This video can only be downloaded as a whole.', hint: 'The site does not serve it in parts, and it is large. Paste the link again and download all of it, or choose a lower quality.' },
     'login-required': { title: 'This video requires you to be signed in.', hint: 'Download it with the browser extension: it uses your browser session safely, only for this download.' },
     private: { title: 'This video is private or was removed.', hint: 'Only people the owner allows can watch it. If you have access, download it with the browser extension.' },
     'age-restricted': { title: 'This video is age-restricted.', hint: 'Sign in in your browser and download it with the extension; your session confirms your age.' },
     'geo-blocked': { title: 'This video isn’t available in your country.', hint: 'You can set up a proxy under Settings › Downloads.' },
     'not-found': { title: 'Video not found.', hint: 'It may have been deleted, or the link is wrong.' },
     'rate-limited': { title: 'The site says it’s getting too many requests.', hint: 'Wait a few minutes and try again, or download it with the browser extension using your own session.' },
-    network: { title: 'Couldn’t connect.', hint: 'Check your internet connection.' },
+    network: { title: 'Couldn’t connect.', hint: 'Check your internet connection. If it works, the problem may be on the site’s side; try again later.' },
+    'pieces-refused': { title: 'The site didn’t give all of this video.', hint: 'Try again later; the download goes on where it stopped. If that doesn’t help, paste the link again and choose another quality, or use the browser extension.' },
     live: { title: 'This live stream can’t be downloaded right now.', hint: 'Try downloading the recording once the stream has ended.' },
     'disk-full': { title: 'The disk is full.', hint: 'Free up some space or choose another folder in Settings.' },
-    permission: { title: 'Can’t save to this folder.', hint: 'Choose another download folder in Settings.' },
+    permission: { title: 'Can’t save to this folder.', hint: 'If the file is open in another program, close it there and try again. Otherwise choose another download folder in Settings.' },
     'engine-missing': { title: 'The download engine isn’t ready.', hint: 'Try updating it under Settings › Engine.' },
     'invalid-url': { title: 'That doesn’t look like a link.', hint: 'Paste an address that starts with https://.' },
+    'link-expired': { title: 'This link no longer works.', hint: 'Some sites make links that work only for a short time or only while you are signed in. Open the page you got it from in your browser and start the download from there.' },
+    'browser-check': { title: 'The site wants to check your browser first.', hint: 'Open the page in your browser, pass the “I’m not a robot” check and start the download from there. Yakala can’t pass that check.' },
+    'not-a-file': { title: 'This link gave a web page instead of the file.', hint: 'The link may have expired, or the site may want you to sign in. Open the page in your browser and try downloading it from there.' },
     paused: { title: 'Paused.', hint: '' },
     canceled: { title: 'Canceled.', hint: '' },
     unknown: { title: 'Something unexpected went wrong.', hint: 'Try again; if it keeps happening, look at the Details.' }
@@ -376,7 +406,7 @@ export const en: Dict = {
     },
     connections: {
       extension: 'Browser extension',
-      extensionHint: 'Puts a Download button next to every video in your browser.',
+      extensionHint: 'Puts a Download button next to videos in your browser.',
       extensionConnected: (browser) => (browser ? `Connected: ${browser}` : 'Connected'),
       extensionInstall: 'Install the extension',
       ai: 'AI apps',
@@ -551,7 +581,7 @@ export const en: Dict = {
     },
     about: {
       version: (v) => `Version ${v}`,
-      tagline: 'Download every video you see, in its original quality.',
+      tagline: 'Download the video you see, in its original quality.',
       credits: 'Thanks',
       creditsText: 'Yakala is powered by these wonderful open-source projects:',
       creditItems: {
@@ -574,6 +604,8 @@ export const en: Dict = {
     }
   },
 
+  update: updateEn,
+
   shortcuts: {
     paste: 'Paste a link and catch it',
     settings: 'Settings',
@@ -588,7 +620,7 @@ export const en: Dict = {
 
   extension: {
     title: 'Browser extension',
-    heroTitle: 'A “Download” button for every video',
+    heroTitle: 'A “Download” button next to videos',
     heroText: 'With the extension installed, a subtle Download button appears next to the videos you watch; drag it anywhere you like. One click sends them to Yakala in their original quality.',
     notConnected: 'Not connected yet',
     waiting: 'Waiting for the extension…',
@@ -630,7 +662,7 @@ export const en: Dict = {
     backToDownloads: 'Back to downloads',
     anotherBrowser: 'Set up another browser',
     privacy:
-      'The extension only talks to Yakala for downloads you start. Your session (cookies) is used only for that download and never kept; the temporary file it sits in while the page is read and the video downloads is deleted as soon as that step ends. After something like a power cut, Yakala deletes that file the next time it starts.',
+      'The extension only talks to Yakala for downloads you start, and to keep itself up to date. Your session (cookies) is used only for that download and never kept; the temporary file it sits in while the page is read and the video downloads is deleted as soon as that step ends. After something like a power cut, Yakala deletes that file the next time it starts.',
     openFailed: 'Couldn’t open the browser. Open it yourself and paste the address into its address bar.',
     step3LabelNote: 'The button may be named a little differently in this browser: it is the “Load …” button that appears at the top once “Developer mode” is on.',
     yandexNote:
@@ -677,11 +709,11 @@ export const en: Dict = {
   onboarding: {
     stepOf: (i, n) => `Step ${i} of ${n}`,
     welcomeTitle: 'Welcome to Yakala',
-    welcomeText: 'Download every video you see, in its original quality, with one click.',
+    welcomeText: 'Download the video you see, in its original quality, with one click.',
     features: [
       { title: 'Original quality', text: 'No re-encoding, no loss.' },
       { title: 'One click', text: 'Paste the link; the right quality is already picked.' },
-      { title: 'Everywhere', text: 'Thousands of sites, from YouTube to Instagram.' }
+      { title: 'Everywhere', text: 'Hundreds of sites, from YouTube to Instagram.' }
     ],
     folderTitle: 'Where should downloads go?',
     folderText: 'You can change this anytime in Settings.',
@@ -691,7 +723,7 @@ export const en: Dict = {
     useWatchHint: 'Original streams, highest resolution. The codec may be AV1 or VP9, which some phones, TVs and programs can’t open.',
     useEditHint: 'H.264 · AAC in MP4: phones, TVs, messaging apps and editing programs such as DaVinci Resolve open it without converting. On YouTube usually up to 1080p.',
     extTitle: 'Install the browser extension',
-    extText: 'The extension puts a Download button next to every video. Setup takes a minute.',
+    extText: 'The extension puts a Download button next to videos. Setup takes a minute.',
     install: 'Install the extension',
     later: 'Skip for now',
     doneTitle: 'You’re all set!',

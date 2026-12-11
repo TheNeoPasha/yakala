@@ -60,7 +60,8 @@ vi.mock('../../src/main/engine/ytdlp/run', async (importOriginal) => {
   }
 })
 
-const { createMediaTask, errorLines, transportFailure } = await import('../../src/main/engine/ytdlp/download')
+const { createMediaTask, transportFailure } = await import('../../src/main/engine/ytdlp/download')
+const { errorLines } = await import('../../src/main/engine/ytdlp/errors')
 const { buildDownloadArgs, EXTRACTOR_ARGS } = await import('../../src/main/engine/ytdlp/args')
 const { createInfoJsonStore, requestFingerprint, withoutCookies } = await import('../../src/main/engine/ytdlp/infojson')
 const { createEngineWith } = await import('../../src/main/engine/ytdlp/facade')

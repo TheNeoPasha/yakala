@@ -125,6 +125,7 @@ export const DEFAULT_SETTINGS: Settings = {
   closeToTray: true,
   launchAtStartup: false,
   autoUpdateEngine: true,
+  checkAppUpdates: true,
   engineChannel: 'stable',
   proxy: '',
   apiPort: API_PORT_DEFAULT,

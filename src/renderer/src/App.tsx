@@ -6,7 +6,7 @@ import { Button } from './components/ui/Button'
 import { Toaster } from './components/ui/Toaster'
 import { TooltipProvider } from './components/ui/Tooltip'
 import { AddDialog } from './features/add/AddDialog'
-import { ConfirmDialog, ErrorDetailsDialog } from './features/downloads/Dialogs'
+import { ConfirmDialog, ErrorDetailsDialog, MissingPiecesDialog } from './features/downloads/Dialogs'
 import { DownloadsView, useFilterTitle } from './features/downloads/DownloadsView'
 import { ExtensionView } from './features/extension/ExtensionView'
 import { PairDialog } from './features/extension/PairDialog'
@@ -17,12 +17,14 @@ import { EngineBanner } from './features/shell/EngineBanner'
 import { Sidebar } from './features/shell/Sidebar'
 import { TopBar } from './features/shell/TopBar'
 import { useDropZone, useGlobalShortcuts } from './features/shell/useGlobalInput'
+import { UpdateBanner } from './features/update/UpdateBanner'
+import { UpdateDialogs } from './features/update/UpdateDialog'
 import { useCompactLayout, useLangSync, useThemeSync } from './hooks/useEnvironment'
 import { getT, useFmt, useT } from './i18n/useT'
 import { useData } from './state/data'
 import { useUi } from './state/ui'
 
-/** Window title doubles as the taskbar label: "Yakala — 2 indirme · %45". */
+/** Window title doubles as the taskbar label: "Yakala: 2 indirme · %45". */
 function useDocumentTitle(): void {
   const t = useT()
   const fmt = useFmt()
@@ -30,7 +32,7 @@ function useDocumentTitle(): void {
   useEffect(() => {
     document.title =
       active > 0
-        ? `Yakala — ${percent !== undefined ? t.sidebar.activeSummary(active, fmt.percent(percent)) : t.sidebar.activeCount(active)}`
+        ? `Yakala: ${percent !== undefined ? t.sidebar.activeSummary(active, fmt.percent(percent)) : t.sidebar.activeCount(active)}`
         : 'Yakala'
   }, [active, percent, t, fmt])
 }
@@ -55,6 +57,7 @@ function Shell(): ReactElement {
       <main className="@container/main relative flex min-w-0 flex-1 flex-col">
         <TopBar title={title} theme={theme} showCaptionMock={isMock} />
         <EngineBanner />
+        <UpdateBanner />
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={view}
@@ -71,7 +74,9 @@ function Shell(): ReactElement {
       <AddDialog />
       <ConfirmDialog />
       <ErrorDetailsDialog />
+      <MissingPiecesDialog />
       <PairDialog />
+      <UpdateDialogs />
       <Onboarding />
       <Toaster />
       <DropOverlay active={dragging} />

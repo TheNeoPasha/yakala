@@ -1,12 +1,14 @@
 /**
  * A download folder that cannot be created: an unplugged USB disk or a lost network drive is named
- * as such (the code stays 'permission'); any other reason keeps its own message.
+ * as such (the code stays 'permission'); any other reason keeps its own message. A file that another
+ * program has open gets the words that say so, not "something unexpected".
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { existsSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createHttpEngineWith } from '../../src/main/engine/http'
+import { fsError } from '../../src/main/engine/http/fsops'
 import { createRateLimiter } from '../../src/main/core/limiter'
 import type { HttpEngine, StartContext } from '../../src/main/contracts'
 import { nullLogger } from '../../src/main/util/logger'
@@ -46,4 +48,9 @@ describe('a download folder that cannot be created', () => {
     const task = engine.start(makeItem('http://127.0.0.1:9/klip.mp4', join(file, 'Yakala')), ctx(), recorder().cb)
     await expect(task.done).rejects.toMatchObject({ code: 'permission', message: expect.not.stringContaining('drive') })
   })
+})
+
+it('a file that another program has open', () => {
+  const e = Object.assign(new Error('EBUSY: resource busy or locked, open'), { code: 'EBUSY' })
+  expect(fsError(e, 'writing the file')).toMatchObject({ code: 'permission', message: 'Another program has the file open (writing the file)' })
 })

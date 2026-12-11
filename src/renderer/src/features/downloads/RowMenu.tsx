@@ -32,6 +32,7 @@ export function RowMenuItems({ item }: { item: DownloadItem }): ReactElement {
   const cancelable = targets.filter(can.cancel).map((i) => i.id)
   const deletable = targets.filter(can.deleteFile).map((i) => i.id)
   const all = targets.map((i) => i.id)
+  const explained = !multi && can.explain(item)
 
   return (
     <>
@@ -73,7 +74,7 @@ export function RowMenuItems({ item }: { item: DownloadItem }): ReactElement {
           {t.row.redownload}
         </MenuItem>
       ) : null}
-      {!multi && item.status === 'failed' ? (
+      {explained ? (
         <MenuItem icon={<Info />} onSelect={() => ui.showDetails(item.id)}>
           {t.row.details}
         </MenuItem>
@@ -83,7 +84,7 @@ export function RowMenuItems({ item }: { item: DownloadItem }): ReactElement {
           {n(t.row.cancel, cancelable.length)}
         </MenuItem>
       ) : null}
-      {pausable.length || resumable.length || retryable.length || cancelable.length || (!multi && (item.fileMissing || item.status === 'failed')) ? (
+      {pausable.length || resumable.length || retryable.length || cancelable.length || (!multi && item.fileMissing) || explained ? (
         <MenuSeparator />
       ) : null}
       <MenuItem icon={<ListX />} shortcut={multi ? undefined : 'Del'} onSelect={() => actions.requestRemove(all)}>

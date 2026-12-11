@@ -77,15 +77,15 @@ describe.skipIf(!chromiumExecutable())('another browser extension (Chromium E2E)
     dir = mkdtempSync(join(tmpdir(), 'yakala-other-ext-'))
 
     const executablePath = chromiumExecutable()
-    const launch = (headless: boolean): Promise<BrowserContext> =>
-      chromium.launchPersistentContext('', { executablePath, headless, args: [`--disable-extensions-except=${FIXTURE}`, `--load-extension=${FIXTURE}`] })
-    context = await launch(true)
+    const launch = (): Promise<BrowserContext> =>
+      chromium.launchPersistentContext('', { executablePath, headless: true, args: [`--disable-extensions-except=${FIXTURE}`, `--load-extension=${FIXTURE}`] })
+    context = await launch()
     let worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker', { timeout: 15_000 }).catch(() => undefined))
     if (!worker) {
-      // Some Chromium builds do not load extensions headless.
+      // A very busy computer: once more, and longer. Never with a window: somebody may be working there.
       await context.close()
-      context = await launch(false)
-      worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker', { timeout: 15_000 }))
+      context = await launch()
+      worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker', { timeout: 30_000 }))
     }
     sw = worker
   }, 90_000)

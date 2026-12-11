@@ -211,6 +211,25 @@ describe('HTTP file downloads', () => {
     expect(await listDir(dir)).toEqual([])
   })
 
+  it('canceled before the server answers again: the part of the last run goes too', async () => {
+    server.files.set('/files/silent.bin', { data: randomData(4 * MiB), ranges: false, throttle: 2 * MiB })
+    const item = makeItem(`${server.url}/files/silent.bin`, dir)
+    let downloaded = 0
+    const rec = recorder((p) => (downloaded = p.downloadedBytes))
+    const first = engine.start(item, ctx(), rec.cb)
+    await waitFor(() => downloaded > 0)
+    await first.pause()
+    expect(await listDir(dir)).toEqual(['silent.bin.part'])
+
+    let asked = false
+    server.routes.set('/files/silent.bin', () => void (asked = true))
+    const again = engine.start({ ...item, engineState: rec.lastState() }, ctx(), recorder().cb)
+    await waitFor(() => asked)
+    await again.cancel()
+    await expect(again.done).rejects.toMatchObject({ code: 'canceled' })
+    expect(await listDir(dir)).toEqual([])
+  })
+
   it('pause/cancel right after start work before the name is known', async () => {
     server.files.set('/files/early.bin', { data: randomData(MiB), throttle: MiB })
     const t1 = engine.start(makeItem(`${server.url}/files/early.bin`, dir), ctx(), recorder().cb)

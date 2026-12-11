@@ -122,8 +122,24 @@ export const nodeFetch: EngineFetch = (url, init, proxy) => {
   return undiciFetch(url, { ...init, dispatcher }) as unknown as Promise<Response>
 }
 
-function request(url: string, init: EngineRequest, opts: NetOptions): Promise<Response> {
-  return (opts.fetch ?? nodeFetch)(url, init, opts.proxy?.trim() || undefined)
+const REDIRECTS = new Set([301, 302, 303, 307, 308])
+
+/**
+ * One GET of ours. Redirects are followed here: what begins over https stays there. (A fetch, and Chromium
+ * too, follows an https link to plain http without a word; the checksum would come the same way.)
+ */
+async function request(url: string, init: Omit<EngineRequest, 'redirect'>, opts: NetOptions): Promise<Response> {
+  let at = new URL(url)
+  for (let hop = 0; ; hop++) {
+    const res = await (opts.fetch ?? nodeFetch)(at.href, { ...init, redirect: 'manual' }, opts.proxy?.trim() || undefined)
+    const to = REDIRECTS.has(res.status) ? res.headers.get('location') : null
+    if (!to) return res
+    await res.body?.cancel().catch(() => {})
+    const next = new URL(to, at)
+    if (next.protocol !== 'https:' && next.protocol !== at.protocol) throw new Error(`${at.host} led to an address without https (${next.protocol}//${next.host})`)
+    if (hop >= 10) throw new Error(`too many redirects for ${url}`)
+    at = next
+  }
 }
 
 export async function fetchText(url: string, opts: NetOptions & { timeoutMs?: number } = {}): Promise<string> {
@@ -131,7 +147,7 @@ export async function fetchText(url: string, opts: NetOptions & { timeoutMs?: nu
   const unlink = linkedSignal(opts.signal, ctrl)
   const t = setTimeout(() => ctrl.abort(new Error('timeout')), opts.timeoutMs ?? 30_000)
   try {
-    const res = await request(url, { headers: { 'User-Agent': UA }, signal: ctrl.signal, redirect: 'follow' }, opts)
+    const res = await request(url, { headers: { 'User-Agent': UA }, signal: ctrl.signal }, opts)
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`)
     return await res.text()
   } finally {
@@ -146,7 +162,7 @@ export async function resolveLatestTag(repo: string, opts: NetOptions = {}): Pro
   const unlink = linkedSignal(opts.signal, ctrl)
   const t = setTimeout(() => ctrl.abort(new Error('timeout')), 30_000)
   try {
-    const res = await request(`${repo}/releases/latest`, { redirect: 'manual', headers: { 'User-Agent': UA }, signal: ctrl.signal }, opts)
+    const res = await (opts.fetch ?? nodeFetch)(`${repo}/releases/latest`, { redirect: 'manual', headers: { 'User-Agent': UA }, signal: ctrl.signal }, opts.proxy?.trim() || undefined)
     const loc = res.headers.get('location') ?? ''
     const m = /\/releases\/tag\/([^/?#]+)/.exec(loc)
     if (!m) throw new Error(`cannot resolve the latest release of ${repo} (HTTP ${res.status})`)
@@ -185,7 +201,7 @@ export async function downloadFile(url: string, dest: string, opts: DownloadOpti
     idle = setTimeout(() => ctrl.abort(new Error('download stalled')), opts.idleTimeoutMs ?? 60_000)
   }
   try {
-    const res = await request(url, { headers: { 'User-Agent': UA }, redirect: 'follow', signal: ctrl.signal }, opts)
+    const res = await request(url, { headers: { 'User-Agent': UA }, signal: ctrl.signal }, opts)
     clearTimeout(connect)
     if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} for ${url}`)
     const total = Number(res.headers.get('content-length')) || undefined

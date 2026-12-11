@@ -32,7 +32,7 @@ API-level error codes (HTTP status → `error.code`):
 | HTTP | code | when |
 |---|---|---|
 | 400 | `bad-request` | invalid JSON / not an object / invalid UTF-8 / a field fails validation (message names the field, never echoes its value) |
-| 403 | `forbidden` | bad `Host`, foreign `Origin`, missing/invalid `X-Yakala-Client`, preflight without an allowed `Origin`, `items` or `download` with `mode: "reuse"` asked by the extension |
+| 403 | `forbidden` | bad `Host`, foreign `Origin`, missing/invalid `X-Yakala-Client`, preflight without an allowed `Origin`, `items` or `download` with `mode: "reuse"` asked by the extension, `download` with `mode: "take"` asked by anybody else |
 | 403 | `key-required` | a program without the local key asks for something that needs it: `items`, or `download` with an `outputDir` or with `mode: "reuse"`; and an AI connection (`mcp/…`) without the key on `download` or `items` (§7) |
 | 403 | `invalid-key` | an `X-Yakala-Token` that is not this app's local key, or any `X-Yakala-Token` on a request that carries an `Origin` (§7). Checked before the endpoint, so it answers every path |
 | 403 | `not-paired` | an add-on whose origin is not pinned (`moz-extension://…`) that is not paired calls anything but `ping` and `pair` (also its preflight), or shows an `X-Yakala-Pair` that is not its secret (on every endpoint). The error names this Yakala (`error.store`, §3). The extension shows it as "Yakala'ya bağlan", never as "Yakala çalışmıyor" (§2) |
@@ -136,7 +136,7 @@ Chrome. Pairing closes the door for every other add-on.
 
 The Firefox add-on is the same code (`npm run firefox:build`, `scripts/build-firefox.mjs`); only the
 generated manifest differs: `background: {scripts: ['background.js'], type: 'module'}` (an event
-page), no `key` and no `minimum_chrome_version`, `browser_specific_settings.gecko` with the fixed
+page, without Chromium's `background-<version>.js`), no `key` and no `minimum_chrome_version`, `browser_specific_settings.gecko` with the fixed
 id `yakala@yakala-project` (`FIREFOX_ADDON_ID`; never to be changed), `strict_min_version: '153.0'`
 (world MAIN 128, data collection consent 140, `Location.ancestorOrigins` 148, adoptedStyleSheets in
 content scripts 153), `data_collection_permissions: {required: ['browsingActivity',
@@ -194,6 +194,7 @@ the local network (the user's NAS, a media server); only `yakala://` links ask f
 | `formatSelector` | string ≤ 1 000, no control chars (the engine validates the selector itself) |
 | `filename` | text ≤ 400, run through `sanitizeFileName` (no path separators survive) |
 | `outputDir` | from the extension: **ignored** — a browser never decides where files are written. From a trusted local program (§7): an absolute path with a drive letter (`C:\…`, ≤ 1 000 chars, no control chars) of a folder that **exists** → else 400; network and device paths (`\\server\share`, `\\?\…`, `\\.\…`) → 400 before anything looks at them; a blank string means Yakala's own folder. From a program without the local key: 403 `key-required` |
+| `clip` | only a part of the video: `{ start, end?, chapter? }`, in seconds from the beginning of the video, 0 … 864 000, at least one second apart; without `end` to the end of the video. `chapter` is text, cut at 200 characters (for the file name and the list). Anything else → 400, and so does `clip` together with `kind: "file"`: the whole video is not what was asked for. Other fields are dropped (`whole`, which says that a person was told about a large download, is only the window's). The extension sends none |
 | `source` | **forced**: `"api"` for a program with the local key (§7), else `"extension"` (also for a program without the key) |
 
 ### Privacy
@@ -250,8 +251,10 @@ cannot be saved, both stay, so the add-on (which still works) is not taken for a
   "nonce": "…",                                               // optional, 32-128 hex characters (§7)
   "store": true }                                             // optional (a boolean): which Yakala is this? (below)
 // response
-{ "ok": true, "app": "yakala", "version": "1.0.0", "apiVersion": "v1",
+{ "ok": true, "app": "yakala", "version": "1.0.6", "apiVersion": "v1",
   "language": "tr", "defaultQuality": "best",
+  "extension": "1.2.0",                                       // the extension in this app's install folder (since 1.0.6; §4)
+  "features": ["clip"],                                       // only for programs: what this app understands (below)
   "paired": true,                                             // only for a paired add-on (Firefox)
   "store": "…",                                               // only for an add-on that may pair and asked for it
   "proof": "…" }                                              // only when a nonce was sent: for this port and that nonce (§7)
@@ -266,6 +269,11 @@ Used for discovery and the popup's "Bağlı" pill. `language` drives the extensi
 every other endpoint but `pair` waits until the app has loaded its saved download list
 (`deps.ready`), so that a program that has just started Yakala is not told "not found" for a known
 id, or given a second copy of a finished download.
+
+`features` is for programs, which may be older or newer than the app they find. `"clip"`: the app
+understands `request.clip` (§2). An app before 1.0.6 sends no `features`. It would ignore `clip` and
+download the whole video, so a program asks for a part only when `"clip"` is there. The extension
+gets no `features`.
 
 `store` is the id a paired add-on knows this user's Yakala by: HMAC-SHA256 of the text
 `yakala-pairing-store`, keyed with the local key (§7), in base64url, the first 22 characters
@@ -329,7 +337,7 @@ loaded it (hot-link protected CDNs refuse the same URL without them).
 
 ```jsonc
 // request
-{ "request": DownloadRequest, "mode": "quick" | "ask" | "reuse", "candidates"?: MediaCandidate[] }
+{ "request": DownloadRequest, "mode": "quick" | "ask" | "reuse" | "take", "candidates"?: MediaCandidate[] }
 // response — queued
 { "ok": true, "action": "queued",
   "items": [ { "id": "…", "title": "…", "status": "queued", "duplicate": false } ] }
@@ -337,12 +345,17 @@ loaded it (hot-link protected CDNs refuse the same URL without them).
 { "ok": true, "action": "opened" }
 // response — mode "reuse", nothing downloaded already
 { "ok": true, "action": "none" }
+// response — mode "take": Yakala has the file's first bytes, or it does not and nothing of it is left
+{ "ok": true, "action": "taken",
+  "items": [ { "id": "…", "title": "…", "status": "…", "duplicate": false } ] }
+{ "ok": true, "action": "refused", "reason": "<ErrorCode>" }
 ```
 
 * `request.source` is forced to `"extension"`, and so is a program's without the local key: whatever it calls itself, it can do no more than the extension, and what it queues counts as the extension's. The extension's `outputDir` is ignored; a program without the key that sends one gets 403 `key-required` instead, so that it learns its file would not land where it asked (§7). (A program with the key gets `"api"` and may choose an existing folder, see §7. It sends no `pageUrl`: one it sends is dropped, because for its download the manager keeps the link it asked for there. A Referer goes in `headers`.)
 * `mode` defaults to `"quick"`.
 * `mode: "reuse"` is for a trusted program (§7; the extension → 403 `forbidden`, a program without the key → 403 `key-required`). It answers only a finished download of the request (*Already downloaded*, §7), in the `queued` shape with `duplicate: true`, else `action: "none"`. Nothing is queued and no dialog opens, whatever `defaultQuality` says. A folder that a download would be refused for (missing, may not be looked at, a folder Windows starts things from) is answered `action: "none"` as well, never with that 400: nothing can have finished there, and a question that changes nothing must not tell which folders exist.
-* **Opens the dialog** (`emitIntent({type:'add', request: ProbeRequest, autoProbe: true, source})` with `source: 'extension'`, or `'app'` for a program with the key: the person confirms it in the window, §7; answer `action: "opened"`) when `mode === "ask"`, **or** when the request has neither `qualityId` nor `formatSelector`, is not `kind: "file"`, and `settings.defaultQuality === "ask"`. The ProbeRequest is built from the download request: `url`, `pageUrl`, `titleHint ← title`, `headers`, `cookies`, `noPlaylist`, the optional top-level `candidates`, and `force: "file"` for file requests. (A direct file has no quality to choose, so "always ask" does not apply to it.)
+* `mode: "take"` offers a download that the browser is running (§6). Only for the extension (anybody else: 403 `forbidden`) and only for `kind: "file"` (else 400). Yakala asks the link itself, at once, also when all places of its queue are taken, and answers within about 8 s: `taken` once it has the first bytes of a file of `expectedSize` and its list is saved, else `refused` with the reason, and then nothing of it is left. The same link offered again while that is decided, or while its download brings bytes, gets `taken` with `duplicate: true`; when its download waits or is paused the answer is `refused`, because it may never get the file. `request.finalUrl` is the address the browser ended on: it is asked first, its query is never saved, and it counts only from the extension and for files.
+* **Opens the dialog** (`emitIntent({type:'add', request: ProbeRequest, autoProbe: true, source})` with `source: 'extension'`, or `'app'` for a program with the key: the person confirms it in the window, §7; answer `action: "opened"`) when `mode === "ask"`, **or** when the request has neither `qualityId` nor `formatSelector`, is not `kind: "file"`, and `settings.defaultQuality === "ask"`. The ProbeRequest is built from the download request: `url`, `pageUrl`, `titleHint ← title`, `headers`, `cookies`, `noPlaylist`, the optional top-level `candidates`, and `force: "file"` for file requests. (A direct file has no quality to choose, so "always ask" does not apply to it.) `clip` is not handed on: the person chooses in the window.
 * Otherwise `manager.add([request])` → `action: "queued"`. `duplicate: true` marks an item that already existed (the manager's duplicate guard returned it), so the UI can say "Zaten Yakala'da". For a program with the key that guard answers only with a download of a program with the key (§7).
 
 What the extension sends for a click on a quality row: `url` (= `info.url`), `kind: "media"`,
@@ -379,7 +392,10 @@ guess.
 `recent` (≤ 5, for the popup's "İndirmeler" strip): running/probing/merging/processing first,
 then queued, paused, then items finished in the last 30 minutes. Each:
 `{ id, title, status, kind, site?, qualityLabel?, thumbnail?, percent?, speed?, eta?,
-downloadedBytes, totalBytes?, errorCode? }` — no request, no paths, no cookies.
+downloadedBytes, totalBytes?, missingPieces?, errorCode? }` — no request, no paths, no cookies.
+`missingPieces` is there only for a finished download whose site did not have so many of its pieces: the
+popup says "Tamamlandı, 2 parçası eksik" then. An app before 1.0.6 never sends it, and an extension
+before 1.2.0 does not look at it.
 
 ## 4. Discovery, retries and launching the app (extension side, `extension/lib/api.js`)
 
@@ -436,6 +452,18 @@ downloadedBytes, totalBytes?, errorCode? }` — no request, no paths, no cookies
   so a Yakala the developer runs on the same machine never sees the test extension. The opt-in
   `YAKALA_REAL_APP=1` suites do use 47821 (their own build in `.r/bridge`); they refuse to start
   while another Yakala answers anywhere in 47821…47830 (quit it from the tray first).
+* **Moving to a new version** (`lib/self-update.js`, Chromium browsers only). They read an unpacked
+  extension from its folder only when they load it, so after an update of Yakala the old files go on
+  running. The answer to every ping says which version the app ships (`extension`, §3). When that is
+  newer than the one that runs, the extension calls `chrome.runtime.reload()`: at most once per version
+  (`storage.local.reloadedFor`), and only when the manifest in its own folder says exactly that
+  version, everything the browser needs to load it is there and readable, the browser is new enough,
+  and nobody has used the extension for two minutes. By itself it asks at most every 15 minutes
+  (`storage.session.lastLook`): when its background starts, and by a timer while that never sleeps. The
+  browser's next start loads the new files in any case, the background too, because its file has a new
+  name with every version (`background-<version>.js`, §6). When the extension cannot help itself, the
+  popup says what to do. All conditions: docs/specs/app-update.md. Firefox updates the signed add-on
+  itself (`update_url`).
 * While a request is in flight the service worker calls a trivial extension API every 20 s so
   Chrome does not suspend it during a long yt-dlp probe.
 * App not running → the UI offers **"Yakala'yı başlat"**: the active tab is pointed at
@@ -475,7 +503,8 @@ Resolved per hovered `<video>` by `extension/content/sites.js`:
 * **Install warnings** (checked in Playwright's Chromium and in Edge 156): "Read and change all your
   data on all websites" and "Read your browsing history" (`webNavigation`). "Manage your downloads"
   appears only if the user turns the hand-off on.
-* **Service worker** (`background.js`, ES module): `lib/api.js` (client), `lib/sniff.js`
+* **Service worker** (`background.js`, an ES module; Chromium starts it through `background-<version>.js`, a new file name
+  with every version: app-update.md says why): `lib/api.js` (client), `lib/sniff.js`
   (webRequest → candidates, HLS/DASH manifest inspection: best resolution, variants, duration,
   live, DRM key systems; variant playlists are hidden behind their master), `lib/context.js`
   (requests + cookies), `lib/menus.js`, `lib/handoff.js`. Badge = sniffed streams of the page
@@ -496,10 +525,13 @@ Resolved per hovered `<video>` by `extension/content/sites.js`:
   Content scripts can only act on their own tab; the popup names `tabId` explicitly.
 * **Settings** (`chrome.storage.local`): `showButton` (default true), `disabledSites` (hostnames),
   `handoff` (default false), `appLang` (mirrors the app), `apiPortsOverride` (dev only),
-  `instanceId` (the random id of this browser install), and in Firefox `pairSecret` (the pairing
-  secret), `pairStore` (the id of the Yakala that gave it, §3) and `pairLost` (a pairing the app
-  refused since: "Yeniden bağlan"). `storage.session`
-  keeps `pairState` (a request still waiting survives a restart of the event page).
+  `instanceId` (the random id of this browser install), `buttonSpots` (where the person dropped the
+  in-page button, per site), `reloadedFor` (the version the extension has reloaded itself for, §4), and
+  in Firefox `pairSecret` (the pairing secret), `pairStore` (the id of the Yakala that gave it, §3)
+  and `pairLost` (a pairing the app refused since: "Yeniden bağlan"). `storage.session`
+  keeps `pairState` (a request still waiting survives a restart of the event page), and for the move
+  to a new version `lastLook`, `lastUse` and `updateHint` (what the popup says when the extension
+  cannot reload itself).
 * **Browser differences** (same files, detected at run time): `webRequest` gets `extraHeaders` only
   where `OnSendHeadersOptions` lists it (Firefox throws on it and shows Referer/Origin anyway);
   cookies come from the tab's own store (`tab.cookieStoreId`: Firefox containers), in Firefox also
@@ -516,10 +548,15 @@ Resolved per hovered `<video>` by `extension/content/sites.js`:
   part on its own). The setting only counts while all of it is granted, and the background checks
   that before every hand-off (`HANDOFF_PERMISSIONS` in `lib/handoff.js`): `permissions.onAdded` turns
   it on once all of it is granted (also when the popup closed during the browser's prompt),
-  `permissions.onRemoved` turns it off when either part goes; turning it off gives both back. Then: `downloads.onCreated` → only http(s), not incognito, not started by
-  an extension, size ≥ 2 MB and a common archive/installer/video/audio type → pause → if the app
-  answers, send `{kind:'file', qualityId:'file', title, expectedSize, pageUrl/Referer, cookies}`
-  and cancel + erase the browser download; otherwise resume it. The user never loses a download.
+  `permissions.onRemoved` turns it off when either part goes; turning it off gives both back.
+  Then every http(s) download of at least 2 MB and a common archive, installer, video or audio type is
+  offered to Yakala (`mode: "take"`, §3), never a private window's and never one an extension started.
+  The browser's own download is never paused, and it is canceled and erased only after Yakala answered
+  `taken`; on anything else nothing happens to it. Chromium: `downloads.onDeterminingFilename`, where
+  `suggest()` is called at the end and only for a download that still goes on (for one that is over the
+  browser would list an error on the extension's card); the browser stops waiting by itself after 15 s.
+  Firefox has that event in name only: `downloads.onCreated`, then the download is looked up until its
+  size is known. Every order of events: docs/specs/browser-bridge.md §2.8.
 
 ## 7. Local programs: the MCP bridge for AI apps (`mcp/yakala-mcp.mjs`)
 
@@ -580,6 +617,8 @@ What a trusted program gets:
     `pageUrl` of its own, §3). Never a playlist's page for its videos.
   * The same `qualityId` (not compared for a link that is a file itself). Without a `qualityId`
     nothing is reused.
+  * The same part of the video (`clip.start` and `clip.end` as they were asked for; the chapter's
+    name does not count), or all of it on both sides.
   * The same folder, compared where Windows really finds it on both sides: slashes, `.`, `..`,
     case, and links, junctions, substituted and mapped drives resolved (as written when that
     fails). A folder named in a request is stored resolved, a download without one in Yakala's own
@@ -591,8 +630,8 @@ What a trusted program gets:
   A mark that the file was gone (`fileMissing`: Yakala started before its drive was connected) is
   refreshed then, for that download only, so `items` does not report the file as missing.
   A download that is still in progress or paused is found by the manager's own guard when the
-  program asks the same way again (the same link as asked, quality, selector, subtitles, file name
-  and folder as written), and only among downloads of programs with the key (not `preKey`): a
+  program asks the same way again (the same link as asked, quality, selector, subtitles, file name,
+  part and folder as written), and only among downloads of programs with the key (not `preKey`): a
   download of the user's, or one a caller without the key queued (paused, with a title of its
   choice), is never the answer, and the program gets a download of its own. "Tekrar indir" in
   Yakala's window asks a program's download again the way the program asked it, so that guard
@@ -617,6 +656,11 @@ What a trusted program gets:
     window and the extension, with the Mark of the Web. ("Tekrar indir" in the window keeps a
     program's download the program's only while its file is a media file: a document a program saved
     with 1.0.3 is queued again as the person's own.)
+
+  A third limit is about size. Where a site serves a video only as a whole, all of it has to be
+  downloaded for a part. For a program that is done up to 300 MiB, or 20 minutes when no size is known
+  (`WHOLE_LIMITS`, docs/specs/engine-media.md §2c). A larger one fails with `no-parts`. In the window a
+  person is told the size beforehand and decides; behind a program nobody was asked.
 * **What an AI connection sees.** `status` (its `recent` list) and `items` cover only the
   downloads of programs with the key (`source: "api"` and not `preKey`: the AI apps', which "Tekrar
   indir" in Yakala's window keeps). The user's downloads, everything a caller without the key
@@ -637,12 +681,17 @@ What a trusted program gets:
                                // for an AI connection also the ones it may not see (above)
 ```
 
-  Each item: `{ id, title, status, kind, outputDir, downloadedBytes, filePath?, fileMissing?, site?,
-  duration?, qualityLabel?, qualityDetail?, percent?, speed?, eta?, totalBytes?, error?: { code,
-  message } }`. `filePath` is present **only when `status` is `"completed"`** (before that the path
-  is not final and the file is not whole). No request, no URLs, no headers, no cookies, no error
-  `detail`. Asked with the extension's `Origin` or client name → **403** `forbidden`; asked by a
-  program without the local key → **403** `key-required`.
+  Each item: `{ id, title, status, kind, outputDir, downloadedBytes, filePath?, fileMissing?,
+  missingPieces?, site?, duration?, clip?: { start, end? }, qualityLabel?, qualityDetail?, percent?,
+  speed?, eta?, totalBytes?, error?: { code, message } }`. `filePath` is present **only when `status` is
+  `"completed"`** (before that the path is not final and the file is not whole). `missingPieces`, also
+  only then: the site did not have so many pieces of the video, and the file was finished without them
+  (it is there only when some are missing, and no version before 1.0.6 has it). With `clip` only that
+  part of the video was asked for, and `duration` is the part's length; `end` is missing only while the
+  length of the video is not known. `missingPieces` are counted in the whole video that the part was cut
+  out of. No request, no URLs, no headers, no cookies, no error `detail`. Asked with the extension's
+  `Origin` or client name → **403** `forbidden`; asked by a program without the local key → **403**
+  `key-required`.
 
 The bridge itself is plain JavaScript without dependencies and speaks MCP over stdio (JSON-RPC 2.0,
 one message per line; tools only). The installed app runs it with its own executable as Node:
@@ -650,9 +699,18 @@ one message per line; tools only). The installed app runs it with its own execut
 
 | Tool | What it does | API calls |
 |---|---|---|
-| `download {url, quality?, folder?, wait_seconds?}` | one video (`quality`: `compatible` = `compat-best` (default; `edit`, `kurgu`, `uyumlu` and `compat` mean the same), `best`, `audio`, `m4a` = `audio-m4a`, `mp3` = `audio-mp3`, `4k` = `h2160`, a height like `1080p` = `h1080`, or an id from `info`; other words are refused, never sent as "best"). A finished download of it (same link, quality and folder, file unchanged) is answered at once; otherwise the page is read first and a playlist or channel is refused with how to go on (`info`, then one call per video), then it is queued (`noPlaylist: true`, `mode: "quick"`). Waits up to `wait_seconds` (default 45, max 55) and returns the file path, or the id to follow | `items` once (may I learn file paths? asked before anything is queued), `download` with `mode: "reuse"`, `probe`, `download`, then `items` once a second |
+| `download {url, quality?, folder?, start?, end?, wait_seconds?}` | one video (`quality`: `compatible` = `compat-best` (default; `edit`, `kurgu`, `uyumlu` and `compat` mean the same), `best`, `audio`, `m4a` = `audio-m4a`, `mp3` = `audio-mp3`, `4k` = `h2160`, a height like `1080p` = `h1080`, or an id from `info`; other words are refused, never sent as "best"). `start` and `end` ask for only that part: `"1:20"`, `"1:02:03"` or seconds, either one alone is enough, and `"1.20"` is refused with a hint because it can be read in two ways. An app without `"clip"` in `features` is not asked for a part (it would download everything). A part that is exactly a chapter gets the chapter's name. A finished download of it (same link, quality, part and folder, file unchanged) is answered at once; otherwise the page is read first and a playlist or channel is refused with how to go on (`info`, then one call per video), then it is queued (`noPlaylist: true`, `mode: "quick"`). Waits up to `wait_seconds` (default 45, max 55) and returns the file path, or the id to follow | `items` once (may I learn file paths? asked before anything is queued), `download` with `mode: "reuse"`, `probe`, `download`, then `items` once a second |
 | `status {ids?, wait_seconds?}` | state and file path of the given downloads (up to 500, 50 per `items` request); without ids, of the ones `status` lists as recent. Never starts the app | `status`, `items` |
-| `info {url}` | title, length and qualities without downloading; for a playlist or channel its first 30 videos with their links | `probe` |
+| `info {url}` | title, length, chapters (at most 100, with the `start` and `end` that `download` takes) and qualities without downloading; for a playlist or channel its first 30 videos with their links | `probe` |
+
+For a part the answers of `download` and `status` have `part` (`"1:20-1:50"`, or `"1:20-end"`), and
+`duration_seconds` is the part's.
+
+A finished download whose site did not have all of the video has `missing_pieces` there (how many; not
+once its file is gone), and the answer's `note` says what that means: picture or sound may jump at those
+places, the AI app should tell the user, another `quality` may be whole, and the same one again gives
+this same file (`mode: "reuse"` finds it). When one of them is a part, the note says a sentence more: the
+pieces are counted in the whole video, so some or all of them may lie outside of that part.
 
 It finds the app like the extension does (ping 47821…47830, without the key), but every ping
 carries a random `nonce`: the Yakala whose `proof` for the port it was asked on matches one of this
@@ -666,13 +724,22 @@ only while this user has no key file: one from before the key (1.0.3) wants none
 connection but answers late is asked again, more patiently: a busy Yakala is not a closed one, and
 `status` says it is busy instead of starting another. When nothing of this user's answers,
 `download` and `info` start Yakala through `explorer.exe` (so the app is not a child of the AI app's
-process tree; calls that come meanwhile share that one start) and wait up to 30 s. An
-`invalid-key` answer means that nothing was done and that the app's key changed after it proved
-it: the bridge looks again and asks once more. Every tool call answers within 55 s (`CALL_MS`;
+process tree; calls that come meanwhile share that one start) and wait up to 30 s. Explorer gets the
+program's real path, always in quotes (a bare comma is its own syntax), and only when the file is there
+at that very moment: for a path that leads nowhere it opens the Documents folder. While Yakala updates
+itself nothing is started, and the answer is that it is being updated and to try again in a minute. The
+bridge knows that from `pending` in `update.json` of Yakala's data folder, which Yakala writes right
+before it closes for the installer; a note older than ten minutes, or from the future, is not believed.
+A bridge that finds no program (its own `Yakala.exe` is gone, or it runs in another program and there is
+no `%LOCALAPPDATA%\Programs\yakala\Yakala.exe`) starts nothing: it answers that Yakala is not
+installed and where the user gets it (`HOME_URL`). An `invalid-key` answer means that nothing was done
+and that the app's key changed after it proved it: the bridge looks again and asks once more. Every tool
+call answers within 55 s (`CALL_MS`;
 queueing and the first look at what was queued may run 3 s past it). A page that is still being
 read then is answered with a request to call again: the app goes on reading it and keeps the
 result for the next call. The bridge never prints the key. `YAKALA_API_PORT` pins one port and
-`YAKALA_MCP_AUTOSTART=0` disables starting (tests). Tests: `tests/mcp/yakala-mcp.test.ts`, the
+`YAKALA_MCP_AUTOSTART=0` disables starting (tests). Tests: `tests/mcp/yakala-mcp.test.ts`,
+`tests/mcp/clip.test.ts` and `tests/api/clip.test.ts` (parts of a video), the
 `trusted local programs` block of `tests/api/api-server.test.ts`, and
 `tests/api/other-extensions.e2e.test.ts`: a second extension in a real Chromium that removes or
 forges its `Origin`, the request 1.0.3 trusted.
@@ -685,6 +752,18 @@ extension's "İndir", "Sürdür", "Ayarlar › Motor") follow the window's langu
 answer carries (`language`): the English words for `en`, the Turkish ones otherwise. `info` marks
 the H.264 + AAC qualities with `compatible` and, for clients and prompts that know it, the older
 `edit_friendly`.
+
+### The bundle (`Yakala.mcpb`)
+
+AI apps that install MCP Bundles (a zip with a `manifest.json`, made by `scripts/make-mcpb.mjs`) can
+have the bridge as one file. The AI app starts `server/index.mjs` (`mcpb/server/index.mjs`) with its own
+Node. That imports, into the same process, the bridge of the installed app
+(`%LOCALAPPDATA%\Programs\yakala\resources\mcp\yakala-mcp.mjs`) when it loads and exports
+`serveStdio` (1.0.6 and later), and otherwise the copy in the bundle: also when that file is away, cut
+short or damaged, as it is for a moment while Yakala updates itself. So the app and the bridge that talks
+to it come from the same install, the local key is found the same way, and updating Yakala updates the
+tools. On a computer without Yakala the tools are listed and say that it is not installed. A person who
+pressed "Bağla" in Yakala does not need the bundle; with both, the same three tools appear twice.
 
 ### Setting the bridge up in AI apps (Settings › Bağlantılar › Yapay zekâ bağlantısı)
 

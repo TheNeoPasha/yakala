@@ -12,12 +12,12 @@ import { paletteFor } from '../../components/Thumbnail'
 
 export function UrlPill({ url }: { url: string }): ReactElement {
   const host = hostOf(url)
-  const [a, b] = paletteFor(host)
+  const [a] = paletteFor(host)
   return (
     <div className="flex min-w-0 items-center gap-2 rounded-full border border-line bg-sunken py-1 pl-1 pr-3">
       <span
         className="grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold text-white"
-        style={{ background: `linear-gradient(135deg, ${a}, ${b})` }}
+        style={{ background: a }}
       >
         {initialOf(host)}
       </span>

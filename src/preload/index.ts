@@ -41,6 +41,13 @@ const api: YakalaAPI = {
   getEngineStatus: () => ipcRenderer.invoke(inv.getEngineStatus),
   updateEngine: () => ipcRenderer.invoke(inv.updateEngine),
 
+  getAppUpdate: () => ipcRenderer.invoke(inv.getAppUpdate),
+  checkAppUpdate: () => ipcRenderer.invoke(inv.checkAppUpdate),
+  startAppUpdate: (when) => ipcRenderer.invoke(inv.startAppUpdate, when),
+  stopAppUpdate: () => ipcRenderer.invoke(inv.stopAppUpdate),
+  hideAppUpdate: (what) => ipcRenderer.invoke(inv.hideAppUpdate, what),
+  restartOutside: () => ipcRenderer.invoke(inv.restartOutside),
+
   getAppInfo: () => ipcRenderer.invoke(inv.getAppInfo),
   getExtensionStatus: () => ipcRenderer.invoke(inv.getExtensionStatus),
   openExtensionsPage: (browserId) => ipcRenderer.invoke(inv.openExtensionsPage, browserId),
@@ -60,6 +67,7 @@ const api: YakalaAPI = {
   onStats: (cb) => subscribe(ev.stats, cb),
   onSettings: (cb) => subscribe(ev.settings, cb),
   onEngineStatus: (cb) => subscribe(ev.engineStatus, cb),
+  onAppUpdate: (cb) => subscribe(ev.appUpdate, cb),
   onExtensionStatus: (cb) => subscribe(ev.extensionStatus, cb),
   onPairRequest: (cb) => subscribe(ev.pairRequest, cb),
   onClipboard: (cb) => subscribe(ev.clipboard, cb),

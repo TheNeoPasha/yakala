@@ -74,6 +74,10 @@ const MIME_EXT: Record<string, string> = {
 /** Server-side script extensions that say nothing about the payload ("download.php"). */
 const SCRIPT_EXT = new Set(['php', 'asp', 'aspx', 'jsp', 'cgi', 'pl', 'do', 'action', 'ashx', 'axd'])
 
+/** Types of files that are never text: video, audio, pictures, archives, programs, disk images. */
+export const BINARY_EXT =
+  /^(?:mp4|m4v|m4a|mkv|webm|mov|avi|wmv|flv|ts|mp3|aac|ogg|opus|wav|flac|zip|rar|7z|gz|tgz|xz|bz2|tar|exe|msi|iso|dmg|apk|pdf|jpg|jpeg|png|gif|webp|bin|img)$/
+
 const HLS_TYPES = new Set(['application/vnd.apple.mpegurl', 'application/x-mpegurl', 'audio/mpegurl', 'audio/x-mpegurl'])
 const DASH_TYPES = new Set(['application/dash+xml'])
 const HTML_TYPES = new Set(['text/html', 'application/xhtml+xml'])
@@ -103,7 +107,8 @@ export function isHtmlMime(mime: string): boolean {
   return HTML_TYPES.has(mime)
 }
 
-function pathExt(url: string): string {
+/** Extension of the last part of a link's path, lower case ('' without one). */
+export function pathExt(url: string): string {
   try {
     const last = new URL(url).pathname.split('/').pop() ?? ''
     const dot = last.lastIndexOf('.')

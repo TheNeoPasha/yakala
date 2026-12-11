@@ -12,7 +12,7 @@ const base =
   'active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45'
 
 const variants: Record<ButtonVariant, string> = {
-  primary: 'text-white bg-brand-gradient shadow-brand hover:brightness-110 active:brightness-95',
+  primary: 'text-white bg-brand shadow-brand hover:brightness-110 active:brightness-95',
   secondary:
     'bg-raised text-fg border border-line hover:bg-[color-mix(in_oklab,var(--yk-raised),var(--yk-fg)_5%)] light:bg-card light:border-line-strong light:shadow-card light:hover:bg-raised',
   ghost: 'text-muted hover:text-fg hover:bg-raised',

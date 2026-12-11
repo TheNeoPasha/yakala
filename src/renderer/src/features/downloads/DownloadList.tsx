@@ -328,7 +328,8 @@ export function DownloadList({ ids, queryKey }: { ids: string[]; queryKey: strin
         {ctxItem ? (
           <MenuContent align="start" side="bottom" sideOffset={2} onCloseAutoFocus={(e) => {
             e.preventDefault()
-            viewportRef.current?.focus({ preventScroll: true })
+            // Not when its entry opened a dialog: that has the keys by now.
+            if (document.activeElement === document.body) viewportRef.current?.focus({ preventScroll: true })
           }}>
             <RowMenuItems item={ctxItem} />
           </MenuContent>

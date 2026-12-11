@@ -70,10 +70,10 @@ export class FakeTask implements DownloadTask {
     })
   }
 
-  complete(filePath = join(this.item.outputDir, `${this.item.id}.mp4`), size = 1000): void {
+  complete(filePath = join(this.item.outputDir, `${this.item.id}.mp4`), size = 1000, missingPieces?: number): void {
     if (this.settled) return
     this.settled = true
-    this.resolveDone({ filePath, size })
+    this.resolveDone({ filePath, size, ...(missingPieces === undefined ? {} : { missingPieces }) })
   }
 
   fail(code: ErrorCode, message: string = code): void {
@@ -104,6 +104,8 @@ export class FakeEngine implements Engine {
   tasks: FakeTask[] = []
   probeCalls: ProbeRequest[] = []
   discarded: DownloadItem[] = []
+  /** What was in the list each time. */
+  besides: string[][] = []
   probeImpl: (req: ProbeRequest) => Promise<ProbeResult> = async () => ({
     type: 'error',
     error: { code: 'unsupported', message: 'nothing here' }
@@ -136,8 +138,9 @@ export class FakeEngine implements Engine {
     this.tasks.push(t)
     return t
   }
-  async discard(item: DownloadItem): Promise<void> {
+  async discard(item: DownloadItem, others?: () => readonly DownloadItem[]): Promise<void> {
     this.discarded.push(item)
+    this.besides.push(others?.().map((i) => i.id) ?? [])
   }
   async dispose(): Promise<void> {}
 

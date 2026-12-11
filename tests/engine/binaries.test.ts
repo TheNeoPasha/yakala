@@ -3,7 +3,7 @@
  * against a local server, and real init() runs (bundled copy, cached versions, JS-runtime fallback
  * to the Electron binary run as Node).
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createHash, randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
@@ -16,6 +16,7 @@ import { findOnPath, getEnv, setEnv } from '../../src/main/engine/binaries/locat
 import { cachedVersion, loadState, rememberVersion, saveState } from '../../src/main/engine/binaries/state'
 import { compareVersions, parseDenoVersion, parseFfmpegVersion, parseNodeVersion, parseUpdateOutput, parseYtDlpVersion } from '../../src/main/engine/binaries/versions'
 import { DEFAULT_SETTINGS } from '../../src/shared/constants'
+import { powerShell7Modules } from '../helpers/powershell7'
 import { testLog } from './helpers/engine'
 import { BUNDLED_BIN, bundledYtDlp, haveBinaries, ROOT } from './helpers/media'
 
@@ -224,6 +225,7 @@ real('createBinaries (real binaries)', () => {
     const args = b.commonArgs()
     expect(args.jsRuntimeArgs).toEqual(['--js-runtimes', `deno:${join(BUNDLED_BIN, 'deno.exe')}`])
     expect(args.ffmpegDir).toBe(BUNDLED_BIN)
+    expect(args.plugins).toBe(join(BUNDLED_BIN, '..', 'plugins'))
     const env = b.processEnv()
     expect(getEnv(env, 'PATH')?.startsWith(BUNDLED_BIN)).toBe(true)
     expect(getEnv(env, 'TMP')).toBe(join(user, 'tmp', 'rt'))
@@ -319,6 +321,8 @@ real('createBinaries (real binaries)', () => {
 
   it('stops yt-dlp processes this profile left over from a crashed session, and only those', async () => {
     const user = fresh('user6')
+    // As if Yakala had been started from PowerShell 7, whose module folders Windows PowerShell cannot use.
+    vi.stubEnv('PSModulePath', powerShell7Modules(join(fresh('user6-ps7'), 'Modules')))
     const first = createBinaries({ userDataDir: user, bundledBinDir: BUNDLED_BIN, tempDir: join(user, 'tmp'), log: testLog, allowDownload: false })
     await first.init()
     // a server that accepts and never answers: the orphans hang in extraction
@@ -351,6 +355,7 @@ real('createBinaries (real binaries)', () => {
       expect(alive(ours.pid)).toBe(false)
       expect(alive(other.pid)).toBe(true)
     } finally {
+      vi.unstubAllEnvs()
       ours.kill()
       other.kill()
       sockets.forEach((s) => s.destroy())
@@ -460,6 +465,35 @@ real('yt-dlp updater (local releases)', () => {
     // The next start picks the newest build that runs: the installed one over the (older) bundled one.
     const next = make(user, bundled)
     expect((await next.init()).components.find((c) => c.name === 'yt-dlp')).toMatchObject({ version, source: 'downloaded', path: exe })
+  }, 180_000)
+
+  it('a release that does not take Yakala’s plugin is not installed, one that takes it is', async () => {
+    const bundled = join(oldBundle('upd-plugin'), 'bin')
+    linkBundledYtDlp(bundled)
+    writeFileSync(join(bundled, 'manifest.json'), JSON.stringify({ 'yt-dlp': { version: '2020.01.01', dir: 'yt-dlp' } }))
+    const plugin = join(bundled, '..', 'plugins', 'yakala', 'yt_dlp_plugins', 'postprocessor', 'yakala.py')
+    mkdirSync(dirname(plugin), { recursive: true })
+    const good = readFileSync(join(BUNDLED_BIN, '..', 'plugins', 'yakala', 'yt_dlp_plugins', 'postprocessor', 'yakala.py'), 'utf8')
+    const user = fresh('upd-plugin-user')
+    const b = make(user, bundled)
+    // Without the file yt-dlp would not know the name that it is given.
+    expect(b.commonArgs().plugins).toBeUndefined()
+    vi.stubEnv('YTDLP_NO_PLUGINS', '1')
+    try {
+      // As after a change in yt-dlp.
+      writeFileSync(plugin, good.replace('from yt_dlp.utils import DownloadCancelled', 'from yt_dlp.utils import DownloadCancelledV2'))
+      expect(b.commonArgs().plugins).toBe(join(bundled, '..', 'plugins'))
+      await b.init()
+      const s = await b.update({ ...DEFAULT_SETTINGS })
+      expect(s.error?.message).toMatch(/does not take Yakala's plugin/)
+      expect(s.components.find((c) => c.name === 'yt-dlp')).toMatchObject({ version: '2020.01.01', source: 'bundled' })
+      expect(readdirSync(join(user, 'bin')).filter((n) => n !== 'state.json')).toEqual([])
+
+      writeFileSync(plugin, good)
+      expect((await b.update({ ...DEFAULT_SETTINGS })).components.find((c) => c.name === 'yt-dlp')).toMatchObject({ ok: true, version, source: 'downloaded' })
+    } finally {
+      vi.unstubAllEnvs()
+    }
   }, 180_000)
 
   it('builds that do not start are passed over and removed when nothing uses them; the one-file copy of earlier versions goes too', async () => {

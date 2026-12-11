@@ -1,0 +1,25 @@
+name: Suggest an idea
+description: Something you would like Yakala to have or to change.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do?
+      description: Tell us the need rather than the feature. That way we may find a simpler solution.
+      placeholder: For example, every week I pick the new videos of a playlist one by one.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help you?
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you send it
+      options:
+        - label: My idea is not about breaking DRM or a site's protection.
+          required: true
+        - label: I did not include personal data.
+          required: true

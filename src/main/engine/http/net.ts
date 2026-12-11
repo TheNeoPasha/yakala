@@ -3,13 +3,13 @@
  * redirect following (cookies re-matched per hop), response header helpers and error
  * classification.
  */
+import { Readable } from 'node:stream'
 import { Agent, ProxyAgent, request, type Dispatcher } from 'undici'
 import type { CookieRecord, ErrorCode } from '../../../shared/types'
 import { EngineError } from '../../contracts'
-import { cookieHeaderFor } from './headers'
+import { cookieHeaderFor, headersFor } from './headers'
 import { repairLatin1 } from './filename'
 
-export type ResponseBody = Dispatcher.ResponseData['body']
 export type ResponseHeaders = Dispatcher.ResponseData['headers']
 
 const AGENT_OPTIONS = {
@@ -70,9 +70,14 @@ export interface GetOptions {
 export interface GetResult {
   statusCode: number
   headers: ResponseHeaders
-  body: ResponseBody
+  body: Readable
   /** URL after redirects. */
   url: string
+  /**
+   * The base headers as they were sent to `url`: what was meant for the first host only is gone after a
+   * redirect to another one. Requests that go to `url` directly later must use these, never the originals.
+   */
+  sent: Record<string, string>
 }
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
@@ -89,7 +94,7 @@ const swallow = (): void => {}
  * Discards a response body without throwing. Undici turns destroy() of an unfinished body
  * into an 'error' event (RequestAbortedError) — without a listener that would crash the process.
  */
-export function discardBody(body: ResponseBody): void {
+export function discardBody(body: Readable): void {
   try {
     body.on('error', swallow)
     if (!body.destroyed) body.destroy()
@@ -98,17 +103,54 @@ export function discardBody(body: ResponseBody): void {
   }
 }
 
-/** GET that follows up to `maxRedirects` redirects itself, so cookies and auth can be re-scoped per hop. */
+/**
+ * The first bytes of a body, within `ms` (and up to the chunk `until` is found in); the rest is discarded.
+ * For explaining an answer, never for the file.
+ */
+export async function readHead(res: { body: Readable }, max: number, ms = 3000, until?: RegExp): Promise<Buffer> {
+  const chunks: Buffer[] = []
+  let n = 0
+  const timer = setTimeout(() => discardBody(res.body), ms)
+  try {
+    for await (const chunk of res.body as AsyncIterable<Buffer>) {
+      chunks.push(chunk)
+      n += chunk.length
+      if (n >= max || until?.test(chunk.toString('latin1'))) break
+    }
+  } catch {
+    /* whatever we got is enough */
+  } finally {
+    clearTimeout(timer)
+  }
+  discardBody(res.body)
+  return Buffer.concat(chunks).subarray(0, max)
+}
+
+/**
+ * The first bytes of a body, `max` of them or all there are; no more are waited for once `until` is found in
+ * them. Unlike with readHead they stay in the body: the answer can still become the file.
+ */
+export async function peek(res: GetResult, max: number, until: RegExp): Promise<Buffer> {
+  let head = Buffer.alloc(0)
+  for await (const chunk of res.body.iterator({ destroyOnReturn: false }) as AsyncIterable<Buffer>) {
+    head = Buffer.concat([head, chunk])
+    if (head.length < max && !until.test(chunk.toString('latin1'))) continue
+    res.body.unshift(head)
+    return head.subarray(0, max)
+  }
+  res.body = Readable.from([head])
+  return head
+}
+
+/** GET that follows up to `maxRedirects` redirects itself, so cookies and headers can be re-scoped per hop. */
 export async function httpGet(url: string, o: GetOptions): Promise<GetResult> {
   let current = new URL(url)
-  let auth: string | undefined = o.headers['authorization']
+  let base = o.headers
   const max = o.maxRedirects ?? 10
   for (let hop = 0; ; hop++) {
-    const headers: Record<string, string> = { ...o.headers }
-    delete headers['authorization']
-    if (auth) headers['authorization'] = auth
+    const headers: Record<string, string> = { ...base }
     const cookie = cookieHeaderFor(current, o.cookies)
-    if (cookie) headers['cookie'] = headers['cookie'] ? `${headers['cookie']}; ${cookie}` : cookie
+    if (cookie) headers['cookie'] = cookie
     if (o.range) headers['range'] = o.range
     if (o.ifRange) headers['if-range'] = o.ifRange
     const res = await request(current, {
@@ -131,11 +173,11 @@ export async function httpGet(url: string, o: GetOptions): Promise<GetResult> {
       }
       if (next.protocol !== 'http:' && next.protocol !== 'https:')
         throw new EngineError('unsupported', `Redirect to an unsupported protocol (${next.protocol})`)
-      if (next.origin !== current.origin) auth = undefined
+      base = headersFor(next, current, base)
       current = next
       continue
     }
-    return { statusCode: res.statusCode, headers: res.headers, body: res.body, url: current.href }
+    return { statusCode: res.statusCode, headers: res.headers, body: res.body, url: current.href, sent: base }
   }
 }
 
@@ -165,6 +207,19 @@ export function parseContentRange(value: string | undefined): ContentRange | und
   m = /^bytes\s+\*\/(\d+)$/i.exec(v)
   if (m) return { start: -1, end: -1, total: Number(m[1]) }
   return undefined
+}
+
+/**
+ * How many bytes of a 206 come before `from` (at most `max`); undefined: it does not bring that byte, or is not what
+ * it says. Scripts exist that send the whole file, or another piece of it, under the range they were asked for:
+ * the length of the answer gives them away.
+ */
+export function bytesBefore(headers: ResponseHeaders, from: number, max: number): number | undefined {
+  const cr = parseContentRange(header(headers, 'content-range'))
+  if (!cr || cr.start < 0 || cr.start > from || cr.end < from || from - cr.start > max) return undefined
+  const says = cr.end - cr.start + 1
+  const length = parseContentLength(header(headers, 'content-length')) ?? says
+  return length > says || (length < says && cr.start < from) ? undefined : from - cr.start
 }
 
 export function parseContentLength(value: string | undefined): number | undefined {
@@ -198,11 +253,14 @@ export function strongEtag(etag: string | undefined): string | undefined {
 export class HttpStatusError extends Error {
   readonly status: number
   readonly retryAfterMs?: number
-  constructor(status: number, retryAfterMs?: number) {
+  /** What the answer was about, when it said more than its status (links.ts): never worth a retry. */
+  readonly refusal?: { code: ErrorCode; message: string }
+  constructor(status: number, retryAfterMs?: number, refusal?: { code: ErrorCode; message: string }) {
     super(`HTTP ${status}`)
     this.name = 'HttpStatusError'
     this.status = status
     this.retryAfterMs = retryAfterMs
+    if (refusal) this.refusal = refusal
   }
 }
 
@@ -263,7 +321,8 @@ function errCode(e: unknown): string {
 }
 
 export function classifyError(e: unknown): Classified {
-  if (e instanceof HttpStatusError) return classifyStatus(e.status, e.retryAfterMs)
+  if (e instanceof HttpStatusError)
+    return e.refusal ? { code: e.refusal.code, retryable: false, message: `${e.refusal.message} (HTTP ${e.status})` } : classifyStatus(e.status, e.retryAfterMs)
   // Our own EngineErrors are deliberate decisions (too many redirects, disk full …): never retried.
   if (EngineError.is(e)) return { code: e.code, retryable: false, message: e.message }
   const code = errCode(e)

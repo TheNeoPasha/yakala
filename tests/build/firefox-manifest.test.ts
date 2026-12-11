@@ -19,6 +19,7 @@ interface BuildModule {
   DATA_COLLECTION: { required: string[]; optional: string[] }
   firefoxManifest(m: unknown, o?: { updateUrl?: string | null }): Record<string, unknown>
   updateUrlOf(pkg: unknown): string | null
+  chromeBackground(version: unknown): string
   listFiles(dir: string): string[]
   zipFiles(entries: Array<{ name: string; data: Buffer }>): Buffer
   buildFirefox(o?: { root?: string; out?: string }): { srcDir: string; xpi: string; manifest: Record<string, unknown>; files: string[] }
@@ -80,7 +81,7 @@ describe('the Firefox manifest', () => {
       return copy
     }
     expect(rest(ff)).toEqual(rest(src))
-    expect(ff['version']).toBe('1.1.0')
+    expect(ff['version']).toMatch(/^\d+\.\d+\.\d+$/)
     expect(ff['optional_permissions']).toEqual(['downloads'])
   })
 
@@ -98,6 +99,8 @@ describe('the Firefox manifest', () => {
     delete noKey['key']
     expect(() => B.firefoxManifest(noKey)).toThrow(/key/)
     expect(() => B.firefoxManifest({ ...chrome(), background: { scripts: ['background.js'] } })).toThrow(/background/)
+    // The version was raised, the background's file kept its name.
+    expect(() => B.firefoxManifest({ ...chrome(), version: '99.0.0' })).toThrow(/background-99\.0\.0\.js/)
     const noContent = chrome()
     delete noContent['content_scripts']
     expect(() => B.firefoxManifest(noContent)).toThrow(/content_scripts/)
@@ -108,11 +111,11 @@ describe('the Firefox manifest', () => {
 describe('the Chrome manifest (extension/manifest.json) stays the Chromium one', () => {
   it('keeps the key that pins the id the app trusts, its service worker and minimum Chrome version', () => {
     const m = chrome()
-    expect(m['background']).toEqual({ service_worker: 'background.js', type: 'module' })
+    expect(m['background']).toEqual({ service_worker: B.chromeBackground(m['version']), type: 'module' })
     expect(m['minimum_chrome_version']).toBe('116')
     expect(m['browser_specific_settings']).toBeUndefined()
     expect(m['host_permissions']).toEqual(['<all_urls>'])
-    expect(m['version']).toBe('1.1.0')
+    expect(m['version']).toMatch(/^\d+\.\d+\.\d+$/)
     // the id is the first 32 hex digits of the key's SHA-256, written with a-p
     const der = Buffer.from(String(m['key']), 'base64')
     const id = [...createHash('sha256').update(der).digest('hex').slice(0, 32)].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join('')
@@ -130,8 +133,8 @@ describe('npm run firefox:build', () => {
   })
   afterAll(() => rmSync(out, { recursive: true, force: true }))
 
-  it('copies every file of extension/ and writes the generated manifest', () => {
-    expect(built.files).toEqual(B.listFiles(EXT))
+  it('copies every file of extension/ but the one that only Chromium starts, and writes the generated manifest', () => {
+    expect(built.files).toEqual(B.listFiles(EXT).filter((f) => f !== B.chromeBackground(chrome()['version'])))
     // with an update_url once package.json names the real repository (tests/build/firefox-update.test.ts)
     const pkg: unknown = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
     expect(JSON.parse(readFileSync(join(built.srcDir, 'manifest.json'), 'utf8'))).toEqual(B.firefoxManifest(chrome(), { updateUrl: B.updateUrlOf(pkg) }))
@@ -139,7 +142,7 @@ describe('npm run firefox:build', () => {
   })
 
   it('zips them into yakala-firefox-<version>.xpi with manifest.json at its root', async () => {
-    expect(built.xpi).toBe(join(out, 'yakala-firefox-1.1.0.xpi'))
+    expect(built.xpi).toBe(join(out, `yakala-firefox-${String(chrome()['version'])}.xpi`))
     const entries = await unzip(built.xpi)
     expect([...entries.keys()].sort()).toEqual(built.files)
     expect(JSON.parse(entries.get('manifest.json')!.toString('utf8'))).toMatchObject({ browser_specific_settings: { gecko: { id: FIREFOX_ADDON_ID } } })

@@ -87,7 +87,9 @@ export function createMainWindow(opts: {
     }
   })
 
-  if (bounds.maximized) win.maximize()
+  // maximize() also shows a window: one that starts in the tray is made large when it comes up.
+  if (bounds.maximized && opts.show) win.maximize()
+  else if (bounds.maximized) win.once('show', () => win.maximize())
 
   win.once('ready-to-show', () => {
     if (opts.show) win.show()

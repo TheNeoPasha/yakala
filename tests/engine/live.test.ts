@@ -4,9 +4,11 @@
  * Downloads go to test-output/engine-live/ and are deleted afterwards.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import type { MediaInfo, ProbeResult } from '../../src/shared/types'
+import { clipLength } from '../../src/shared/clip'
+import type { ClipRange, MediaInfo, ProbeResult } from '../../src/shared/types'
 import type { Engine } from '../../src/main/contracts'
 import { createEngine } from '../../src/main/engine'
 import { createBinaries } from '../../src/main/engine/binaries'
@@ -63,12 +65,17 @@ d('live: YouTube and other sites', () => {
     return { r, ms: Date.now() - t0 }
   }
 
-  async function download(info: MediaInfo, qualityId: string, dir: string) {
+  async function download(info: MediaInfo, qualityId: string, dir: string, clip?: ClipRange) {
     const q = info.qualities.find((x) => x.id === qualityId)!
     expect(q, qualityId).toBeTruthy()
     const t0 = Date.now()
     const cb = recorder()
-    const res = await engine.start(mediaItem({ url: info.url, qualityId, formatSelector: q.formatSelector, title: info.title }, dir, { title: info.title }), { settings: S, limiter: fakeLimiter() }, cb).done
+    const item = mediaItem({ url: info.url, qualityId, formatSelector: q.formatSelector, title: info.title }, dir, { title: info.title })
+    if (clip) {
+      Object.assign(item.request, { clip, duration: info.duration })
+      item.duration = clipLength(clip, info.duration)
+    }
+    const res = await engine.start(item, { settings: S, limiter: fakeLimiter() }, cb).done
     const secs = (Date.now() - t0) / 1000
     return { res, q, secs, cb, mbps: res.size / 1024 / 1024 / secs }
   }
@@ -123,6 +130,54 @@ d('live: YouTube and other sites', () => {
     const dl = await download(r.info, 'h720', out('short'))
     await expectMatches(dl.res.filePath, dl.q)
     report.short = { probeMs: ms, h720: { label: dl.q.label, detail: dl.q.detail, ext: dl.q.ext, bytes: dl.res.size } }
+  }, 180_000)
+
+  it('YouTube: 1:20 to 1:50 of a video of 4:23 (CHARGE by Blender Studio, CC BY): only the pieces of that part', async () => {
+    const { r } = await probe('https://www.youtube.com/watch?v=UXqq0ZvbOnk')
+    expect(r.type).toBe('video')
+    if (r.type !== 'video') return
+    // Small, but large enough that pieces are worth it.
+    const row = r.info.qualities.filter((x) => x.kind === 'video' && (x.filesize ?? 0) > 20 * 1024 * 1024).pop()
+    const dl = await download(r.info, row?.id ?? 'a row of more than 20 MB', out('part'), { start: 80, end: 110 })
+    // The index of each file came through yt-dlp: without it the whole would have been fetched.
+    expect(dl.cb.engineState).toMatchObject({ part: { how: 'pieces' } })
+    expect(dl.res.filePath).toContain(' (1.20-1.50).')
+    await expectMatches(dl.res.filePath, dl.q)
+    const seconds = Number((await probeStreams(dl.res.filePath)).format.duration)
+    // From the keyframe before 1:20 on.
+    expect(seconds).toBeGreaterThan(29.9)
+    expect(seconds).toBeLessThan(40)
+    report.part = { row: `${dl.q.detail} ${dl.q.ext}`, whole: dl.q.filesize, bytes: dl.res.size, seconds, secs: dl.secs }
+  }, 180_000)
+
+  it('YouTube: paused on the way, a film has the same pictures and the same sound as one that was not', async () => {
+    const { r } = await probe('https://www.youtube.com/watch?v=UXqq0ZvbOnk')
+    expect(r.type).toBe('video')
+    if (r.type !== 'video') return
+    // Several ranges of 10 MiB, and not all of the 4K one.
+    const row = r.info.qualities.filter((x) => x.kind === 'video' && (x.filesize ?? Infinity) < 100 * 1024 * 1024).sort((a, b) => (b.filesize ?? 0) - (a.filesize ?? 0))[0]
+    const whole = await download(r.info, row.id, out('whole'))
+    const dir = out('paused')
+    let engineState: Record<string, unknown> | undefined
+    let file: string | undefined
+    for (const after of [4000, 4500, 5000, undefined]) {
+      const item = mediaItem({ url: r.info.url, qualityId: row.id, formatSelector: row.formatSelector, title: 'film' }, dir, { title: 'film', ...(engineState ? { engineState } : {}) })
+      const cb = recorder()
+      const task = engine.start(item, { settings: S, limiter: fakeLimiter() }, cb)
+      const timer = after === undefined ? undefined : setTimeout(() => void task.pause(), after)
+      const res = await task.done.catch((e: { code?: string }) => {
+        if (e.code !== 'paused') throw e
+      })
+      clearTimeout(timer)
+      engineState = JSON.parse(JSON.stringify(cb.engineState)) as Record<string, unknown>
+      if ((file = res?.filePath)) break
+    }
+    // Not the bytes of the file: an MKV has a number of its own.
+    const frames = (path: string): string =>
+      execFileSync(join(BUNDLED_BIN, 'ffmpeg.exe'), ['-v', 'error', '-i', path, '-map', '0:v:0', '-map', '0:a:0', '-c', 'copy', '-f', 'framemd5', '-'], { encoding: 'utf8', maxBuffer: 1 << 28 })
+    expect(frames(file!) === frames(whole.res.filePath)).toBe(true)
+    expect(readdirSync(dir)).toHaveLength(1)
+    report.paused = { row: `${whole.q.detail} ${whole.q.ext}`, bytes: whole.res.size, secs: whole.secs }
   }, 180_000)
 
   it('YouTube playlist and watch?v=…&list=…', async () => {

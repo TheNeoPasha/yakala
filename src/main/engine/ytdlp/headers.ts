@@ -1,10 +1,13 @@
 /**
  * Request headers from the browser (Referer, User-Agent, Origin …) → `--add-headers Name:Value`.
  * Hop-by-hop / transport headers are dropped: yt-dlp manages them itself, and e.g. a copied
- * Accept-Encoding or Range would corrupt downloads. Cookies travel via the cookie file only.
+ * Accept-Encoding or Range would corrupt downloads. Cookies travel via the cookie file only, which is
+ * matched against every host. --add-headers is not: yt-dlp sends those headers to every host a page
+ * leads to, so a password or token (Authorization) is never among them.
  */
 
 const DROP = new Set([
+  'authorization',
   'host',
   'connection',
   'keep-alive',
@@ -42,8 +45,7 @@ const CANONICAL: Record<string, string> = {
   'user-agent': 'User-Agent',
   origin: 'Origin',
   accept: 'Accept',
-  'accept-language': 'Accept-Language',
-  authorization: 'Authorization'
+  'accept-language': 'Accept-Language'
 }
 
 function canonicalName(name: string): string {
@@ -61,7 +63,9 @@ export function sanitizeHeaders(headers: Record<string, string> | undefined | nu
     if (!TOKEN.test(name)) continue // also rejects HTTP/2 pseudo headers (":authority")
     const lower = name.toLowerCase()
     if (DROP.has(lower) || lower.startsWith('proxy-') || lower.startsWith('sec-websocket')) continue
-    const value = rawValue.replace(/[\r\n\0]/g, ' ').trim()
+    let value = rawValue.replace(/[\r\n\0]/g, ' ').trim()
+    // A browser never sends what is behind the #; the extension takes the tab's address as it is.
+    if (lower === 'referer') value = value.replace(/#.*$/, '')
     if (!value || value.length > MAX_VALUE) continue
     out.set(lower, [canonicalName(name), value])
     if (out.size >= MAX_HEADERS) break
@@ -82,12 +86,18 @@ export function withReferer(
   targetUrl: string
 ): Array<[string, string]> {
   if (!pageUrl || headers.some(([n]) => n.toLowerCase() === 'referer')) return headers
+  let referer: string
   try {
     const page = new URL(pageUrl)
     if (page.protocol !== 'http:' && page.protocol !== 'https:') return headers
-    if (pageUrl === targetUrl) return headers
+    // As a browser sends it: never what is behind the # (where a row of a post says which of its videos it is, playlist.ts).
+    page.hash = ''
+    referer = page.toString()
+    const target = new URL(targetUrl)
+    target.hash = ''
+    if (referer === target.toString()) return headers
   } catch {
     return headers
   }
-  return [...headers, ['Referer', pageUrl]]
+  return [...headers, ['Referer', referer]]
 }

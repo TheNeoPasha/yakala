@@ -21,6 +21,7 @@ export function fsError(e: unknown, what: string): EngineError {
   if (code === 'ENOSPC' || code === 'EDQUOT') return new EngineError('disk-full', `Not enough disk space (${what})`, msg)
   if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS' || code === 'EISDIR' || code === 'ENOTDIR')
     return new EngineError('permission', `Cannot write to the target folder (${what})`, msg)
+  if (code === 'EBUSY') return new EngineError('permission', `Another program has the file open (${what})`, msg)
   if (code === 'ENAMETOOLONG') return new EngineError('permission', `The file path is too long (${what})`, msg)
   if (code === 'ENOENT') return new EngineError('permission', `The target folder is not available (${what})`, msg)
   return new EngineError('unknown', `File system error while ${what}: ${code || msg}`, msg)

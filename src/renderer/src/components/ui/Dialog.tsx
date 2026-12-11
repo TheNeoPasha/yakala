@@ -80,7 +80,9 @@ export function Dialog({
   const returnFocus = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
     if (open) {
-      const el = document.activeElement
+      const from = document.activeElement
+      // The entry of a row's menu is gone by then: back to the list.
+      const el = from?.closest('[role="menu"]') ? document.querySelector('[role="grid"]') : from
       returnFocus.current = el instanceof HTMLElement && el !== document.body ? el : null
     }
   }, [open])

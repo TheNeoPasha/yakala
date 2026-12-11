@@ -7,6 +7,8 @@
  * the parent leaves the download running.
  */
 import { spawn, execFile, type ChildProcess } from 'node:child_process'
+import { dirname, isAbsolute } from 'node:path'
+import { system32 } from '../../util/system32'
 import { LineSplitter, RingBuffer } from './lines'
 
 export interface RunOptions {
@@ -21,13 +23,32 @@ export interface RunOptions {
   onStderrLine?(line: string): void
   /** Keep the whole stdout (for `-J`). */
   collectStdout?: boolean
+  /** Kill when it prints more than this (result.tooMuch = 'output'): a few hundred bytes of manifest can list millions of parts. */
+  maxStdoutBytes?: number
+  /** Kill when it uses more memory than this (result.tooMuch = 'memory'); looked at only while `watch` says so. */
+  memoryLimit?: MemoryLimit
   /** Number of stderr lines kept for error reporting. */
   stderrLines?: number
   /** Called once the process is spawned (pid known). */
   onSpawn?(pid: number | undefined): void
 }
 
+export interface MemoryLimit {
+  bytes: number
+  /** First look after this long: an ordinary run is over, or downloading, by then. */
+  firstMs: number
+  everyMs: number
+  /** False: stop looking (bytes are flowing). */
+  watch?(): boolean
+}
+
+/** What a yt-dlp run may use while it reads a page (measured: a YouTube video 100 MB, a 24-hour DASH stream in seven qualities 240 MB). */
+export const YTDLP_MEMORY: MemoryLimit = { bytes: 2 * 1024 ** 3, firstMs: 8000, everyMs: 4000 }
+export const TOO_MANY_PARTS = 'The page lists far too many parts to read'
+
 export interface RunResult {
+  /** Killed for printing or using too much (RunOptions.maxStdoutBytes, memoryLimit). */
+  tooMuch?: 'output' | 'memory'
   code: number | null
   signal: NodeJS.Signals | null
   stdout: string
@@ -51,7 +72,7 @@ export function killTree(pid: number | undefined): Promise<void> {
   if (!pid) return Promise.resolve()
   if (process.platform === 'win32') {
     return new Promise((resolve) => {
-      execFile('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: 15_000 }, () => resolve())
+      execFile(system32('taskkill.exe'), ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: 15_000 }, () => resolve())
     })
   }
   try {
@@ -66,6 +87,19 @@ export function killTree(pid: number | undefined): Promise<void> {
   return Promise.resolve()
 }
 
+/** Working set of a process in bytes; undefined when Windows does not say (it is over). */
+export function memoryOf(pid: number): Promise<number | undefined> {
+  if (process.platform !== 'win32') return Promise.resolve(undefined)
+  return new Promise((resolve) => {
+    execFile(system32('tasklist.exe'), ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 10_000 }, (err, out) => {
+      // "yt-dlp.exe","1234","Console","1","1.081.344 K": the last column in kilobytes, written as the country does
+      const m = err ? null : new RegExp(`"${pid}",.*"([\\d.,\\s\\u00a0\\u202f']+) ?[^"\\d]*"\\s*$`, 'm').exec(String(out))
+      const kb = m ? Number(m[1].replace(/\D/g, '')) : NaN
+      resolve(Number.isFinite(kb) && kb > 0 ? kb * 1024 : undefined)
+    })
+  })
+}
+
 export function run(opts: RunOptions): RunHandle {
   const started = Date.now()
   const stderrRing = new RingBuffer(opts.stderrLines ?? 60)
@@ -74,12 +108,16 @@ export function run(opts: RunOptions): RunHandle {
   let aborted = false
   let killed = false
   let exited = false
+  let tooMuch: RunResult['tooMuch']
+  let printed = 0
   let child: ChildProcess
 
   try {
     child = spawn(opts.exe, opts.args, {
       env: opts.env ?? process.env,
-      cwd: opts.cwd,
+      // Its own folder, not the one Yakala was started in: Windows looks for a program (yt-dlp's rtmpdump,
+      // say) and for libraries in the current folder first, and that may be the Downloads folder.
+      cwd: opts.cwd ?? (isAbsolute(opts.exe) ? dirname(opts.exe) : undefined),
       windowsHide: true,
       shell: false,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -102,6 +140,14 @@ export function run(opts: RunOptions): RunHandle {
   })
 
   child.stdout?.on('data', (b: Buffer) => {
+    if (tooMuch) return
+    printed += b.length
+    if (opts.maxStdoutBytes !== undefined && printed > opts.maxStdoutBytes) {
+      tooMuch = 'output'
+      stdoutChunks.length = 0
+      void kill()
+      return
+    }
     if (opts.collectStdout) stdoutChunks.push(outText.decode(b, { stream: true }))
     if (opts.onStdoutLine) outLines.push(b)
   })
@@ -130,6 +176,24 @@ export function run(opts: RunOptions): RunHandle {
       void kill()
     }, opts.timeoutMs)
   }
+  let memoryTimer: NodeJS.Timeout | undefined
+  const limit = opts.memoryLimit
+  if (limit) {
+    const look = async (): Promise<void> => {
+      if (exited || killed || limit.watch?.() === false || child.pid === undefined) return
+      const used = await memoryOf(child.pid)
+      if (exited || killed || limit.watch?.() === false) return
+      if (used !== undefined && used > limit.bytes) {
+        tooMuch = 'memory'
+        void kill()
+        return
+      }
+      memoryTimer = setTimeout(() => void look(), limit.everyMs)
+      memoryTimer.unref?.()
+    }
+    memoryTimer = setTimeout(() => void look(), limit.firstMs)
+    memoryTimer.unref?.()
+  }
   const onAbort = (): void => {
     aborted = true
     void kill()
@@ -151,13 +215,22 @@ export function run(opts: RunOptions): RunHandle {
       if (exited) return
       exited = true
       if (timer) clearTimeout(timer)
+      if (memoryTimer) clearTimeout(memoryTimer)
       opts.signal?.removeEventListener('abort', onAbort)
-      outLines.end()
-      errLines.end()
-      if (opts.collectStdout) stdoutChunks.push(outText.decode())
       const waiters = exitWaiters
       exitWaiters = []
       waiters.forEach((w) => w())
+      let stdout = ''
+      try {
+        outLines.end()
+        errLines.end()
+        if (opts.collectStdout) stdoutChunks.push(outText.decode())
+        stdout = stdoutChunks.join('')
+      } catch (e) {
+        // Nothing may keep `done` open: whoever waits for this run would wait for ever.
+        reject(e)
+        return
+      }
       if (spawnError && child.pid === undefined) {
         reject(spawnError)
         return
@@ -165,12 +238,13 @@ export function run(opts: RunOptions): RunHandle {
       resolve({
         code,
         signal,
-        stdout: stdoutChunks.join(''),
+        stdout,
         stderrTail: stderrRing.toArray(),
         timedOut,
         aborted,
         killed,
-        durationMs: Date.now() - started
+        durationMs: Date.now() - started,
+        ...(tooMuch ? { tooMuch } : {})
       })
     }
     child.once('close', (code, signal) => finish(code, signal))

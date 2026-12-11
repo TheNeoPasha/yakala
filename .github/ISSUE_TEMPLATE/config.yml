@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Windows uyarı mı verdi?
+    url: https://github.com/TheNeoPasha/yakala#bu-dosya-g%C3%BCvenli-mi
+    about: Uyarının nedeni, nereye basacağın ve dosyayı kendin denetlemen.
+  - name: Did Windows warn you?
+    url: https://github.com/TheNeoPasha/yakala/blob/main/README.en.md#is-this-file-safe
+    about: Why it warns, what to press, and how to check the file yourself.
+  - name: Güvenlik açığı / Security problem
+    url: https://github.com/TheNeoPasha/yakala/security/advisories/new
+    about: Buradan özel olarak bildir, herkese açık bir kayıt açma. / Report it privately here, not in a public issue.

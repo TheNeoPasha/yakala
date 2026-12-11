@@ -30,9 +30,12 @@ import type {
   Unsubscribe,
   YakalaAPI
 } from '../../../shared/types'
+import type { AppRelease } from '../../../shared/app-update'
+import { clipKey, clipLength } from '../../../shared/clip'
 import { siteNameFromUrl } from '../lib/urls'
 import { probeFixture } from './fixtures'
 import { sceneThumb } from './thumbs'
+import { mockUpdateApi, type MockUpdate } from './update'
 
 const MB = 1024 * 1024
 const GB = 1024 * MB
@@ -55,6 +58,12 @@ export const MOCK_AI_MODES: readonly MockAi[] = ['none', 'connected', 'other', '
 
 export interface MockOptions {
   scenario?: MockScenario
+  /** The rows to start with instead of the demo list (showcase.ts: the site's demo and the pictures). */
+  seeds?: (settings: Settings, now: number) => MockSeed[]
+  /** What a link turns out to be (default: probeFixture). */
+  probe?: (url: string) => ProbeResult
+  /** The Yakala that runs, with what is new in it (default: version 1.0.0, with the made-up notes of update.ts). */
+  release?: AppRelease
   /** Probe latency (default 1200 ms). */
   latencyMs?: number
   /** Simulation step (default 250 ms). */
@@ -80,6 +89,8 @@ export interface MockOptions {
   ai?: MockAi
   /** How long connecting / disconnecting an AI app takes (default 700 ms: long enough to see it). */
   aiLatencyMs?: number
+  /** Yakala's own updates (default 'none': up to date). */
+  update?: MockUpdate
   onboarded?: boolean
   engineState?: EngineStatus['state']
   settings?: Partial<Settings>
@@ -132,6 +143,13 @@ interface Plan {
   failWith?: AppError
   failAfterMs?: number
   startedAt?: number
+}
+
+/** A row the list starts with, as seedDemo writes them. */
+export interface MockSeed {
+  id: string
+  item: Omit<Partial<DownloadItem>, 'request'> & { title: string; request: Partial<DownloadRequest> }
+  plan?: Partial<Plan> & { parts?: Part[] }
 }
 
 type Events = {
@@ -223,6 +241,7 @@ function sanitizeName(s: string): string {
 export function createMockApi(opts: MockOptions = {}): { api: YakalaAPI; control: MockControl } {
   const latency = opts.latencyMs ?? 1200
   const tickMs = opts.tickMs ?? 250
+  const probeLink = opts.probe ?? probeFixture
   const ev = new Emitter()
   /** Intents sent while nothing listened yet: delivered to the first listener. */
   const pendingIntents: ExternalIntent[] = []
@@ -274,7 +293,7 @@ export function createMockApi(opts: MockOptions = {}): { api: YakalaAPI; control
 
   const appInfo: AppInfo = {
     name: 'Yakala',
-    version: '1.0.0',
+    version: opts.release?.version ?? '1.0.0',
     platform: 'win32',
     isPackaged: false,
     apiPort: 47821,
@@ -520,7 +539,7 @@ export function createMockApi(opts: MockOptions = {}): { api: YakalaAPI; control
   }
 
   function resolveProbing(it: DownloadItem, changed: DownloadItem[]): void {
-    const result = probeFixture(it.request.url)
+    const result = probeLink(it.request.url)
     plans.delete(it.id)
     if (result.type === 'error') {
       put({ ...it, status: 'failed', error: result.error }, changed)
@@ -587,7 +606,7 @@ export function createMockApi(opts: MockOptions = {}): { api: YakalaAPI; control
       title: req.title || siteNameFromUrl(req.url) || req.url,
       thumbnail: req.thumbnail,
       site: req.site || siteNameFromUrl(req.url),
-      duration: req.duration,
+      duration: req.clip ? clipLength(req.clip, req.duration) : req.duration,
       qualityLabel: req.qualityLabel,
       ext: req.kind ? extFor(req, info) : undefined,
       outputDir,
@@ -619,6 +638,7 @@ export function createMockApi(opts: MockOptions = {}): { api: YakalaAPI; control
         site: p.site,
         duration: p.duration,
         qualityLabel: p.qualityLabel,
+        qualityDetail: p.qualityDetail,
         ext: p.ext,
         outputDir: settings.downloadDir,
         filePath: p.filePath,
@@ -628,6 +648,7 @@ export function createMockApi(opts: MockOptions = {}): { api: YakalaAPI; control
         updatedAt: now,
         completedAt: p.completedAt,
         fileMissing: p.fileMissing,
+        missingPieces: p.missingPieces,
         request: { source: 'app', kind: p.kind ?? 'media', ...p.request, url: p.request.url ?? 'https://www.youtube.com/watch?v=demo' }
       }
       items.set(id, item)
@@ -638,6 +659,8 @@ export function createMockApi(opts: MockOptions = {}): { api: YakalaAPI; control
         items.set(id, { ...item })
       }
     }
+
+    if (opts.seeds) return opts.seeds(settings, now).forEach((s) => mk(s.id, s.item, s.plan))
 
     mk(
       'demo-4k',
@@ -761,6 +784,21 @@ export function createMockApi(opts: MockOptions = {}): { api: YakalaAPI; control
       filePath: `${settings.downloadDir}\\Akustik Konser Kaydı — Kadıköy Sahnesi.mp4`,
       progress: { downloadedBytes: 512 * MB, totalBytes: 512 * MB, percent: 100 },
       request: { url: 'https://www.youtube.com/watch?v=kadikoykonser', qualityId: 'compat-best' }
+    })
+    mk('demo-gaps', {
+      status: 'completed',
+      title: 'Karadeniz Yaylalarında Bir Gün',
+      thumbnail: sceneThumb('mountains', 10),
+      site: 'Vimeo',
+      duration: 1_965,
+      qualityLabel: '1080p',
+      ext: 'mp4',
+      missingPieces: 2,
+      createdAt: now - 95 * min,
+      completedAt: now - 84 * min,
+      filePath: `${settings.downloadDir}\\Karadeniz Yaylalarında Bir Gün.mp4`,
+      progress: { downloadedBytes: 386 * MB, totalBytes: 386 * MB, percent: 100 },
+      request: { url: 'https://vimeo.com/1098765432', qualityId: 'h1080' }
     })
     mk('demo-podcast', {
       status: 'completed',
@@ -912,7 +950,7 @@ export function createMockApi(opts: MockOptions = {}): { api: YakalaAPI; control
   const api: YakalaAPI = {
     async probe(req) {
       await delay(latency)
-      const r: ProbeResult = probeFixture(req.url)
+      const r: ProbeResult = probeLink(req.url)
       if (r.type === 'video') probeCache.set(r.info.url, r.info)
       if (r.type === 'playlist' && r.video) probeCache.set(r.video.url, r.video)
       return r
@@ -926,6 +964,7 @@ export function createMockApi(opts: MockOptions = {}): { api: YakalaAPI; control
             i.request.url === req.url &&
             i.request.qualityId === req.qualityId &&
             i.request.formatSelector === req.formatSelector &&
+            clipKey(i.request.clip) === clipKey(req.clip) &&
             ['queued', 'probing', 'downloading', 'merging', 'processing', 'paused'].includes(i.status)
         )
         if (dup) {
@@ -1064,6 +1103,7 @@ export function createMockApi(opts: MockOptions = {}): { api: YakalaAPI; control
       })()
       return engineBusy
     },
+    ...mockUpdateApi(opts.update, opts.release),
     async getAppInfo() {
       return appInfo
     },

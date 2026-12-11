@@ -14,7 +14,7 @@ import { spawn as nodeSpawn, type SpawnOptions } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { parse as parseToml } from 'smol-toml'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -28,6 +28,7 @@ import type { IpcContext } from '../../src/main/core/ipc'
 import { codexToml, serverEntry, stdioEntry, type BridgeTarget } from '../../src/shared/ai-setup'
 import { IPC } from '../../src/shared/ipc'
 import type { AiAppLink } from '../../src/shared/types'
+import { powerShell7Modules } from '../helpers/powershell7'
 
 /**
  * The stand-in for the apps' programs. YK_STANDIN_MODE: ok (does what the real one does) | fail
@@ -838,6 +839,18 @@ describe('which programs run (asked only on a click)', () => {
     const programs = await createProcessLister(process.env, nodeSpawn)(['explorer', 'no-such-program-here'])
     expect(programs).not.toBeNull()
     expect(programs?.every((p) => p.name.toLowerCase() === 'explorer' && p.pid > 0)).toBe(true)
+  })
+
+  it.skipIf(process.platform !== 'win32')('a Yakala that was started from PowerShell 7 sees the running programs as well', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'yakala-ps7-'))
+    try {
+      const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^psmodulepath$/i.test(name)))
+      env['PSModulePath'] = powerShell7Modules(dir)
+      const name = basename(process.execPath, '.exe')
+      expect((await createProcessLister(env, nodeSpawn)([name]))?.find((p) => p.pid === process.pid)?.path?.toLowerCase()).toBe(process.execPath.toLowerCase())
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

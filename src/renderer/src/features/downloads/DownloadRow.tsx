@@ -13,10 +13,12 @@ import {
   Play,
   Puzzle,
   RotateCw,
+  Scissors,
   TriangleExclamationPoint,
   X
 } from 'lucide-react'
 import { memo, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react'
+import { clipLabel } from '../../../../shared/clip'
 import type { DownloadItem } from '../../../../shared/types'
 import { Badge } from '../../components/ui/Badge'
 import { IconButton } from '../../components/ui/Button'
@@ -39,6 +41,8 @@ import {
   itemSite,
   itemSize,
   itemType,
+  browserPageFor,
+  lackedPieces,
   needsBrowserSession,
   primaryAction,
   showsQualityBadge,
@@ -64,7 +68,7 @@ function Sep(): ReactElement {
   )
 }
 
-/** "4K" chips get the brand gradient, HD a stronger neutral, the rest stay quiet. */
+/** "4K" chips get the brand colour, HD a stronger neutral, the rest stay quiet. */
 export function QualityChip({ label, className }: { label: string; className?: string }): ReactElement {
   const top = /^(8K|4K|2160|4320)/i.test(label)
   const hd = /^(1440|1080)/.test(label)
@@ -72,7 +76,7 @@ export function QualityChip({ label, className }: { label: string; className?: s
     <span
       className={cn(
         'inline-flex h-[18px] shrink-0 items-center rounded-[5px] px-1.5 text-11 font-bold tracking-[0.01em] tabular',
-        top ? 'bg-brand-gradient text-white' : hd ? 'bg-[color-mix(in_oklab,var(--yk-fg)_11%,transparent)] text-fg' : 'bg-[color-mix(in_oklab,var(--yk-fg)_7%,transparent)] text-muted',
+        top ? 'bg-brand text-white' : hd ? 'bg-[color-mix(in_oklab,var(--yk-fg)_11%,transparent)] text-fg' : 'bg-[color-mix(in_oklab,var(--yk-fg)_7%,transparent)] text-muted',
         className
       )}
     >
@@ -97,6 +101,8 @@ interface StatusModel {
   /** Emphasised first part (e.g. "%45"). */
   lead?: string
   parts: string[]
+  /** What the first part means: its tooltip, and read with the row (the menu has it too, for the keyboard). */
+  tip?: string
   right?: string
   error?: boolean
 }
@@ -117,7 +123,7 @@ function statusModel(item: DownloadItem, t: Dict, fmt: Formatter, now: number): 
       } else if (!p.downloadedBytes && !p.percent) {
         lead = undefined
         parts.push(t.row.starting)
-      }
+      } else if (p.restarted) parts.push(t.row.restarted)
       if (p.speed) parts.push(fmt.speed(p.speed))
       if (p.eta !== undefined && p.eta > 0) parts.push(t.row.remaining(fmt.eta(p.eta)))
       if (item.kind === 'file' && p.connections && p.connections > 1) parts.push(t.row.connections(p.connections))
@@ -135,16 +141,20 @@ function statusModel(item: DownloadItem, t: Dict, fmt: Formatter, now: number): 
         parts: [t.row.paused(pct ?? '')],
         right: sizeText(item, fmt)
       }
-    case 'completed':
+    case 'completed': {
       if (item.fileMissing) return { icon: <TriangleExclamationPoint />, tone: 'warning', parts: [t.row.fileMissing] }
+      const details = [fmt.bytes(itemSize(item)), fmt.relative(item.completedAt ?? item.updatedAt, now)].filter((x) => x && x !== '—')
+      const lacks = lackedPieces(item)
+      if (lacks) {
+        return { icon: <TriangleExclamationPoint />, tone: 'warning', parts: [t.row.missingPieces(lacks), ...details], tip: t.row.missingPiecesTip(lacks, !!item.request.clip) }
+      }
       return {
         // A tiny pop when it just finished.
         icon: <Check strokeWidth={3} className={now - (item.completedAt ?? 0) < 4000 ? 'animate-pop-in' : undefined} />,
         tone: 'success',
-        parts: [t.row.completed, fmt.bytes(itemSize(item)), fmt.relative(item.completedAt ?? item.updatedAt, now)].filter(
-          (x) => x && x !== '—'
-        )
+        parts: [t.row.completed, ...details]
       }
+    }
     case 'failed':
       return { icon: <TriangleExclamationPoint />, tone: 'danger', parts: [errorText(t, item.error?.code).title], error: true }
     case 'canceled':
@@ -168,16 +178,29 @@ function StatusLine({ item }: { item: DownloadItem }): ReactElement {
   const m = statusModel(item, t, fmt, now)
   // Sign-in / age-gated: offer the extension (browser session) instead of a retry that fails again.
   const sessionFix = m.error && needsBrowserSession(item.error?.code)
+  // An expired link or an "are you human" check: the page in the browser is the way on.
+  const page = m.error ? browserPageFor(item.error?.code, item.request.url, item.request.pageUrl) : undefined
   return (
     <>
       {m.bar ? <ProgressBar value={m.bar.value} tone={m.bar.tone} active={m.bar.active} size="sm" className="mt-2" label={m.parts[0]} /> : null}
-      <div className={cn('flex min-w-0 items-center gap-1.5 text-12 tabular', m.bar ? 'mt-1.5' : 'mt-1', toneText[m.tone])}>
+      <div
+        className={cn(
+          'flex min-w-0 items-center gap-1.5 text-12 tabular',
+          m.bar ? 'mt-1.5' : 'mt-1',
+          // Too narrow for all of it: size and time go (to a second line, which is not seen), not what it says.
+          m.tip && 'h-[1lh] flex-wrap overflow-hidden',
+          toneText[m.tone]
+        )}
+      >
         {m.icon ? <span className="flex shrink-0 [&_svg]:size-3.5">{m.icon}</span> : null}
         {m.lead ? <span className="shrink-0 font-semibold text-fg">{m.lead}</span> : null}
         {m.parts.map((part, i) => (
-          <span key={i} className={cn('flex min-w-0 items-center gap-1.5', i === 0 ? 'truncate' : 'shrink-0')}>
+          <span key={i} className={cn('flex min-w-0 items-center gap-1.5', i === 0 ? 'truncate' : 'shrink-0', i === 0 && m.tip && 'max-w-[calc(100%-20px)]')}>
             {i > 0 || m.lead ? <Sep /> : null}
-            <span className={cn(i === 0 && 'truncate', i === 0 && m.error && 'font-medium')}>{part}</span>
+            <Tooltip content={i === 0 && m.tip}>
+              <span className={cn(i === 0 && 'truncate', i === 0 && m.error && 'font-medium')}>{part}</span>
+            </Tooltip>
+            {i === 0 && m.tip ? <span className="sr-only">. {m.tip}</span> : null}
           </span>
         ))}
         {m.error ? (
@@ -194,6 +217,19 @@ function StatusLine({ item }: { item: DownloadItem }): ReactElement {
               >
                 {connected ? <ExternalLink className="size-3" /> : <Puzzle className="size-3" />}
                 {connected ? t.add.error.openInBrowser : t.add.error.installExtension}
+              </button>
+            ) : page ? (
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  void actions.openExternal(page)
+                }}
+                className="inline-flex items-center gap-1 rounded-6 px-1.5 py-0.5 font-semibold text-brand-fg transition-colors hover:bg-raised"
+              >
+                <ExternalLink className="size-3" />
+                {t.add.error.openInBrowser}
               </button>
             ) : isRetryable(item) ? (
               <button
@@ -248,6 +284,14 @@ function MetaLine({ item }: { item: DownloadItem }): ReactElement {
           {site ? <Sep /> : null}
           <QualityChip label={item.qualityLabel} />
         </>
+      ) : null}
+      {item.request.clip ? (
+        <Tooltip content={item.request.clip.chapter ?? t.row.clipTip} className="[overflow-wrap:anywhere]">
+          <span className="inline-flex h-[18px] shrink-0 items-center gap-1 rounded-[5px] bg-brand/14 px-1.5 text-11 font-semibold text-brand-fg tabular">
+            <Scissors className="size-3" />
+            {clipLabel(item.request.clip, item.request.duration)}
+          </span>
+        </Tooltip>
       ) : null}
       {codec ? (
         <>
@@ -368,20 +412,8 @@ export const DownloadRow = memo(function DownloadRow({
       )}
     >
       <div role="gridcell" className="flex min-w-0 flex-1 items-center gap-3.5">
-        {openable ? (
-          <Tooltip content={t.row.openFile} delay={500}>
-            <button
-              type="button"
-              tabIndex={-1}
-              onMouseDown={stop}
-              onClick={() => void actions.openFile(item.id)}
-              aria-label={t.row.openFile}
-              className="group/thumb relative shrink-0 rounded-10"
-            >
-              <Thumbnail src={item.thumbnail} seed={itemSite(item) || item.title} duration={item.duration} type={type} ext={itemExt(item)} className="w-[120px]" overlay={<PlayOverlay />} />
-            </button>
-          </Tooltip>
-        ) : (
+        {/* One picture for every state: a second one for the finished row would load it anew and flash when a download ends. */}
+        <div className="group/thumb relative shrink-0 rounded-10">
           <Thumbnail
             src={item.thumbnail}
             seed={itemSite(item) || item.title}
@@ -389,8 +421,21 @@ export const DownloadRow = memo(function DownloadRow({
             type={type}
             ext={itemExt(item)}
             className={cn('w-[120px]', (item.status === 'failed' || item.status === 'canceled' || item.fileMissing) && 'opacity-60 saturate-50')}
+            overlay={openable ? <PlayOverlay /> : undefined}
           />
-        )}
+          {openable ? (
+            <Tooltip content={t.row.openFile} delay={500}>
+              <button
+                type="button"
+                tabIndex={-1}
+                onMouseDown={stop}
+                onClick={() => void actions.openFile(item.id)}
+                aria-label={t.row.openFile}
+                className="absolute inset-0 rounded-10"
+              />
+            </Tooltip>
+          ) : null}
+        </div>
 
         <div className="min-w-0 flex-1">
           <Tooltip content={displayTitle(item)} delay={800} align="start">

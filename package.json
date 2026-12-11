@@ -1,8 +1,8 @@
 {
   "name": "yakala",
   "productName": "Yakala",
-  "version": "1.0.5",
-  "description": "Gördüğün her videoyu orijinal kalitesinde indir.",
+  "version": "1.0.6",
+  "description": "Gördüğün videoyu orijinal kalitesinde indir.",
   "main": "./out/main/index.js",
   "author": "Yakala",
   "license": "GPL-3.0-or-later",
@@ -24,6 +24,9 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "web": "vite --config vite.web.config.ts",
+    "site": "node scripts/build-site.mjs",
+    "site:pictures": "node scripts/site-pictures.mjs",
+    "mcpb": "node scripts/make-mcpb.mjs",
     "firefox:build": "node scripts/build-firefox.mjs",
     "firefox:sign": "node scripts/build-firefox.mjs --sign",
     "firefox:update": "node scripts/build-firefox.mjs --update",
@@ -39,7 +42,11 @@
     "dist": "node scripts/dist.mjs",
     "dist:local": "node scripts/dist.mjs --local",
     "dist:dir": "node scripts/dist.mjs --dir",
-    "paket": "node scripts/make-packages.mjs"
+    "paket": "node scripts/make-packages.mjs",
+    "update:key": "node scripts/update-manifest.mjs --new-key",
+    "update:sign": "node scripts/update-manifest.mjs --sign",
+    "update:check": "node scripts/update-manifest.mjs --check",
+    "yayin": "node scripts/make-release.mjs"
   },
   "dependencies": {
     "jsonc-parser": "3.3.1",
@@ -66,7 +73,7 @@
     "@types/yauzl": "3.4.0",
     "@vitejs/plugin-react": "6.2.1",
     "clsx": "2.1.1",
-    "electron": "45.2.3",
+    "electron": "45.6.0",
     "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
     "lucide-react": "1.69.0",

@@ -13,6 +13,7 @@
  */
 import { browserFamily } from '../../../../shared/constants'
 import type { BrowserInfo, ExtensionStatus } from '../../../../shared/types'
+import { isNewerVersion } from '../../../../shared/version'
 import type { Dict } from '../../i18n'
 
 type BrowserId = BrowserInfo['id']
@@ -200,6 +201,17 @@ export function anotherBrowserConnected(status: ExtensionStatus, start: SetupSta
 export function remaining(expiresAt: number, now: number): string {
   const s = Math.max(0, Math.ceil((expiresAt - now) / 1000))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+/**
+ * A Chromium browser that was seen today with an older extension than this Yakala ships. Since 1.2 the
+ * extension renews itself (extension/lib/self-update.js); an older one waits for a restart of its browser.
+ */
+export function outdatedBrowser(status: ExtensionStatus, shipped: string | undefined, now: number): { browser: string; version: string } | undefined {
+  for (const b of status.browsers ?? []) {
+    if (b.family === 'chromium' && b.browser && b.version && now - b.lastSeen < 24 * 3600_000 && isNewerVersion(shipped, b.version)) return { browser: b.browser, version: b.version }
+  }
+  return undefined
 }
 
 /** "Chrome 142, Firefox 161": the connected installs' browsers (Settings › Bağlantılar), newest first. */

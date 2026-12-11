@@ -24,11 +24,11 @@ export function hashString(input: string): number {
   return h >>> 0
 }
 
-/** First letter for avatar-style fallbacks ("youtube.com" → "Y", "İzlesene" → "İ"). */
+/** First letter for avatar-style fallbacks: "instagram.com" → "I" (an address is no Turkish word), "istanbul gezisi" → "İ". */
 export function initialOf(input: string | undefined): string {
   const s = (input ?? '').replace(/^(https?:\/\/)?(www\.)?/i, '').trim()
   const first = Array.from(s)[0] ?? '?'
-  return first.toLocaleUpperCase('tr-TR')
+  return /^[^\s/]+\.[a-z]{2,}(?:[/:?#]|$)/i.test(s) ? first.toUpperCase() : first.toLocaleUpperCase('tr-TR')
 }
 
 /**

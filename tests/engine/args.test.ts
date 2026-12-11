@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Settings } from '../../src/shared/types'
 import { DEFAULT_SETTINGS } from '../../src/shared/constants'
 import { buildCommonArgs, buildDownloadArgs, extendedPath, EXTRACTOR_ARGS, isExtendedPath, outputTemplate, plainPath, resolveFormat, selectorIds, suffixRoom, type DownloadArgsInput } from '../../src/main/engine/ytdlp/args'
+import { PROGRESS_ARGS } from '../../src/main/engine/ytdlp/progress'
 import { compatRule, heightRule, withExactIds } from '../../src/main/engine/ytdlp/selectors'
 
 const S = (patch: Partial<Settings> = {}): Settings => ({ ...DEFAULT_SETTINGS, downloadDir: 'C:\\Downloads', ...patch })
@@ -62,20 +63,158 @@ describe('download args: no second extraction, YouTube', () => {
     expect(flag(buildDownloadArgs(base({ connections: 99 })), '-N')).toBe('32')
   })
 
-  it('YouTube: a fragment that cannot be fetched fails the run; never --throttled-rate (checked per request, it re-extracts without end on a slow line)', () => {
+  it('a piece that cannot be fetched ends the run, on every site; for YouTube never --throttled-rate (checked per request, it re-extracts without end on a slow line)', () => {
     const yt = buildDownloadArgs(base({ youtube: true }))
     expect(yt).toContain('--abort-on-unavailable-fragments')
     const limited = buildDownloadArgs(base({ youtube: true, limitBytesPerSec: 100_000 }))
     expect(limited).toContain('--abort-on-unavailable-fragments')
     const fragments = buildDownloadArgs(base({ youtube: true, connections: 4, extractorArgs: EXTRACTOR_ARGS }))
     const other = buildDownloadArgs(base({ url: 'https://vimeo.com/1' }))
-    expect(other).not.toContain('--abort-on-unavailable-fragments')
+    expect(other).toContain('--abort-on-unavailable-fragments')
     for (const a of [yt, limited, fragments, other]) expect(a).not.toContain('--throttled-rate')
   })
 
   it('no aria2c, no external downloader, never a chunk size above YouTube’s 10 MiB', () => {
     const a = buildDownloadArgs(base({ youtube: true, extractorArgs: EXTRACTOR_ARGS })).join(' ')
     expect(a).not.toMatch(/--downloader|--external-downloader|aria2c|--http-chunk-size/)
+  })
+})
+
+describe('download args: a video in pieces (joined.ts, missing.ts)', () => {
+  const FULL = { enabled: true, langs: ['tr', 'en'], embed: false, auto: false }
+  const ALL = S({ embedMetadata: true, embedChapters: true, embedThumbnail: true, container: 'mkv' })
+  /** How long yt-dlp waits in all before it gives up: each time twice as long, but not longer than the second number. */
+  const waits = (args: string[], what: 'http' | 'fragment'): number => {
+    const [sleep] = args.filter((x, i) => args[i - 1] === '--retry-sleep' && x.startsWith(`${what}:`))
+    const [first, most] = sleep.slice(what.length + 1).replace('exp=', '').split(':').map(Number)
+    const times = Number(flag(args, what === 'http' ? '--retries' : '--fragment-retries'))
+    return Array.from({ length: times }, (_, i) => Math.min(first * 2 ** i, most ?? first)).reduce((a, b) => a + b, 0)
+  }
+
+  it('yt-dlp leaves the pieces in the folder and ends at one that does not come, whatever the download is', () => {
+    const clip = { start: 5, end: 9 }
+    const runs: Array<Partial<DownloadArgsInput>> = [{}, { qualityId: 'audio' }, { youtube: true }, { gaps: 2 }, { clip }, { clip: { ...clip, pieces: true, hls: true } }, { subtitles: FULL }]
+    for (const patch of [...runs, { subtitles: FULL, subtitlesFirst: 'there' as const }]) {
+      const a = buildDownloadArgs(base(patch))
+      expect(a, JSON.stringify(patch)).toContain('--keep-fragments')
+      expect(a, JSON.stringify(patch)).toContain('--abort-on-unavailable-fragments')
+      expect(a, JSON.stringify(patch)).not.toContain('--skip-unavailable-fragments')
+    }
+  })
+
+  it('a piece is asked for during 35 s, and during 7 s when there are better ways on; a file in one go during 17 s', () => {
+    const a = buildDownloadArgs(base())
+    expect([flag(a, '--fragment-retries'), waits(a, 'fragment')]).toEqual(['10', 35])
+    expect([flag(a, '--retries'), waits(a, 'http')]).toEqual(['10', 17.5])
+    // The site did not have one before, or it is only a part of the video.
+    for (const patch of [{ gaps: 1 }, { clip: { start: 5, pieces: true } }]) {
+      const b = buildDownloadArgs(base(patch))
+      expect([flag(b, '--fragment-retries'), waits(b, 'fragment'), waits(b, 'http')]).toEqual(['3', 7, 17.5])
+    }
+    expect(buildDownloadArgs(base({ retrySleep: '0.1' })).filter((_x, i, all) => all[i - 1] === '--retry-sleep')).toEqual(['fragment:0.1', 'http:0.1', 'file_access:exp=0.05:1'])
+  })
+
+  it('one of the videos of a post: that one of the list, and no server sees which', () => {
+    const post = 'https://www.instagram.com/p/X/'
+    for (const look of [undefined, { formatId: '137', file: 'Me at the zoo.f137.mp4' }]) {
+      const a = buildDownloadArgs(base({ url: `${post}#yakala-video=3`, look }))
+      expect([flag(a, '--playlist-items'), a.includes('--no-playlist'), a.at(-1)]).toEqual(['3', false, post])
+      const first = buildDownloadArgs(base({ url: post, look }))
+      expect([first.includes('--playlist-items'), first.includes('--no-playlist'), first.at(-1)]).toEqual([false, true, post])
+      // Only that very video: when the post has changed, yt-dlp passes over another one at that place.
+      expect(flag(buildDownloadArgs(base({ url: `${post}#yakala-video=3:31702458_-x`, look })), '--match-filter')).toBe("id='31702458_-x'")
+      expect([a, first].map((x) => x.includes('--match-filter'))).toEqual([false, false])
+    }
+  })
+
+  // A virus scanner, or a player. yt-dlp's own is five times 10 ms, and then the piece is lost.
+  it('a file that another program has open is waited for during 6 s', () => {
+    for (const patch of [{}, { look: { formatId: '137', file: 'Me at the zoo.f137.mp4' } }]) {
+      const a = buildDownloadArgs(base(patch))
+      const sleep = a.find((x, i) => a[i - 1] === '--retry-sleep' && x.startsWith('file_access:'))
+      expect([flag(a, '--file-access-retries'), sleep]).toEqual(['10', 'file_access:exp=0.05:1'])
+    }
+  })
+
+  // ffmpeg closes a jump of more than 10 s. Then the sound comes too early, when it is a file of its own, and the subtitles
+  // beside the video too late (measured: by the 13 s that were missing); a part that is cut out shows another place.
+  it('what comes after a gap stays at its time; other jumps are still closed', () => {
+    expect(flag(buildDownloadArgs(base({ gaps: 1 })), '--ppa')).toBe('ffmpeg:-dts_delta_threshold 30')
+    expect(flag(buildDownloadArgs(base({ gaps: 13 })), '--ppa')).toBe('ffmpeg:-dts_delta_threshold 390')
+    for (const patch of [{}, { gaps: 0 }]) expect(buildDownloadArgs(base(patch))).not.toContain('--ppa')
+    // Between the first piece and the part of it that is wanted there can be hours.
+    expect(flag(buildDownloadArgs(base({ gaps: 1, clip: { start: 5, pieces: true, hls: true } })), '--ppa')).toBe('ffmpeg:-dts_delta_threshold 1000000')
+  })
+
+  describe('a look', () => {
+    const look = { formatId: '137', file: 'Me at the zoo.f137.mp4' }
+    /** Everything that a download can have besides. */
+    const rest: Partial<DownloadArgsInput> = { settings: ALL, subtitles: FULL, infoJson: 'C:\\t\\yk-info-1.json', connections: 8, formatSelector: '137+140', formatIds: ['137', '140'], gaps: 2, plan: { ext: 'mkv', merge: 'mkv' } }
+
+    it('is one connection for one format, from the page, and does nothing but add pieces to its file', () => {
+      const a = buildDownloadArgs(base({ ...rest, look }))
+      expect(a.slice(buildCommonArgs(base()).length)).toEqual([
+        ...['-f', '137', '--fixup', 'never', '--no-playlist', '-N', '1'],
+        ...['--retries', '1', '--fragment-retries', '2', '--retry-sleep', 'fragment:0.5', '--retry-sleep', 'http:0.5'],
+        ...['--file-access-retries', '10', '--retry-sleep', 'file_access:exp=0.05:1', '--no-mtime', '--windows-filenames', '--continue', '--keep-fragments', '--no-quiet'],
+        ...PROGRESS_ARGS,
+        ...['-o', 'C:\\Users\\me\\Downloads\\Yakala\\Me at the zoo.f137.mp4', '--', 'https://www.youtube.com/watch?v=jNQXAC9IVRw']
+      ])
+      // For each piece that does not come, and the answers to three requests.
+      expect(waits(a, 'fragment')).toBe(1)
+    })
+
+    it('up to the piece: it ends at the first that does not come, and is the same otherwise', () => {
+      const to = buildDownloadArgs(base({ ...rest, look: { ...look, upTo: true } }))
+      expect(to).toEqual(buildDownloadArgs(base({ ...rest, look })).map((x) => (x === '--no-quiet' ? '--abort-on-unavailable-fragments' : x)))
+    })
+
+    it('has the cookies, headers, proxy and speed limit of the download', () => {
+      const a = buildDownloadArgs(base({ look, proxy: 'http://p:1', cookieFile: 'C:\\t\\c.txt', headers: [['Referer', 'https://page/']], limitBytesPerSec: 512_000 }))
+      expect(['--proxy', '--cookies', '--add-headers', '--limit-rate'].map((name) => flag(a, name))).toEqual(['http://p:1', 'C:\\t\\c.txt', 'Referer:https://page/', '512000'])
+    })
+
+    it.each<[string, string, string]>([
+      ['Yüzde %50.mp4', '0', 'Yüzde %%50.mp4'],
+      ['%(title)s.fhls-2.5M.mp4', 'hls-2.5M', '%%(title)s.fhls-2.5M.mp4'],
+      ['V.fvideo=4500000.m4s', 'video=4500000', 'V.fvideo=4500000.m4s']
+    ])('writes to the file that is there: %s', (file, formatId, name) => {
+      const a = buildDownloadArgs(base({ look: { formatId, file } }))
+      expect(flag(a, '-o')).toBe(`C:\\Users\\me\\Downloads\\Yakala\\${name}`)
+      expect(flag(a, '-f')).toBe(formatId)
+    })
+
+    it('a folder is written as the download wrote it, however deep', () => {
+      for (const length of [100, 160, 170, 180, 190, 200, 240])
+        for (const extendedPaths of [false, true]) {
+          const at = { outputDir: `C:\\${'d'.repeat(length)}`, formatSelector: '137+140', formatIds: ['137', '140'], extendedPaths }
+          const dirOf = (args: string[]): string | undefined => flag(args, '-o')?.replace(/[^\\]+$/, '')
+          expect(dirOf(buildDownloadArgs(base({ ...at, look }))), `${length}`).toBe(dirOf(buildDownloadArgs(base(at))))
+        }
+    })
+  })
+
+  describe('a piece of the subtitles does not come', () => {
+    it('alone: a run for nothing but them, that leaves such pieces out and says which', () => {
+      for (const embed of [true, false]) {
+        const a = buildDownloadArgs(base({ settings: ALL, subtitles: { ...FULL, embed }, subtitlesFirst: 'alone' }))
+        for (const x of ['--skip-download', '--write-subs', '--ignore-errors', '--no-quiet', '--keep-fragments']) expect(a).toContain(x)
+        for (const x of ['--abort-on-unavailable-fragments', '--embed-subs', '--convert-subs', '--embed-thumbnail', '--no-overwrites']) expect(a).not.toContain(x)
+        expect(flag(a, '--sub-langs')).toBe('tr,en')
+        // One second for each piece that does not come.
+        expect([flag(a, '--fragment-retries'), waits(a, 'fragment')]).toEqual(['2', 1])
+      }
+    })
+
+    it('there: the run for the video takes them as they are in the folder; they end up where the person wants them', () => {
+      for (const embed of [true, false]) {
+        const subtitles = { ...FULL, embed }
+        const a = buildDownloadArgs(base({ settings: ALL, subtitles, subtitlesFirst: 'there' }))
+        expect(a.filter((x) => x !== '--no-overwrites')).toEqual(buildDownloadArgs(base({ settings: ALL, subtitles })))
+        expect(a).toContain('--no-overwrites')
+        expect(a).toContain(embed ? '--embed-subs' : '--convert-subs')
+      }
+    })
   })
 })
 
@@ -89,7 +228,7 @@ describe('download args', () => {
     expect(flag(a, '-N')).toBe('8')
     expect(flag(a, '--retries')).toBe('10')
     expect(flag(a, '--fragment-retries')).toBe('10')
-    expect(flag(a, '--file-access-retries')).toBe('5')
+    expect(flag(a, '--file-access-retries')).toBe('10')
     expect(a.slice(-2)).toEqual(['--', 'https://www.youtube.com/watch?v=jNQXAC9IVRw'])
     expect(flag(a, '-o')).toBe('C:\\Users\\me\\Downloads\\Yakala\\Me at the zoo.%(ext)s')
     expect(a.some((x) => /^download:YKP /.test(x))).toBe(true)

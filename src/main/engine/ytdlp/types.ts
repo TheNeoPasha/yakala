@@ -31,6 +31,14 @@ export interface YtFormat {
   /** yt-dlp uses true / false / 'maybe' */
   has_drm?: boolean | string | null
   http_headers?: Record<string, string> | null
+  /** DASH manifests: one entry per fragment with its duration (the header has none); YouTube's "dashy" ranges: without. */
+  fragments?: Array<{ url?: string | null; path?: string | null; duration?: number | null }> | string | null
+  /** A media playlist handed over instead of being fetched (yt-dlp's HLS downloader uses it when present). */
+  hls_media_playlist_data?: string | null
+  /** YouTube: unix seconds from which its URLs are served (about 5 s after the page was read). */
+  available_at?: number | null
+  /** Which discontinuity of an HLS playlist this format is. */
+  format_index?: number | null
 }
 
 export interface YtSubtitleEntry {
@@ -75,6 +83,9 @@ export interface YtInfo extends YtFormat {
   automatic_captions?: Record<string, YtSubtitleEntry[] | null> | null
   _has_drm?: boolean | null
   playlist_count?: number | null
+  /** Of an entry: its place in the list, as --playlist-items counts. */
+  playlist_index?: number | null
   entries?: Array<YtInfo | null> | null
   n_entries?: number | null
+  chapters?: Array<{ start_time?: number | null; end_time?: number | null; title?: string | null } | null> | null
 }

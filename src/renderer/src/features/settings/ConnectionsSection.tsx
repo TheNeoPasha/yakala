@@ -4,6 +4,7 @@ import type { AiAppLink, AiLinks } from '../../../../shared/types'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { CopyButton } from '../../components/ui/CopyButton'
+import { useNow } from '../../hooks/useEnvironment'
 import { useT } from '../../i18n/useT'
 import { aiButtonLabel, aiButtons, aiHint, aiManual, aiStateText, manualOpenByDefault, type AiButton } from '../../lib/ai'
 import { cn } from '../../lib/cn'
@@ -11,7 +12,7 @@ import { actions } from '../../state/actions'
 import { useData } from '../../state/data'
 import { ui, useUi } from '../../state/ui'
 import { Row, Section } from './parts'
-import { connectedBrowsers } from '../extension/guide'
+import { connectedBrowsers, outdatedBrowser } from '../extension/guide'
 import { PairedBrowsers } from '../extension/PairedBrowsers'
 
 /**
@@ -19,8 +20,10 @@ import { PairedBrowsers } from '../extension/PairedBrowsers'
  * Below it, the browsers connected through a pairing (Firefox), each of which can be removed.
  */
 function ExtensionRow(): ReactElement {
-  const c = useT().settings.connections
+  const t = useT()
+  const c = t.settings.connections
   const ext = useData((s) => s.extension)
+  const old = outdatedBrowser(ext, useData((s) => s.appInfo?.extensionVersion), useNow())
   return (
     <div>
       <Row title={c.extension} hint={ext.connected ? c.extensionConnected(connectedBrowsers(ext)) : c.extensionHint}>
@@ -28,6 +31,7 @@ function ExtensionRow(): ReactElement {
           {c.extensionInstall}
         </Button>
       </Row>
+      {old ? <p className="-mt-2 px-5 pb-4 text-12 leading-[17px] text-warning-fg">{t.update.extensionOld(old.browser, old.version)}</p> : null}
       <PairedBrowsers />
     </div>
   )

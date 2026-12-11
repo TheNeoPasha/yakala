@@ -28,14 +28,18 @@ import type {
   QualityOption,
   Settings
 } from '../../shared/types'
+import { CLIP_MIN_SECONDS, clipBytes, clipKey, clipLength, coerceClip } from '../../shared/clip'
 import {
   EngineError,
   type CreateDownloadManager,
   type DownloadManager,
   type DownloadTask,
+  type TakeOutcome,
   type TaskCallbacks,
   type TaskResult
 } from '../contracts'
+import { sessionAtRisk } from '../engine/session'
+import { itemOf } from '../engine/ytdlp/playlist'
 import { BIDI_CONTROLS, isPathInside, sanitizeFileName, splitExt } from '../util/files'
 import { isHttpUrl, siteNameFromUrl } from '../util/url'
 import {
@@ -64,6 +68,8 @@ export interface ManagerTuning {
   stopTimeoutMs: number
   /** Same, during dispose() (app quit must not hang). */
   disposeTimeoutMs: number
+  /** How long take() waits for the first bytes (the browser holds its download back for at most 15 s). */
+  takeTimeoutMs: number
   maxFinished: number
   maxPlaylistEntries: number
   storeDebounceMs: number
@@ -78,6 +84,7 @@ export const DEFAULT_MANAGER_TUNING: ManagerTuning = {
   probeCacheMax: 200,
   stopTimeoutMs: 15_000,
   disposeTimeoutMs: 5000,
+  takeTimeoutMs: 8000,
   maxFinished: 5000,
   maxPlaylistEntries: 1000,
   storeDebounceMs: 1000,
@@ -108,7 +115,7 @@ const ACTIVE: ReadonlySet<DownloadStatus> = new Set<DownloadStatus>([
 const RUNNING: ReadonlySet<DownloadStatus> = new Set<DownloadStatus>(['downloading', 'merging', 'processing'])
 const INTERRUPTED: ReadonlySet<DownloadStatus> = new Set<DownloadStatus>(['probing', 'downloading', 'merging', 'processing'])
 const FINISHED: ReadonlySet<DownloadStatus> = new Set<DownloadStatus>(['completed', 'failed', 'canceled'])
-const TRANSIENT: ReadonlySet<ErrorCode> = new Set<ErrorCode>(['network', 'rate-limited'])
+const TRANSIENT: ReadonlySet<ErrorCode> = new Set<ErrorCode>(['network', 'rate-limited', 'pieces-refused'])
 /** Progress since the last failure that earns the item a fresh set of automatic retries. */
 const RETRY_RESET_BYTES = 1024 * 1024
 
@@ -224,6 +231,8 @@ export function validateRequest(raw: unknown): Validated {
   if (filename) req.filename = filename
   const pageUrl = httpUrl(raw.pageUrl)
   if (pageUrl) req.pageUrl = pageUrl
+  const finalUrl = httpUrl(raw.finalUrl)
+  if (finalUrl && req.kind === 'file' && finalUrl !== req.url) req.finalUrl = finalUrl
   if (typeof raw.outputDir === 'string') {
     const dir = raw.outputDir.trim()
     if (dir && dir.length <= 1000 && isAbsolute(dir) && !dir.includes('\0')) req.outputDir = normalizeDir(dir)
@@ -241,6 +250,11 @@ export function validateRequest(raw: unknown): Validated {
   if (subtitles) req.subtitles = subtitles
   const playlist = coercePlaylistRef(raw.playlist)
   if (playlist) req.playlist = playlist
+  if (raw.clip !== undefined) {
+    const clip = coerceClip(raw.clip)
+    if (!clip || req.kind === 'file') return fail('Not a usable part of the video')
+    req.clip = clip
+  }
   if (typeof raw.noPlaylist === 'boolean') req.noPlaylist = raw.noPlaylist
   if (typeof raw.startPaused === 'boolean') req.startPaused = raw.startPaused
   return { req, cookies: cookies?.length ? cookies : undefined }
@@ -308,6 +322,18 @@ function deferred(): Deferred {
   return { promise, resolve }
 }
 
+/** Resolves when `p` has settled, and after `ms` in any case. */
+function settled(p: Promise<unknown>, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms)
+    const done = (): void => {
+      clearTimeout(timer)
+      resolve()
+    }
+    p.then(done, done)
+  })
+}
+
 function toAppError(e: unknown, fallback: ErrorCode = 'unknown'): AppError {
   if (EngineError.is(e)) {
     const code = ERROR_CODES.includes(e.code) ? e.code : fallback
@@ -355,6 +381,7 @@ function cleanProgress(p: unknown, prev: DownloadProgress): DownloadProgress {
     if (n !== undefined) out[key] = key === 'percent' ? Math.min(100, n) : n
   }
   if (typeof p.totalApprox === 'boolean') out.totalApprox = p.totalApprox
+  if (p.restarted === true) out.restarted = true
   const stages = ['video', 'audio', 'file', 'merge', 'post'] as const
   const stage = stages.find((s) => s === p.stage)
   if (stage) out.stage = stage
@@ -366,9 +393,9 @@ function cleanProgress(p: unknown, prev: DownloadProgress): DownloadProgress {
   return out
 }
 
-/** Progress without the live-only fields (speed, ETA, connections). */
+/** Progress without the live-only fields (speed, ETA, connections, that it started over). */
 function restingProgress(p: DownloadProgress): DownloadProgress {
-  const { speed: _s, eta: _e, connections: _c, ...rest } = p
+  const { speed: _s, eta: _e, connections: _c, restarted: _r, ...rest } = p
   return rest
 }
 
@@ -411,8 +438,8 @@ export function pathKey(p: string): string {
 }
 
 /**
- * Same link + same quality + same output = the same download. Different subtitles, a different
- * file name or folder are a different file the user asked for, not a duplicate to merge away.
+ * Same link + same quality + same output = the same download. Different subtitles, another part of the
+ * video, a different file name or folder are a different file the user asked for, not a duplicate to merge away.
  * `folder` is the one the item really writes to, compared as Windows compares folders. A probe
  * rewrites the request afterwards (page link → media link, the chosen row's selector, "file"), so
  * the key is taken once, from what was asked, and kept with the item (DownloadItem.dedupeKey);
@@ -422,8 +449,10 @@ function dedupeKey(req: DownloadRequest, folder: string): string {
   const subs = req.subtitles?.enabled
     ? JSON.stringify([[...(req.subtitles.langs ?? [])].sort(), !!req.subtitles.embed, !!req.subtitles.auto])
     : ''
-  const raw = [req.url, req.qualityId ?? '', req.formatSelector ?? '', subs, req.filename ?? '', pathKey(folder)].join('\u0000')
-  return createHash('sha256').update(raw).digest('base64url')
+  const raw = [req.url, req.qualityId ?? '', req.formatSelector ?? '', subs, req.filename ?? '', pathKey(folder)]
+  // Added only for a part: the keys of whole videos stay what lists already saved say.
+  if (req.clip) raw.push(clipKey(req.clip))
+  return createHash('sha256').update(raw.join('\u0000')).digest('base64url')
 }
 
 /**
@@ -793,15 +822,21 @@ export function createDownloadManagerWith(
     if (ids.length === 0) return
     for (const id of ids) {
       const rec = recs.get(id)
-      if (rec) dropRecord(rec)
+      if (!rec) continue
+      // What there is of a video that failed goes with its row, as in remove(): nobody would know of it any more.
+      if (rec.item.status === 'failed') void discardPartials(rec.item)
+      dropRecord(rec)
     }
     log.info(`pruned ${ids.length} old finished downloads`)
     emitRemoved(ids)
   }
 
+  /** For the engine, which only reads them. */
+  const others = (): DownloadItem[] => [...recs.values()].map((rec) => rec.item)
+
   const discardPartials = async (item: DownloadItem): Promise<void> => {
     try {
-      await engine.discard(snapshot(item))
+      await engine.discard(snapshot(item), others)
     } catch (e) {
       log.warn(`could not delete partial data of ${item.id}`, e)
     }
@@ -880,6 +915,7 @@ export function createDownloadManagerWith(
         rec.item.engineState = state
         persistOnly(rec)
       },
+      saveNow: () => store.flush(),
       onLog(line) {
         if (typeof line === 'string') log.debug(`[${rec.item.id.slice(0, 8)}] ${line.slice(0, 2000)}`)
       }
@@ -942,7 +978,7 @@ export function createDownloadManagerWith(
     touch(rec, true)
     let task: DownloadTask
     try {
-      task = engine.start(snapshot(item), { settings: settings.get(), limiter, cookies: cookieJar.get(item.id) }, callbacksFor(rec, gen))
+      task = engine.start(snapshot(item), { settings: settings.get(), limiter, cookies: cookieJar.get(item.id), others }, callbacksFor(rec, gen))
     } catch (e) {
       onTaskError(rec, gen, e)
       return
@@ -977,6 +1013,8 @@ export function createDownloadManagerWith(
     item.error = undefined
     item.engineState = undefined
     delete item.fileMissing
+    if (result?.missingPieces) item.missingPieces = result.missingPieces
+    else delete item.missingPieces
     item.progress = { downloadedBytes: size, totalBytes: size, percent: 100, ...(item.progress.stage ? { stage: item.progress.stage } : {}) }
     rec.autoRetries = 0
     rec.failBytes = 0
@@ -1058,7 +1096,9 @@ export function createDownloadManagerWith(
     // retry would only knock again, so the user gets the honest error (and the retry button) now.
     const serverWait = retryAfterOf(err)
     const horizon = tuning.autoRetryDelaysMs[tuning.autoRetryDelaysMs.length - 1] ?? 0
-    if (TRANSIENT.has(error.code) && !(serverWait !== undefined && serverWait > horizon)) {
+    // For a file "too many requests" is about connections: there the waits are kept to.
+    const complained = item.kind === 'media' && sessionAtRisk(error.code, cookieJar.get(item.id))
+    if (TRANSIENT.has(error.code) && !complained && !(serverWait !== undefined && serverWait > horizon)) {
       if (item.progress.downloadedBytes >= rec.failBytes + RETRY_RESET_BYTES) rec.autoRetries = 0
       rec.failBytes = item.progress.downloadedBytes
       if (rec.autoRetries < tuning.autoRetryDelaysMs.length) {
@@ -1294,18 +1334,26 @@ export function createDownloadManagerWith(
     rec.probeAbort = undefined
     switch (result.type) {
       case 'video':
+        if (startsTooLate(rec, result.info)) return
         applyMedia(rec, result.info)
         afterProbe(rec)
         return
       case 'file':
+        if (rec.item.request.clip) {
+          setFailed(rec, { code: 'unsupported', message: 'A part can only be taken from a video page, not from a link to a file' })
+          return
+        }
         applyFile(rec, result.file)
         afterProbe(rec)
         return
       case 'playlist': {
         const noPlaylist = rec.item.request.noPlaylist ?? true
         if (noPlaylist && result.video) {
+          if (startsTooLate(rec, result.video)) return
           applyMedia(rec, result.video)
           afterProbe(rec)
+        } else if (rec.item.request.clip) {
+          setFailed(rec, { code: 'unsupported', message: 'A part can only be taken from one video, not from a list' })
         } else if (rec.item.request.source === 'api') {
           // A program with the local key (an AI connection) never gets a whole list or channel queued
           // (up to a thousand videos): it asks for the videos one by one. The bridge refuses lists before it
@@ -1322,6 +1370,15 @@ export function createDownloadManagerWith(
       default:
         setFailed(rec, { code: 'unknown', message: 'Unexpected probe result' })
     }
+  }
+
+  /** A part that begins after the end of the video: said now, not after yt-dlp ran. */
+  const startsTooLate = (rec: Rec, info: MediaInfo): boolean => {
+    const clip = rec.item.request.clip
+    const full = isPlainObject(info) ? finiteNonNeg(info.duration) : undefined
+    if (!clip || !full || clip.start < full - CLIP_MIN_SECONDS + 0.001) return false
+    setFailed(rec, { code: 'unsupported', message: `The part begins at ${clip.start} s, but the video is only ${full} s long` })
+    return true
   }
 
   const applyMedia = (rec: Rec, info: MediaInfo): void => {
@@ -1341,7 +1398,12 @@ export function createDownloadManagerWith(
     if (title) item.title = title
     item.thumbnail ??= httpUrl(info.thumbnail)
     item.site = text(info.site, 200) ?? item.site
-    item.duration ??= finiteNonNeg(info.duration)
+    const full = finiteNonNeg(info.duration)
+    if (req.clip) {
+      // The request keeps the video's length (the part's end may be "to the end"); the list shows the part's.
+      if (full !== undefined) req.duration = full
+      item.duration = clipLength(req.clip, full) ?? item.duration
+    } else item.duration ??= full
     const q = chooseQuality(info.qualities, req.qualityId)
     if (q) {
       // A row standing in for "compat-best" only describes it: the engine keeps its own H.264 + AAC
@@ -1350,11 +1412,11 @@ export function createDownloadManagerWith(
       if (!describesOnly && !req.formatSelector && typeof q.formatSelector === 'string' && q.formatSelector) req.formatSelector = q.formatSelector
       item.qualityLabel = req.qualityLabel ?? text(q.label, 100) ?? item.qualityLabel
       item.qualityDetail = req.qualityDetail ?? text(q.detail, 200) ?? item.qualityDetail
-      const size = finiteNonNeg(q.filesize)
+      const size = clipBytes(finiteNonNeg(q.filesize), full, req.clip, q.kind !== 'audio')
       if (size && !req.expectedSize) {
         req.expectedSize = size
         item.progress.totalBytes = size
-        if (q.filesizeApprox) item.progress.totalApprox = true
+        if (q.filesizeApprox || req.clip) item.progress.totalApprox = true
       }
       if (!item.ext && typeof q.ext === 'string' && /^[a-z0-9]{1,10}$/i.test(q.ext)) item.ext = q.ext.toLowerCase()
     }
@@ -1369,6 +1431,8 @@ export function createDownloadManagerWith(
     if (!isPlainObject(file)) return
     const fileHeaders = validateHeaders(file.headers)
     if (fileHeaders) req.headers = { ...fileHeaders, ...(req.headers ?? {}) }
+    const finalUrl = httpUrl(file.finalUrl)
+    if (finalUrl && file.url === req.url) req.finalUrl = finalUrl
     const name = text(file.filename, 1000)
     if (name) item.title = name
     const size = finiteNonNeg(file.size)
@@ -1445,6 +1509,34 @@ export function createDownloadManagerWith(
   /* Adding                                                                               */
   /* ---------------------------------------------------------------------------------- */
 
+  const newItem = (req: DownloadRequest, outputDir: string, key: string, status: DownloadStatus): DownloadItem => {
+    const now = Date.now()
+    const item: DownloadItem = {
+      id: randomUUID(),
+      kind: req.kind ?? 'media',
+      status,
+      request: req,
+      title: req.title ?? (req.kind === 'file' ? urlFileName(req.url) : undefined) ?? (req.url || 'Link'),
+      outputDir,
+      progress: { downloadedBytes: 0 },
+      createdAt: now,
+      updatedAt: now,
+      dedupeKey: key
+    }
+    if (req.expectedSize !== undefined) {
+      item.progress.totalBytes = req.expectedSize
+      if (req.clip) item.progress.totalApprox = true
+    }
+    if (req.thumbnail) item.thumbnail = req.thumbnail
+    const site = req.site ?? (req.url ? siteNameFromUrl(req.url) : '')
+    if (site) item.site = site
+    const length = req.clip ? clipLength(req.clip, req.duration) : req.duration
+    if (length !== undefined) item.duration = length
+    if (req.qualityLabel) item.qualityLabel = req.qualityLabel
+    if (req.qualityDetail) item.qualityDetail = req.qualityDetail
+    return item
+  }
+
   const createItem = (raw: unknown, s: Settings): { rec: Rec; isNew: boolean } => {
     const v = validateRequest(raw)
     const req = v.req
@@ -1459,27 +1551,8 @@ export function createDownloadManagerWith(
         return { rec: existing, isNew: false }
       }
     }
-    const now = Date.now()
     const status: DownloadStatus = v.error ? 'failed' : !req.kind ? 'probing' : req.startPaused ? 'paused' : 'queued'
-    const item: DownloadItem = {
-      id: randomUUID(),
-      kind: req.kind ?? 'media',
-      status,
-      request: req,
-      title: req.title ?? (req.kind === 'file' ? urlFileName(req.url) : undefined) ?? (req.url || 'Link'),
-      outputDir,
-      progress: { downloadedBytes: 0 },
-      createdAt: now,
-      updatedAt: now,
-      dedupeKey: key
-    }
-    if (req.expectedSize !== undefined) item.progress.totalBytes = req.expectedSize
-    if (req.thumbnail) item.thumbnail = req.thumbnail
-    const site = req.site ?? (req.url ? siteNameFromUrl(req.url) : '')
-    if (site) item.site = site
-    if (req.duration !== undefined) item.duration = req.duration
-    if (req.qualityLabel) item.qualityLabel = req.qualityLabel
-    if (req.qualityDetail) item.qualityDetail = req.qualityDetail
+    const item = newItem(req, outputDir, key, status)
     if (v.error) item.error = v.error
     const rec = register(item)
     if (v.cookies) cookieJar.set(item.id, v.cookies)
@@ -1493,6 +1566,133 @@ export function createDownloadManagerWith(
       schedulePump()
     }
     return { rec, isNew: true }
+  }
+
+  /** Offers that are being decided (take), by the download they ask for. */
+  const takes = new Map<string, { outcome: Promise<TakeOutcome>; giveUp: (why: string) => void }>()
+  const notTaken = (code: ErrorCode, message: string): TakeOutcome => ({ ok: false, error: { code, message } })
+
+  /** See DownloadManager.take. */
+  const take = async (raw: DownloadRequest): Promise<TakeOutcome> => {
+    if (!started || disposed) return notTaken('unknown', 'Yakala is not ready')
+    const v = validateRequest(raw)
+    if (v.error) return { ok: false, error: v.error }
+    const req = v.req
+    if (req.kind !== 'file') return notTaken('unsupported', 'Only files are taken over')
+    req.qualityId = 'file'
+    const outputDir = resolveOutputDir(req, settings.get())
+    const key = dedupeKey(req, outputDir)
+    // An address may give another file each time it is opened.
+    const already = (item: DownloadItem): TakeOutcome =>
+      req.expectedSize === undefined || req.expectedSize === item.progress.totalBytes
+        ? { ok: true, item: snapshot(item), duplicate: true }
+        : notTaken('unknown', 'Yakala downloads another file of this address')
+    // Clicked twice, or offered again because the answer got lost: one download, and one answer for both.
+    const same = takes.get(key)
+    if (same) {
+      const r = await same.outcome
+      return r.ok ? already(r.item) : r
+    }
+    const twin = findActiveDuplicate(key, false)
+    if (twin) {
+      // One that waits, is paused or gets nothing right now may never get the file: the browser goes on then.
+      const { connections = 0, speed } = twin.item.progress
+      return twin.active && connections > 0 && speed !== 0 ? already(twin.item) : notTaken('unknown', 'This download already waits in the list')
+    }
+    let giveUp!: (why: string) => void
+    const givenUp = new Promise<{ error: EngineError }>((r) => (giveUp = (why) => r({ error: new EngineError('network', why) })))
+    const timer = setTimeout(() => giveUp('No bytes arrived in time'), tuning.takeTimeoutMs)
+    const outcome = startTaken(req, v.cookies, outputDir, key, givenUp).finally(() => {
+      clearTimeout(timer)
+      takes.delete(key)
+    })
+    takes.set(key, { outcome, giveUp })
+    return outcome
+  }
+
+  /**
+   * Starts what was offered and decides who goes on with it. It enters the list only once its bytes come; when the
+   * browser has to go on, nothing of it is left.
+   */
+  const startTaken = async (
+    req: DownloadRequest,
+    cookies: CookieRecord[] | undefined,
+    outputDir: string,
+    key: string,
+    givenUp: Promise<{ error: EngineError }>
+  ): Promise<TakeOutcome> => {
+    try {
+      const late = await Promise.race([mkdir(outputDir, { recursive: true }).then(() => undefined), givenUp])
+      if (late) return { ok: false, error: toAppError(late.error) }
+    } catch (e) {
+      return { ok: false, error: await folderError(e, outputDir) }
+    }
+    const item = newItem(req, outputDir, key, 'downloading')
+    item.startedAt = item.createdAt
+    // Until the download runs its reports are kept here; from then on they go the usual way.
+    let live: TaskCallbacks | undefined
+    let progress: DownloadProgress | undefined
+    let state: Record<string, unknown> | undefined
+    const meta: Record<string, unknown> = {}
+    let begun!: () => void
+    const begins = new Promise<{ begun: true }>((r) => (begun = () => r({ begun: true })))
+    let other: { error: EngineError } | undefined
+    const compare = (size: number | undefined): void => {
+      if (req.expectedSize === undefined || req.expectedSize === size) return
+      other ??= { error: new EngineError('not-a-file', `The server gives Yakala ${size ?? 'an unknown number of'} bytes, the browser ${req.expectedSize}`) }
+    }
+    const cb: TaskCallbacks = {
+      onProgress(p) {
+        if (live) return live.onProgress(p)
+        progress = p
+        if (p.totalBytes !== undefined || p.downloadedBytes > 0) compare(p.totalBytes)
+        if (other || p.downloadedBytes > 0) begun()
+      },
+      onStatus: (st) => live?.onStatus(st),
+      onMeta: (m) => (live ? live.onMeta(m) : void Object.assign(meta, m)),
+      onEngineState: (st) => (live ? live.onEngineState(st) : void (state = st)),
+      saveNow: () => live?.saveNow?.() ?? Promise.resolve(),
+      onLog: (line) => live?.onLog?.(line)
+    }
+    let task: DownloadTask
+    try {
+      task = engine.start(snapshot(item), { settings: settings.get(), limiter, cookies }, cb)
+    } catch (e) {
+      return { ok: false, error: toAppError(e) }
+    }
+    const ended = task.done.then(
+      (result) => ({ result }),
+      (error: unknown) => ({ error })
+    )
+    const first = await Promise.race([begins, ended, givenUp])
+    if ('result' in first) compare(first.result.size)
+    const failed = other ?? ('error' in first ? first : disposed ? { error: new EngineError('network', 'Yakala is closing') } : undefined)
+    if (failed) {
+      const clean = async (): Promise<void> => {
+        await task.cancel().catch(() => undefined)
+        const end = await ended
+        // A very small file may have been finished already, a part has stayed when the connection broke.
+        if ('result' in end) await rm(end.result.filePath, { force: true }).catch(() => undefined)
+        else if (state) await engine.discard({ ...snapshot(item), engineState: state }).catch(() => undefined)
+      }
+      await settled(clean(), tuning.stopTimeoutMs)
+      return { ok: false, error: toAppError(failed.error) }
+    }
+    const rec = register(item)
+    if (cookies) cookieJar.set(item.id, cookies)
+    rec.active = true
+    rec.task = task
+    const gen = ++rec.gen
+    rec.idle = deferred()
+    applyMeta(item, meta)
+    if (progress) item.progress = cleanProgress(progress, item.progress)
+    if (state) item.engineState = state
+    live = callbacksFor(rec, gen)
+    touch(rec, true)
+    void ended.then((end) => ('result' in end ? onTaskDone(rec, gen, end.result) : onTaskError(rec, gen, end.error)))
+    // The browser drops its own download when it hears this: the list has to be on the disk by then.
+    await store.flush()
+    return { ok: true, item: snapshot(item), duplicate: false }
   }
 
   const ensureDirs = async (dirs: Iterable<string>): Promise<void> => {
@@ -1715,6 +1915,8 @@ export function createDownloadManagerWith(
       for (const { item } of recs.values()) {
         if (item.status === 'failed' || item.status === 'canceled') continue
         if (item.request.url === url || item.request.pageUrl === url) return true
+        // A row of a post with several videos: the post's own link (engine/ytdlp/playlist.ts).
+        if (item.request.url.startsWith(url) && itemOf(item.request.url).page === url) return true
       }
       return false
     },
@@ -1751,6 +1953,8 @@ export function createDownloadManagerWith(
       }
       return answer
     },
+
+    take,
 
     pause,
     resume,
@@ -1806,6 +2010,10 @@ export function createDownloadManagerWith(
         }
       }
       const waits: Promise<void>[] = []
+      for (const t of takes.values()) {
+        t.giveUp('Yakala is closing')
+        waits.push(settled(t.outcome, tuning.disposeTimeoutMs))
+      }
       for (const rec of recs.values()) {
         if (!rec.active) continue
         rec.stopping ??= 'dispose'
@@ -1823,7 +2031,7 @@ export function createDownloadManagerWith(
     },
 
     flushSync() {
-      if (persist && !disposed) store.flushSync()
+      if (persist) store.flushSync()
     }
   }
   return manager

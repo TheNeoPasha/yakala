@@ -182,8 +182,9 @@ export function isLossless(item: DownloadItem): boolean {
   return item.kind === 'media' && item.request.qualityId !== 'audio-mp3'
 }
 
-/** Whether the lossless / converted badge means anything for this row (not for failures). */
+/** Whether the lossless / converted badge means anything for this row: not for failures, and nothing that lacks pieces is "lossless". */
 export function showsQualityBadge(item: DownloadItem): boolean {
+  if (isLossless(item) && lackedPieces(item)) return false
   return item.kind === 'media' && item.status !== 'failed' && item.status !== 'canceled'
 }
 
@@ -205,8 +206,18 @@ export function needsBrowserSession(code: ErrorCode | undefined): boolean {
   return code === 'login-required' || code === 'age-restricted' || code === 'private'
 }
 
+/**
+ * Failures only the page in the browser gets past: a fresh link (the old one has expired) or an "are you
+ * human" check. The address to open there, with or without the extension; none for an expired link whose
+ * page is not known.
+ */
+export function browserPageFor(code: ErrorCode | undefined, url: string, pageUrl: string | undefined): string | undefined {
+  if (code === 'browser-check' || code === 'not-a-file') return pageUrl || url
+  return code === 'link-expired' ? pageUrl : undefined
+}
+
 /** Failures that will not change by trying again (DRM is never circumvented). */
-const PERMANENT_ERRORS = new Set(['drm', 'unsupported', 'invalid-url'])
+const PERMANENT_ERRORS = new Set(['drm', 'unsupported', 'invalid-url', 'no-parts'])
 
 export function isRetryable(item: DownloadItem): boolean {
   if (item.status === 'canceled') return true
@@ -236,6 +247,14 @@ export function primaryAction(item: DownloadItem): PrimaryAction {
   }
 }
 
+/**
+ * How many pieces a finished video lacks because its site did not have them. Also once its file is gone: downloaded again in the
+ * same quality it would lack them again.
+ */
+export function lackedPieces(item: DownloadItem): number {
+  return item.status === 'completed' ? (item.missingPieces ?? 0) : 0
+}
+
 /** Upper-case for technical tokens (file extensions): locale-independent, so "zip" never becomes "ZİP". */
 export function upperToken(s: string): string {
   return s.toUpperCase()
@@ -248,5 +267,7 @@ export const can = {
   retry: (i: DownloadItem): boolean => isRetryable(i),
   open: (i: DownloadItem): boolean => i.status === 'completed' && !i.fileMissing,
   showInFolder: (i: DownloadItem): boolean => !(i.status === 'completed' && i.fileMissing),
+  /** There are details: why it failed, or what it lacks. */
+  explain: (i: DownloadItem): boolean => i.status === 'failed' || lackedPieces(i) > 0,
   deleteFile: (i: DownloadItem): boolean => i.status === 'completed' && !i.fileMissing && !!i.filePath
 }

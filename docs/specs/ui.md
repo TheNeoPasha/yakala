@@ -60,14 +60,21 @@ window 1180×760, minimum 900×600 — everything must look good at both.
    * thumbnail 16:9 (~120×68, rounded, duration badge, graceful fallback gradient + site
      initial when missing or failing to load), title (1 line, ellipsis, full title in tooltip),
      meta line: site · quality chip ("4K", "1080p60") · codec/container ("AV1 · MKV") · size ·
-     small **"Kayıpsız"** badge (tooltip: "Orijinal görüntü ve ses, yeniden kodlanmadan kaydedilir.").
+     small **"Kayıpsız"** badge (tooltip: "Orijinal görüntü ve ses, yeniden kodlanmadan kaydedilir.") ·
+     a chip with scissors and the range ("1:20–1:50") when only a part was asked for (tooltip: the
+     chapter's name, or "Videonun yalnızca bu kısmı."); the duration badge is then the part's.
    * progress: gradient bar + "%45 · 12,3 MB/sn · 1 dk 20 sn kaldı · 230 MB / 512 MB";
      stage texts: probing "Bilgiler alınıyor…" (shimmer), queued "Sırada", downloading video/
      audio parts ("Görüntü indiriliyor (1/2)" / "Ses indiriliyor (2/2)"), merging "Birleştiriliyor
      (kayıpsız)…" (indeterminate), processing "Son dokunuşlar…", paused "Duraklatıldı · %45",
      completed "Tamamlandı · 512 MB · 2 dk önce" with a check, failed: friendly message from the
      error code + "Tekrar dene" + "Ayrıntılar" (shows `error.detail`), fileMissing: "Dosya taşınmış
-     veya silinmiş".
+     veya silinmiş", `missingPieces` (the site did not have all of the video): a warning triangle
+     instead of the check, no "Kayıpsız" badge, and "Tamamlandı, ama sitede 2 parçası yoktu · 386 MB
+     · 1 sa önce". What that means is its tooltip, is read with the row by a screen reader, and opens
+     from "Ayrıntılar" in the row's menu for the keyboard. When only a part was asked for
+     (`request.clip`) it says a sentence more: what is missing may lie outside of that part. Where there
+     is little room, size and time go and the sentence stays.
    * actions (icon buttons with tooltips, visible on hover/focus, always for the selected row):
      pause/resume, cancel, open (completed), show in folder, ⋯ menu (Dosyayı aç, Klasörde göster,
      Bağlantıyı kopyala, Tekrar dene, Listeden kaldır, Dosyayla birlikte sil — with a confirm).
@@ -78,8 +85,8 @@ window 1180×760, minimum 900×600 — everything must look good at both.
 4. **Add dialog** (opened by paste, intents from extension/clipboard/protocol):
    * Probing: skeleton with the URL + rotating microcopy ("Video aranıyor…", "Kaliteler
      okunuyor…").
-   * `video`: header with large thumbnail, title, site, uploader, duration (and a "Canlı yayın"
-     warning if `isLive`). **Quality picker**: big selectable cards in a grid, the recommended one
+   * `video`: header with large thumbnail, title, site, uploader, duration (a live stream never gets
+     here: the engine answers with the error `live`). **Quality picker**: big selectable cards in a grid, the recommended one
      pre-selected: label ("4K", "1080p60"), detail ("AV1 · Opus"), size ("~1,2 GB"), badges
      ("Önerilen" or "Varsayılan" only on the pre-selected card, "En uyumlu" with a screen-and-phone
      icon (MonitorSmartphone) for the H.264 · AAC row, "HDR", container "MKV"/"MP4"). A note under
@@ -92,6 +99,25 @@ window 1180×760, minimum 900×600 — everything must look good at both.
      languages (tr/en first) + "Videoya göm" switch — defaults from settings. Destination folder
      row with "Değiştir". Footer: primary **"İndir"** (Enter), "İptal" (Esc). Selected card shows
      a gradient ring. Everything must fit at 900×600 (scroll inside).
+   * **A part of the video** (`ClipPanel.tsx`, `clip.ts`): the small button **"Bir kısmını indir"**
+     under the title, for a video with a known length of at least 2 s that is not live. It opens a
+     panel with two time fields, the length of the part to the second ("Süre: 12 dk 34 sn",
+     `fmt.length`), the video's chapters ("Bölüm seç", when there are at least two), a range slider
+     and one line that is a note or says what is wrong. Closed by default: then the whole video is
+     downloaded, as it is with the panel open and the range untouched. The button keeps its name and
+     is pressed while the panel is open (`aria-pressed`, a ×); its tooltip says that it switches the
+     choice off, and a second press does that. There is no "Tamamını indir": only "İndir" downloads.
+     Typed times (`parseClipTime`): without a colon a dot and a comma separate like one (`1.20`,
+     `1,20`; `1,5` is 1:05), a number alone is seconds, two separators are hours, minutes, seconds; a
+     fraction of a second needs a colon before it (`1:20,5`). Arrow keys move a field by 1 s, with
+     Shift by 10 s. A field is tidied up ("1.20" → "1:20") after the focus has arrived in the next
+     one, never at once on blur: when something in the dialog vanishes at that moment, Radix takes the
+     focus for lost, gives it to the dialog, and what is typed next goes nowhere. The sizes on the
+     cards and in the footer follow the part, and the footer shows the range as a chip with scissors.
+     The note says that a video may begin a few seconds early, or that sound begins exactly there; for
+     a quality with `wholeFirst` also that the whole may have to be downloaded first, and how large it
+     is. "İndir" is off while a field cannot be read, while the end is not at least a second after the
+     start, and while a time is past the end of the video.
    * `playlist`: title, count, list of entries with checkboxes (all selected), thumbnails,
      durations, "Tümünü seç / kaldır", one quality preset for all (En iyi / En uyumlu / 1080p /
      720p / Ses / MP3), "N videoyu indir". If `video` is also present, offer "Sadece bu videoyu
@@ -101,11 +127,13 @@ window 1180×760, minimum 900×600 — everything must look good at both.
    * `error`: illustration + localized message per `ErrorCode` + hint (e.g. login-required →
      "Tarayıcı eklentisiyle dene; oturumun güvenle kullanılır."; drm → "Telif koruması (DRM)
      nedeniyle indirilemez."; unsupported → "Bu sayfada indirilebilir video bulunamadı.";
-     network → "İnternet bağlantını kontrol et.") + "Tekrar dene".
+     network → "İnternet bağlantını kontrol et. …") + "Tekrar dene".
    * On "İndir": `window.yakala.add([...])` with `kind`, `qualityId`, `formatSelector`, `title`,
      `thumbnail`, `site`, `duration`, `qualityLabel`, `expectedSize`, `headers`, `subtitles`,
-     `outputDir`, `source` (from the intent, default 'app'), `pageUrl`, `cookies` (pass through
-     what came with the intent's request). Close with a small toast "İndirme başladı".
+     `outputDir`, `clip` (`{ start, end?, chapter?, whole? }` in seconds; without `end` to the end of
+     the video; `whole` when the note said that the whole may come first), `source` (from the intent,
+     default 'app'), `pageUrl`, `cookies` (pass through what came with the intent's request). Close
+     with a small toast "İndirme başladı".
 5. **Settings** (full page with section nav; changes save instantly via
    `updateSettings`, tiny "Kaydedildi" feedback): Genel (dil, tema, indirme klasörü,
    varsayılan kalite incl. "Her seferinde sor", kapsayıcı Otomatik/MP4/MKV with a short
@@ -129,8 +157,10 @@ window 1180×760, minimum 900×600 — everything must look good at both.
    presets Sınırsız/1/5/10 MB/sn/özel, proxy), Altyazılar, Dosya (küçük resmi göm, meta veri,
    bölümler, oynatma listesi klasörü), Uygulama (pano takibi, bildirimler, kapatınca tepsiye
    küçült, Windows ile başlat), Motor (components with versions & sources, "Şimdi güncelle",
-   otomatik güncelleme, kanal Kararlı/Nightly), Hakkında (version, logo, short credits: yt-dlp,
-   FFmpeg, Deno, Electron). Explanations in plain Turkish, no jargon without a hint.
+   otomatik güncelleme, kanal Kararlı/Nightly), Hakkında (version, logo; Güncellemeler: what is
+   known about a new Yakala, "Güncellemeleri denetle" or "Güncelle", "Yenilikler" and the switch of
+   the daily look; short credits: yt-dlp, FFmpeg, Deno, Electron). Explanations in plain Turkish, no
+   jargon without a hint.
 6. **Extension view**: status hero (connected ✓ with browser + version / not connected), and a
    3-step visual guide for Chrome/Edge/Brave (buttons from `AppInfo.browsers`, the
    `AppInfo.defaultBrowser` first with a "Varsayılan" badge):
@@ -150,8 +180,17 @@ window 1180×760, minimum 900×600 — everything must look good at both.
    install the extension (or skip), done → `updateSettings({onboarded:true})`.
 8. **Toasts** (bottom-right stack): clipboard hit ("Panoda bir video linki var — youtube.com/…"
    with "İndir" → opens the Add dialog with autoProbe, and ×), download added, completed
-   ("Aç", "Klasörde göster"), errors. **Engine banner** at the top while `installing/updating`
-   (with progress) or on `error` (with "Tekrar dene" → `updateEngine`).
+   ("Aç", "Klasörde göster"; one that lacks pieces is a warning, "İndirildi, ama 2 parçası eksik", with
+   "Ayrıntılar" too; of several that finish together it says how many lack some), errors. The Windows
+   notification says the same when nobody looks at the window. **Engine banner** at the top while `installing/updating`
+   (with progress) or on `error` (with "Tekrar dene" → `updateEngine`). **Update banner** below it
+   (`features/update`): a new Yakala ("Yenilikler", "Güncelle", × = "Sonra"), downloading (progress,
+   "İptal"), verifying (no button), waiting for the downloads ("Sonra", "Şimdi güncelle"), and what
+   went wrong after "Güncelle" as an alert (× and, where it helps, "Sürüm sayfası", "Güncelle" or
+   "Yakala’yı yeniden başlat"). With it belong the window with the notes, the countdown of 10 s and
+   the screen that covers everything while Yakala closes. "Sonra" / "Later" is the one word for not
+   now. Preview: `?update=offer|downloading|verifying|waiting|countdown|installing|news|windows|by-hand|off`
+   or a problem's code. Everything else: docs/specs/app-update.md.
 9. **Drag & drop overlay**: "Bırak, Yakala halletsin" when dragging a link/text over the window.
 
 ## Data & state
@@ -161,7 +200,8 @@ window 1180×760, minimum 900×600 — everything must look good at both.
   sync with `onItems` (upsert batch), `onItemsRemoved`, `onStats`, `onSettings`,
   `onEngineStatus`, `onExtensionStatus`, `onClipboard`, `onIntent`. Avoid re-rendering the
   whole list on every progress tick (select per-row by id; memo rows).
-* `i18n`: `src/renderer/src/i18n/tr.ts` + `en.ts`, `useT()` hook, language from settings.
+* `i18n`: `src/renderer/src/i18n/tr.ts` + `en.ts` (the updater's texts: `update.tr.ts` +
+  `update.en.ts`), `useT()` hook, language from settings.
   Error messages per `ErrorCode` live here. Formatting helpers with `Intl` (tr-TR): bytes
   ("1,2 GB"), speed ("12,3 MB/sn"), ETA ("1 sa 2 dk", "45 sn"), duration ("3:45", "1:02:03"),
   relative time ("2 dk önce").
@@ -171,15 +211,22 @@ window 1180×760, minimum 900×600 — everything must look good at both.
 ## Mock API (`src/renderer/src/mock/`)
 Simulates everything so every screen can be shown in a plain browser: ~8 sample items in all
 states (downloading with ticking progress & speed, two-part video/audio download, merging,
-queued, paused, completed (one with fileMissing), failed with `drm`, failed with
-`login-required`), `probe()` returning: a rich YouTube-like video with 4K/1440/1080/720/480 +
+queued, paused, completed (one with fileMissing, one with missingPieces), failed with `drm`, failed
+with `login-required`), `probe()` returning: a rich YouTube-like video with 4K/1440/1080/720/480 +
 compat + audio + mp3 options and subtitles for youtube URLs, a playlist (12 entries) when the
 URL contains `list=`, a file for URLs ending in `.zip/.exe/.pdf/.mp4`, `drm` error for
-`netflix.com`, `unsupported` for `example.com`, ~1.2 s latency. Thumbnails: generated (inline
+`netflix.com`, `unsupported` for `example.com`, ~1.2 s latency. The YouTube-like video has chapters; a
+link with `whole` in it is a site that serves only whole files (`wholeFirst`). Thumbnails: generated (inline
 SVG / canvas gradients) — no network. `add()` creates items that progress realistically through
 the statuses. Fake engine status, extension status (toggle connected after a few seconds on
 the Extension view), clipboard hit toast after ~4 s once. Settings persisted in memory.
 Also expose `window.__yakalaMock` helpers (e.g. `emitIntent`, `setTheme`) for screenshots.
+
+The public showcase (`mock/showcase.ts`, `?scenario=showcase`, or `<meta name="yakala-demo">` in the
+page) is another list for people who do not know Yakala yet: seven made-up rows in Turkish or English,
+none failed, no real video and no other product's mark. The site's live demo and every picture of the
+READMEs and the site are made from it (docs/specs/site.md). A new call of `YakalaAPI` that opens or
+changes something on the computer also gets an answer in `demoActions()` there.
 
 ## Verify visually (required)
 Start the browser preview with `npm run web` (`vite --config vite.web.config.ts`, serves

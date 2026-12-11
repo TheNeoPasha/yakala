@@ -21,9 +21,9 @@ export const PROGRESS_ARGS: readonly string[] = [
   '--progress-template',
   'postprocess:YKPP %(progress.{status,postprocessor})j',
   '--print',
-  'before_dl:YKF %(.{id,title,format_id,ext,filesize,filesize_approx,tbr,duration,vcodec,acodec,width,height,fps,is_live,live_status})j',
+  'before_dl:YKF %(.{id,title,format_id,ext,protocol,manifest_url,filesize,filesize_approx,tbr,duration,vcodec,acodec,width,height,fps,is_live,live_status})j',
   '--print',
-  'before_dl:YKRF %(requested_formats.:.{format_id,ext,vcodec,acodec,filesize,filesize_approx,tbr,width,height})j',
+  'before_dl:YKRF %(requested_formats.:.{format_id,ext,protocol,manifest_url,vcodec,acodec,filesize,filesize_approx,tbr,width,height})j',
   '--print',
   'after_move:YKDONE %(filepath)j'
 ]
@@ -33,6 +33,8 @@ export interface FormatInfo {
   title?: string
   format_id?: string
   ext?: string
+  protocol?: string | null
+  manifest_url?: string | null
   filesize?: number | null
   filesize_approx?: number | null
   tbr?: number | null
@@ -278,6 +280,20 @@ export class ProgressTracker {
     this.stage = part.hasVideo ? 'video' : 'audio'
     this.status = 'downloading'
     return this.snapshot()
+  }
+
+  get partCount(): number {
+    return this.parts.length
+  }
+
+  /** The same download starts over (a part that needs a piece more). */
+  restart(): void {
+    this.parts = []
+    this.current = -1
+    this.status = 'downloading'
+    this.stage = undefined
+    this.finishedDownload = false
+    this.finalPath = undefined
   }
 
   snapshot(): TrackerUpdate {

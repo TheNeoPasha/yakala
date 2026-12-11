@@ -26,9 +26,11 @@ import { join } from 'node:path'
 import { ENGINE_DEFAULTS } from '../../../shared/constants'
 import type { CookieRecord } from '../../../shared/types'
 import { cookieLine } from './cookies'
+import { linkKey } from './playlist'
 import type { YtInfo } from './types'
 
-const FILE_PREFIX = 'yk-info-'
+/** Every file with this name in the temp folder is swept at start and at quit. */
+export const FILE_PREFIX = 'yk-info-'
 /** Kept entries at most (a YouTube JSON is about 1 MB). */
 const MAX_ENTRIES = 12
 
@@ -59,6 +61,8 @@ export interface InfoJsonStore {
   put(urls: ReadonlyArray<string | undefined>, info: ProbedInfo): Promise<void>
   /** An entry for one of `urls` that fits this request and names every id in `formatIds`, held until release(). */
   acquire(urls: ReadonlyArray<string | undefined>, fingerprint: string, formatIds: readonly string[]): InfoJsonLease | undefined
+  /** One more info JSON (a part's: clip/plan.ts), without cookies too, written like an entry's and deleted at release(). */
+  write(text: string): Promise<InfoJsonLease | undefined>
   /** Deletes the entries that are too old or whose URLs expire soon. */
   sweep(): Promise<void>
   /** Deletes yk-info files this store did not write (a crash or a killed session left them). */
@@ -84,18 +88,6 @@ interface Entry {
   keys: Set<string>
   leases: number
   dropped: boolean
-}
-
-/** One key per link however it is written (no fragment). */
-export function infoKey(url: string | undefined): string | undefined {
-  if (!url) return undefined
-  try {
-    const u = new URL(url.trim())
-    u.hash = ''
-    return u.toString()
-  } catch {
-    return undefined
-  }
 }
 
 /**
@@ -248,7 +240,7 @@ export function createInfoJsonStore(
     async put(urls, info) {
       if (closed) return
       await store.sweep()
-      const keys = [...new Set(urls.map(infoKey).filter((k): k is string => !!k))]
+      const keys = [...new Set(urls.map(linkKey).filter((k): k is string => !!k))]
       if (!keys.length) return
       // Never a cookie on disk: the download passes the browser's cookies in its own cookie file.
       const text = withoutCookies(info.text)
@@ -295,7 +287,7 @@ export function createInfoJsonStore(
     acquire(urls, fingerprint, formatIds) {
       const t = now()
       for (const url of urls) {
-        const k = infoKey(url)
+        const k = linkKey(url)
         const e = k ? byKey.get(k) : undefined
         if (!e || e.dropped) continue
         if (stale(e, t)) {
@@ -326,6 +318,27 @@ export function createInfoJsonStore(
         }
       }
       return undefined
+    },
+
+    async write(info) {
+      const text = withoutCookies(info)
+      if (closed || text === undefined) return undefined
+      await mkdir(dir, { recursive: true })
+      if (closed) return undefined
+      const path = join(dir, `${FILE_PREFIX}${randomBytes(12).toString('hex')}.json`)
+      live.add(path.toLowerCase())
+      try {
+        await writeFile(path, text, { encoding: 'utf8', mode: 0o600 })
+      } catch {
+        await deleteFile(path)
+        return undefined
+      }
+      if (closed) {
+        removeSync(path)
+        return undefined
+      }
+      const drop = (): Promise<void> => deleteFile(path)
+      return { path, release: drop, discard: drop }
     },
 
     async sweep() {

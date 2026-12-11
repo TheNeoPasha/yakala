@@ -6,13 +6,15 @@ import type { FileInfo } from '../../../shared/types'
 import { EngineError, type HttpProbeOptions, type HttpProbeResult } from '../../contracts'
 import { isHttpUrl } from '../../util/url'
 import { buildBaseHeaders } from './headers'
-import { AMBIGUOUS_TYPES, chooseFileName, isHtmlMime, manifestKind, mimeOf, sniffBody } from './filename'
+import { isBrowserCheck, looksLikePage, NOT_TEXT, REFUSAL_HEAD, refusalOf, typedAsPage } from './links'
+import { AMBIGUOUS_TYPES, BINARY_EXT, chooseFileName, manifestKind, mimeOf, pathExt, sniffBody } from './filename'
 import {
   discardBody,
   header,
   httpGet,
   parseContentLength,
   parseContentRange,
+  readHead,
   toEngineError,
   type Dispatchers,
   type GetResult
@@ -21,34 +23,8 @@ import {
 export const DEFAULT_PROBE_TIMEOUT_MS = 8000
 /** Manifests and HTML pages are small; don't sniff anything bigger. */
 const SNIFF_MAX_SIZE = 50 * 1024 * 1024
-/** Extensions that are certainly files: no need to sniff when the MIME type is vague. */
-const BINARY_EXT = /\.(mp4|m4v|m4a|mkv|webm|mov|avi|wmv|flv|ts|mp3|aac|ogg|opus|wav|flac|zip|rar|7z|gz|tgz|xz|bz2|tar|exe|msi|iso|dmg|apk|pdf|jpg|jpeg|png|gif|webp|bin|img)$/i
 /** Statuses with which some servers refuse a Range request they do not like. */
 const RANGE_REFUSED = new Set([400, 405, 416, 501])
-
-async function readHead(res: GetResult, max = 1024): Promise<Buffer> {
-  const chunks: Buffer[] = []
-  let n = 0
-  try {
-    for await (const chunk of res.body as AsyncIterable<Buffer>) {
-      chunks.push(chunk)
-      n += chunk.length
-      if (n >= max) break
-    }
-  } catch {
-    /* whatever we got is enough */
-  }
-  discardBody(res.body)
-  return Buffer.concat(chunks).subarray(0, max)
-}
-
-function pathOf(url: string): string {
-  try {
-    return new URL(url).pathname
-  } catch {
-    return ''
-  }
-}
 
 export async function probeHttp(url: string, opts: HttpProbeOptions, dispatchers: Dispatchers): Promise<HttpProbeResult> {
   if (!isHttpUrl(url)) throw new EngineError('invalid-url', 'Not an http(s) URL')
@@ -65,9 +41,10 @@ export async function probeHttp(url: string, opts: HttpProbeOptions, dispatchers
     bodyTimeout: timeoutMs
   }
 
-  const get = async (range?: string): Promise<GetResult> => {
+  /** `at`: an earlier answer, to ask where that one came from. */
+  const get = async (range?: string, at?: GetResult): Promise<GetResult> => {
     try {
-      return await httpGet(url, { ...base, range })
+      return await httpGet(at?.url ?? url, { ...base, headers: at?.sent ?? base.headers, range })
     } catch (e) {
       if (opts.signal?.aborted) throw e
       if (timeout.aborted) throw new EngineError('network', `No answer from the server within ${Math.round(timeoutMs / 1000)} s`)
@@ -97,31 +74,42 @@ export async function probeHttp(url: string, opts: HttpProbeOptions, dispatchers
     resumable = size !== undefined && /\bbytes\b/i.test(header(res.headers, 'accept-ranges') ?? '')
   }
 
-  let isHtml = isHtmlMime(mime)
+  let isHtml = typedAsPage(res.headers, [])
   let manifest = manifestKind(mime, [finalUrl, url])
   const vague =
     status < 400 &&
     !isHtml &&
     !manifest &&
     AMBIGUOUS_TYPES.has(mime) &&
-    !BINARY_EXT.test(pathOf(finalUrl)) &&
+    !BINARY_EXT.test(pathExt(finalUrl)) &&
     (size === undefined || size <= SNIFF_MAX_SIZE)
 
-  if (vague) {
-    let head: Buffer
-    if (status === 206) {
-      discardBody(res.body)
-      try {
-        const more = await get('bytes=0-1023')
-        head = more.statusCode < 300 ? await readHead(more) : Buffer.alloc(0)
-        if (more.statusCode >= 300) discardBody(more.body)
-      } catch {
-        head = Buffer.alloc(0)
-      }
-    } else {
-      head = await readHead(res)
+  /** The first bytes. A range brought only the very first one: the others are asked for where that came from. */
+  const look = async (max: number, ms?: number): Promise<Buffer> => {
+    const first = await readHead(res, status === 206 ? 2 : max, ms) // read to its end: the connection is used again
+    if (status !== 206) return first
+    try {
+      const more = await get(`bytes=0-${max - 1}`, res)
+      if (more.statusCode < 300) return await readHead(more, max, ms)
+      discardBody(more.body)
+    } catch {
+      /* then the headers have to do */
     }
-    const sniffed = sniffBody(head)
+    return Buffer.alloc(0)
+  }
+
+  let refusal: ReturnType<typeof refusalOf>
+  if (status >= 400 || isHtml) {
+    // A link that does not end like a page may lead to a file whose server left the type at text/html. Only bytes
+    // that no text has make it one here: a page that begins in an unusual way has to stay a page (yt-dlp reads it).
+    const exts = [pathExt(url)]
+    const open = status < 400 && !manifest && typedAsPage(res.headers, exts) && !isBrowserCheck(res.headers)
+    // The first bytes of a refusal or a page came with its headers: they may say what it is about.
+    const head = await (open ? look(REFUSAL_HEAD, 1000) : readHead(res, REFUSAL_HEAD, 1000))
+    if (open) isHtml = !NOT_TEXT.test(head.toString('latin1')) || looksLikePage(res.headers, head, exts)
+    if (status >= 400 || isHtml) refusal = refusalOf({ status, headers: res.headers, head: head.toString('utf8'), urls: [url, finalUrl] })
+  } else if (vague) {
+    const sniffed = sniffBody(await look(1024))
     if (sniffed === 'html') isHtml = true
     else if (sniffed) manifest = sniffed
   } else {
@@ -140,5 +128,5 @@ export async function probeHttp(url: string, opts: HttpProbeOptions, dispatchers
       resumable
     }
   }
-  return { status, finalUrl, contentType: mime || undefined, isFile, manifest, isHtml, file }
+  return { status, finalUrl, contentType: mime || undefined, isFile, manifest, isHtml, ...(refusal ? { refusal } : {}), file }
 }

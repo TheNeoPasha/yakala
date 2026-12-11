@@ -9,7 +9,7 @@ hiçbir düğme göstermez.
 Firefox'un normal ve Beta sürümleri yalnızca Mozilla'nın imzaladığı eklentileri kurar. İmzayı
 yalnızca proje sahibi alabilir; `.xpi` dosyaları bu yüzden git'e girmez (`.gitignore`). Bu
 klasördeki `updates.json` ise git'te durur: kurulu eklentiler yeni sürümleri ondan öğrenir
-(aşağıda "Güncellemeler").
+(aşağıda "Güncellemeler"). Onu ilk `npm run firefox:update` oluşturur, o güne kadar bu klasörde yoktur.
 
 ## Bir kez yapılacaklar
 
@@ -45,8 +45,13 @@ kurar. Yeni sürüm yeni bir izin isterse önce kullanıcıya sorar.
 
 ## Her yeni eklenti sürümünde
 
-1. `extension/manifest.json` içindeki `version` değerini artır. Mozilla aynı sürüm numarasını iki
-   kez imzalamaz.
+Bunlar, `GELISTIRME.md` → "Yeni sürüm çıkarmak" listesindeki adımların arasına girer. İlk üçü eklentinin
+numarası yükseltilirken yapılır. Dördüncü kurulum dosyasıyla, beşinci yayın klasörü ve taslakla birlikte
+gelir. Son ikisi sürüm yayımlandıktan sonradır.
+
+1. Eklentinin numarasını yükselt. `GELISTIRME.md` → "Yeni sürüm çıkarmak" listesinin 4. adımı nasıl
+   yapıldığını anlatır: numarayla birlikte bir dosyanın adı da değişir ve `npm run firefox:build` bunu
+   da denetler. Mozilla aynı sürüm numarasını iki kez imzalamaz.
 2. Komut İstemi'nde (`cmd`) anahtarları yalnızca o pencere için ver ve imzalat:
 
    ```
@@ -64,10 +69,10 @@ kurar. Yeni sürüm yeni bir izin isterse önce kullanıcıya sorar.
    değişkenleriyle (`WEB_EXT_API_KEY`, `WEB_EXT_API_SECRET`) geçer.
 3. Mozilla otomatik bir inceleme yapar; çoğu zaman birkaç dakika sürer, bazen bir güne kadar
    uzayabilir. İmzalı dosya gelince komut onu buraya `yakala-firefox.xpi` adıyla kopyalar.
-4. Ardından `npm run dist` ile kurulum dosyasını yeniden üret.
-5. GitHub'da `v<sürüm>` etiketine sürüm (release) açarken (`GELISTIRME.md` → "Yeni sürüm
-   çıkarmak") kurulum dosyasının yanına bu klasördeki `yakala-firefox.xpi` dosyasını da adını
-   değiştirmeden ekle.
+4. Dosya buradayken `npm run dist` onu kuruluma koyar. Kurulum dosyasını daha önce yaptıysan yeniden yap.
+5. `npm run yayin` dosyayı `Paketler\Yayin` klasörüne `yakala-firefox.xpi` adıyla kendisi koyar. Onu da
+   oradaki öbür dosyalarla birlikte, adını değiştirmeden GitHub'daki sürüme yükle. Dosya
+   `extension/manifest.json` içindeki sürümden değilse `npm run yayin` durur ve bunu söyler.
 6. Sürüm yayımlandıktan sonra imzalı dosyayı güncelleme listesine ekle:
 
    ```
@@ -82,6 +87,11 @@ kurar. Yeni sürüm yeni bir izin isterse önce kullanıcıya sorar.
    adreste arıyorsa komut hiçbir şeyi değiştirmeden durur.
 7. `updates.json` dosyasını commit'le ve `main` dalına gönder (`git push`). Kurulu eklentiler yeni
    sürümü genellikle bir gün içinde kendiliğinden alır.
+
+   Bu ilk imzalı sürümse commit'ten önce `README.md`, `README.en.md`, `site/text/tr.mjs` ve
+   `site/text/en.mjs` dosyalarından Firefox sürümünün yakında çıkacağını söyleyen cümleyi çıkar ve
+   yerine Firefox'un da desteklendiğini yaz. `updates.json` içinde bir sürüm olduğu andan sonra o cümle
+   yanlıştır ve `npm test` hata verir.
 
 Kaynak kodu yüklemek gerekmez: eklentinin JavaScript'i derlenmeden ve küçültülmeden gider.
 Mozilla'nın eklenti kuralları listelenmeyen eklentiler için de geçerlidir ve Mozilla imzalı bir

@@ -6,12 +6,11 @@
  *   discard() deletes the .part of a non-running item
  */
 import { EngineError, type CreateHttpEngine, type DownloadTask, type HttpEngine, type Logger } from '../../contracts'
-import { isPathInside } from '../../util/files'
 import { removeFile } from './fsops'
 import { HostCaps } from './hostcaps'
 import { Dispatchers } from './net'
 import { probeHttp } from './probe'
-import { parseHttpState } from './state'
+import { belongsToLater, parseHttpState } from './state'
 import { DEFAULT_HTTP_TUNING, HttpDownloadTask, type HttpTuning } from './task'
 
 export { DEFAULT_USER_AGENT, cookieHeaderFor } from './headers'
@@ -29,6 +28,7 @@ export function createHttpEngineWith(opts: { log: Logger; tempDir: string }, tun
   const t: HttpTuning = { ...DEFAULT_HTTP_TUNING, ...tuning }
   const dispatchers = new Dispatchers()
   const hostCaps = new HostCaps(t.hostCapMs)
+  const space = new Map<object, { drive: string; open(): number }>()
   const running = new Map<string, HttpDownloadTask>()
   let disposed = false
 
@@ -45,6 +45,7 @@ export function createHttpEngineWith(opts: { log: Logger; tempDir: string }, tun
         dispatchers,
         tuning: t,
         hostCaps,
+        space,
         onSettled: () => {
           if (running.get(item.id) === task) running.delete(item.id)
         }
@@ -53,19 +54,14 @@ export function createHttpEngineWith(opts: { log: Logger; tempDir: string }, tun
       return task
     },
 
-    async discard(item) {
+    async discard(item, others) {
       if (running.has(item.id)) {
         log.warn(`discard ignored for ${item.id}: the download is running`)
         return
       }
-      const paths = new Set<string>()
+      // Only what its state names. Without one nothing of it is there, and what has its name (filePath) is another download's.
       const state = parseHttpState(item.engineState, item.outputDir)
-      if (state) paths.add(state.partPath)
-      if (item.filePath && item.status !== 'completed') paths.add(`${item.filePath}.part`)
-      for (const p of paths) {
-        if (!p.toLowerCase().endsWith('.part') || !isPathInside(p, item.outputDir)) continue
-        await removeFile(p)
-      }
+      if (state && !belongsToLater(state, item, others)) await removeFile(state.partPath)
     },
 
     async dispose() {

@@ -62,6 +62,16 @@ async function open(query = '', size: { width: number; height: number } = { widt
 const connectionsRows = (page: Page): Locator => page.locator('#settings-connections > div > div')
 const connectionsRow = (page: Page, title: string): Locator => connectionsRows(page).filter({ has: page.locator('label', { hasText: title }) })
 
+/** Do the keys go there? Polled before anything is typed: on a busy computer the page is still behind the last action. */
+const focused = (l: Locator): Promise<boolean> => l.evaluate((el) => el === (el.ownerDocument as unknown as { activeElement: unknown }).activeElement)
+
+/** The two time fields of the part panel, and what they say. */
+const partFields = (dialog: Locator): { start: Locator; end: Locator; times: () => Promise<string[]> } => {
+  const start = dialog.getByRole('textbox', { name: 'Başlangıç' })
+  const end = dialog.getByRole('textbox', { name: 'Bitiş' })
+  return { start, end, times: () => Promise.all([start.inputValue(), end.inputValue()]) }
+}
+
 describe.skipIf(!hasChromium)('renderer e2e (mock API)', () => {
   beforeAll(async () => {
     // expect.poll gives up after 1 s by default. Other test files run in parallel and load the
@@ -108,7 +118,7 @@ describe.skipIf(!hasChromium)('renderer e2e (mock API)', () => {
   it('boots without errors and shows the demo list', async () => {
     const { page, errors } = await open()
     const grid = page.getByRole('grid')
-    await expect.poll(() => grid.getAttribute('aria-rowcount')).toBe('12')
+    await expect.poll(() => grid.getAttribute('aria-rowcount')).toBe('13')
     // Virtualised: only the rows in (and near) the viewport are in the DOM.
     const rendered = await page.getByRole('row').count()
     expect(rendered).toBeGreaterThanOrEqual(8)
@@ -120,6 +130,207 @@ describe.skipIf(!hasChromium)('renderer e2e (mock API)', () => {
     // by its title (its hint is the description, not part of the name).
     expect(await page.getByRole('button', { name: 'Sırala: Yeni → eski' }).count()).toBe(1)
     expect(await page.locator('aside').getByRole('button', { name: 'Eklentiyi kur', exact: true }).count()).toBe(1)
+    await page.close()
+    expect(errors).toEqual([])
+  })
+
+  it('a part of the video: times, a chapter, what cannot be, and the row says which part', async () => {
+    const { page, errors } = await open(`latency=100&probe=${encodeURIComponent('https://www.youtube.com/watch?v=Kapadokya4K')}`, { width: 900, height: 600 })
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('heading', { name: 'İndirmeye hazır' }).waitFor()
+    const download = dialog.getByRole('button', { name: 'İndir', exact: true })
+    const chosen = dialog.getByRole('radio', { checked: true }).first()
+    const { start, end, times } = partFields(dialog)
+    const items = (): Promise<number> => page.evaluate('window.__yakalaMock.items().length')
+    // Closed: nothing of it but one button.
+    expect(await dialog.getByRole('slider').count()).toBe(0)
+    const whole = await chosen.textContent()
+    const before = await items()
+    await dialog.getByRole('button', { name: 'Bir kısmını indir' }).click()
+    await expect.poll(() => focused(start)).toBe(true)
+    expect(await times()).toEqual(['0:00', '12:34'])
+    expect(await chosen.textContent()).toBe(whole)
+    await dialog.getByText('Süre: 12 dk 34 sn').waitFor()
+
+    // What people write, tidied up when the field is left; sizes follow.
+    await page.keyboard.type('1.20')
+    await page.keyboard.press('Tab')
+    await expect.poll(() => focused(end)).toBe(true)
+    await page.keyboard.type('110')
+    await page.keyboard.press('Tab')
+    await expect.poll(times).toEqual(['1:20', '1:50'])
+    await expect.poll(() => dialog.getByRole('slider').nth(0).getAttribute('aria-valuetext')).toBe('1:20')
+    await expect.poll(() => chosen.textContent()).not.toBe(whole)
+    await dialog.getByText('1:20–1:50').waitFor()
+    await dialog.getByText('Süre: 30 sn').waitFor()
+    await dialog.getByText('Kalite bozulmasın diye video, seçtiğin andan birkaç saniye önce başlayabilir.').waitFor()
+
+    // What cannot be: said at once, and nothing can be started, not with Enter either.
+    for (const [value, message] of [['yarın', /1:20 ya da 1:02:03 gibi yaz/], ['1:10', /başlangıçtan sonra olmalı/], ['20:00', /Bu video 12:34 uzunluğunda/]] as const) {
+      await end.fill(value)
+      await dialog.getByRole('alert').getByText(message).waitFor()
+      await expect.poll(() => download.isDisabled()).toBe(true)
+    }
+    await page.keyboard.press('Enter')
+
+    // A chapter fills both fields.
+    await dialog.getByRole('combobox', { name: 'Bölüm seç' }).click()
+    await page.getByRole('option', { name: /Balonlar şişiriliyor/ }).click()
+    await expect.poll(times).toEqual(['0:48', '1:20'])
+    expect(await page.evaluate('document.documentElement.scrollWidth <= innerWidth')).toBe(true)
+    await download.click()
+    await expect.poll(() => page.getByRole('dialog').count()).toBe(0)
+    await page.getByRole('row').filter({ hasText: '0:48–1:20' }).first().waitFor()
+    // One download: the Enter above started none.
+    expect(await items()).toBe(before + 1)
+    const request = await page.evaluate('window.__yakalaMock.items().sort((x, y) => y.createdAt - x.createdAt)[0].request')
+    expect(request).toMatchObject({ clip: { start: 48, end: 80, chapter: 'Balonlar şişiriliyor' }, duration: 754 })
+    await page.close()
+    expect(errors).toEqual([])
+  })
+
+  it('a part with the keyboard alone; the button keeps its name, is pressed while a part is chosen and switches it off', async () => {
+    const { page, errors } = await open(`latency=100&probe=${encodeURIComponent('https://www.youtube.com/watch?v=Kapadokya4K')}`, { width: 900, height: 600 })
+    const dialog = page.getByRole('dialog')
+    const toggle = dialog.getByRole('button', { name: 'Bir kısmını indir', exact: true })
+    const chosen = dialog.getByRole('radio', { checked: true }).first()
+    const { start, end, times } = partFields(dialog)
+    const named = (): Promise<string[]> => dialog.getByRole('button', { name: /(İ|i)ndir/ }).allTextContents()
+    await toggle.waitFor()
+    const whole = await chosen.textContent()
+    expect([await toggle.getAttribute('aria-pressed'), await named()]).toEqual(['false', ['Bir kısmını indir', 'İndir']])
+
+    await toggle.focus()
+    await page.keyboard.press('Space')
+    await expect.poll(() => focused(start)).toBe(true)
+    // Still one button that downloads, and one that says what it is for.
+    expect([await toggle.getAttribute('aria-pressed'), await named()]).toEqual(['true', ['Bir kısmını indir', 'İndir']])
+    await page.keyboard.type('1,5')
+    await page.keyboard.press('Tab')
+    await expect.poll(() => start.inputValue()).toBe('1:05')
+    await expect.poll(() => focused(end)).toBe(true)
+    await page.keyboard.type('1,50')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Shift+ArrowUp')
+    await expect.poll(() => end.inputValue()).toBe('1:59')
+
+    // The chapters, then the two ends of the range.
+    const chapters = dialog.getByRole('combobox', { name: 'Bölüm seç' })
+    await page.keyboard.press('Tab')
+    await expect.poll(() => focused(chapters)).toBe(true)
+    await page.keyboard.press('Enter')
+    // The list has the keys once one of its lines is marked.
+    const marked = page.locator('[role="option"][data-highlighted]')
+    await marked.waitFor()
+    await page.keyboard.press('k')
+    await expect.poll(() => marked.textContent()).toMatch(/^Kalkış/)
+    await page.keyboard.press('Enter')
+    await expect.poll(times).toEqual(['1:20', '1:50'])
+    // It gives them back a moment after it is gone.
+    await expect.poll(() => focused(chapters)).toBe(true)
+    await page.keyboard.press('Tab')
+    await expect.poll(() => focused(dialog.getByRole('slider', { name: 'Başlangıç' }))).toBe(true)
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Tab')
+    await expect.poll(() => focused(dialog.getByRole('slider', { name: 'Bitiş' }))).toBe(true)
+    await page.keyboard.press('ArrowLeft')
+    await expect.poll(times).toEqual(['1:21', '1:49'])
+    expect(await dialog.getByRole('region', { name: 'Bir kısmını indir' }).count()).toBe(1)
+
+    // Off again: what the button says it does, with the focus still on it.
+    await toggle.focus()
+    await page.getByRole('tooltip').getByText('Seçimi kapatır; videonun tamamı iner.').waitFor()
+    await page.keyboard.press('Space')
+    await expect.poll(() => dialog.getByRole('slider').count()).toBe(0)
+    expect([await toggle.getAttribute('aria-pressed'), await focused(toggle), await chosen.textContent()]).toEqual(['false', true, whole])
+    await page.close()
+    expect(errors).toEqual([])
+  })
+
+  it('the keys arrive in the next time field, also when the cover shows up at that very moment', async () => {
+    const { page, errors } = await open('latency=50')
+    // A cover fades in, then its placeholder goes. Here exactly while the focus is on its way from one field to the next.
+    await page.evaluate(`(() => {
+      const still = new CSSStyleSheet(); still.replaceSync('img { transition: none !important }'); document.adoptedStyleSheets = [still]
+      document.addEventListener('focusout', (e) => {
+        if (e.target.matches('[role="dialog"] input')) document.querySelector('[role="dialog"] img').dispatchEvent(new TransitionEvent('transitionend', { bubbles: true }))
+      }, true)
+      const dt = new DataTransfer(); dt.setData('text/plain', 'https://www.youtube.com/watch?v=Kapadokya4K')
+      document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+    })()`)
+    const dialog = page.getByRole('dialog')
+    const cover = dialog.locator('div:has(> img)')
+    const { start, end, times } = partFields(dialog)
+    await expect.poll(() => cover.locator('img').getAttribute('class')).toContain('opacity-100')
+    const parts = await cover.locator('> *').count()
+    await dialog.getByRole('button', { name: 'Bir kısmını indir' }).click()
+    await expect.poll(() => focused(start)).toBe(true)
+    await page.keyboard.type('1.20')
+    await page.keyboard.press('Tab')
+    await expect.poll(() => focused(end)).toBe(true)
+    await page.keyboard.type('110')
+    await page.keyboard.press('Tab')
+    await expect.poll(times).toEqual(['1:20', '1:50'])
+    expect(await cover.locator('> *').count()).toBe(parts - 1)
+    await page.close()
+    expect(errors).toEqual([])
+  })
+
+  it('a very long chapter name stays inside the window, the panel and the row', async () => {
+    const { page, errors } = await open('latency=50', { width: 900, height: 600 })
+    await page.evaluate(`(() => {
+      const probe = window.yakala.probe
+      window.yakala.probe = async (...a) => {
+        const r = await probe(...a)
+        r.info.chapters[1].title = 'Uzun bir soru: ' + 'peki ya biz bugün ne yapabiliriz, '.repeat(5)
+        r.info.chapters[2].title = 'Boşluksuz' + 'ÇokUzunAd'.repeat(20)
+        return r
+      }
+      const dt = new DataTransfer(); dt.setData('text/plain', 'https://www.youtube.com/watch?v=Kapadokya4K')
+      document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+    })()`)
+    const dialog = page.getByRole('dialog')
+    const chapters = dialog.getByRole('combobox', { name: 'Bölüm seç' })
+    await dialog.getByRole('button', { name: 'Bir kısmını indir' }).click()
+    const inside = async (l: Locator, left: number, right: number): Promise<void> => {
+      const box = await l.boundingBox()
+      expect(box!.x).toBeGreaterThanOrEqual(left)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(right)
+    }
+    for (const name of [/^Uzun bir soru/, /^Boşluksuz/]) {
+      await chapters.click()
+      const option = page.getByRole('option', { name })
+      // The list comes with a little animation: measured once it stands still.
+      await option.hover({ trial: true })
+      await inside(page.getByRole('listbox'), 0, 900)
+      for (const time of ['0:48', '1:20']) await inside(page.getByRole('option').getByText(time, { exact: true }), 0, 900)
+      expect((await option.getAttribute('title'))!.length).toBeGreaterThan(150)
+      await option.click()
+      await expect.poll(() => chapters.textContent()).toMatch(name)
+      const panel = (await dialog.getByRole('region', { name: 'Bir kısmını indir' }).boundingBox())!
+      await inside(chapters, panel.x, panel.x + panel.width)
+    }
+    expect(await page.evaluate('document.documentElement.scrollWidth <= innerWidth')).toBe(true)
+    await page.close()
+    expect(errors).toEqual([])
+  })
+
+  it('a part from a site that serves one file: says that all of it may come first, and remembers that it did', async () => {
+    const { page, errors } = await open(`latency=100&probe=${encodeURIComponent('https://www.dailymotion.com/video/whole')}`)
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: 'Bir kısmını indir' }).click()
+    const note = dialog.getByText(/Bu sitede önce videonun tamamı/)
+    await note.waitFor()
+    await dialog.getByLabel('Bitiş').first().fill('0:30')
+    // The small sound file is no matter.
+    await dialog.getByRole('radio', { name: /^AAC/ }).first().click()
+    await expect.poll(() => note.count()).toBe(0)
+    await dialog.getByText('Ses, tam seçtiğin anda başlar.').waitFor()
+    await dialog.getByRole('radio', { name: /^720p/ }).first().click()
+    await note.waitFor()
+    await dialog.getByRole('button', { name: 'İndir', exact: true }).click()
+    await expect.poll(() => page.getByRole('dialog').count()).toBe(0)
+    expect(await page.evaluate('window.__yakalaMock.items().sort((x, y) => y.createdAt - x.createdAt)[0].request.clip')).toEqual({ start: 0, end: 30, whole: true })
     await page.close()
     expect(errors).toEqual([])
   })
@@ -138,10 +349,33 @@ describe.skipIf(!hasChromium)('renderer e2e (mock API)', () => {
     await dialog.getByRole('radio', { name: /^720p60/ }).click()
     await dialog.getByRole('button', { name: 'İndir', exact: true }).click()
     await expect.poll(() => page.getByRole('dialog').count()).toBe(0)
-    await expect.poll(() => page.getByRole('grid').getAttribute('aria-rowcount')).toBe('13')
+    await expect.poll(() => page.getByRole('grid').getAttribute('aria-rowcount')).toBe('14')
     await expect.poll(() => page.getByText('İndirme başladı').count()).toBeGreaterThan(0)
     const row = page.getByRole('row').filter({ hasText: 'Kapadokya Üzerinde Sıcak Hava Balonları' }).filter({ hasText: '720p60' })
     await expect.poll(() => row.count()).toBe(1)
+    await page.close()
+    expect(errors).toEqual([])
+  })
+
+  it('a download ends: its picture stays the same one (no flash), and from then on a click on it opens the file', async () => {
+    const { page, errors } = await open(`scenario=empty&latency=50&probe=${encodeURIComponent('https://www.youtube.com/watch?v=Kapadokya4K')}`)
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('heading', { name: 'İndirmeye hazır' }).waitFor()
+    await dialog.getByRole('radio', { name: /MP3/ }).click()
+    await dialog.getByRole('button', { name: 'İndir', exact: true }).click()
+    const row = page.getByRole('row').filter({ hasText: 'Kapadokya Üzerinde Sıcak Hava Balonları' }).first()
+    // (The row has another one like it, on its right.)
+    const opens = row.getByRole('gridcell').first().getByRole('button', { name: 'Dosyayı aç' })
+    await expect.poll(() => row.locator('img').count()).toBe(1)
+    expect(await opens.count()).toBe(0)
+    await row.locator('img').evaluate((el) => el.setAttribute('data-before', ''))
+    await expect.poll(() => opens.count(), { timeout: 40_000 }).toBe(1)
+    expect(await row.locator('img[data-before]').count()).toBe(1)
+    const [picture, button] = [await row.locator('img').boundingBox(), await opens.boundingBox()]
+    expect(button).toEqual(picture)
+    await page.evaluate(`(() => { window.opened = []; const open = window.yakala.openFile; window.yakala.openFile = (id) => (window.opened.push(id), open(id)) })()`)
+    await page.mouse.click(picture!.x + 20, picture!.y + 20)
+    await expect.poll(() => page.evaluate('window.opened.length')).toBe(1)
     await page.close()
     expect(errors).toEqual([])
   })
@@ -152,7 +386,7 @@ describe.skipIf(!hasChromium)('renderer e2e (mock API)', () => {
     await dialog.getByRole('heading', { name: 'İndirmeye hazır' }).waitFor()
     await page.keyboard.press('Enter')
     await expect.poll(() => page.getByRole('dialog').count()).toBe(0)
-    await expect.poll(() => page.getByRole('grid').getAttribute('aria-rowcount')).toBe('13')
+    await expect.poll(() => page.getByRole('grid').getAttribute('aria-rowcount')).toBe('14')
 
     await page.evaluate(`window.__yakalaMock.emitIntent({ type: 'add', request: { url: 'https://www.netflix.com/watch/1' }, autoProbe: true, source: 'extension' })`)
     await page.getByRole('dialog').getByText('Bu video DRM korumalı; indirilemez.').waitFor()
@@ -201,7 +435,7 @@ describe.skipIf(!hasChromium)('renderer e2e (mock API)', () => {
     await dialog.getByText('10/11 seçili').waitFor()
     await dialog.getByRole('radio', { name: '720p' }).click()
     await dialog.getByRole('button', { name: '10 videoyu indir' }).click()
-    await expect.poll(() => page.getByRole('grid').getAttribute('aria-rowcount')).toBe('22')
+    await expect.poll(() => page.getByRole('grid').getAttribute('aria-rowcount')).toBe('23')
     await page.close()
   })
 
@@ -246,7 +480,7 @@ describe.skipIf(!hasChromium)('renderer e2e (mock API)', () => {
     const grid = page.getByRole('grid')
     await grid.focus()
     await page.keyboard.press('Control+A')
-    await page.getByText('12 seçili').waitFor()
+    await page.getByText('13 seçili').waitFor()
     expect(await page.locator('[role=row][aria-selected=false]').count()).toBe(0)
     await page.keyboard.press('Delete')
     const confirm = page.getByRole('dialog')
@@ -535,8 +769,9 @@ describe.skipIf(!hasChromium)('renderer e2e (mock API)', () => {
     expect(await app.getByRole('switch').count()).toBe(4)
     // Not connected: the extension button is the row's main action.
     const extension = connectionsRow(page, 'Tarayıcı eklentisi')
-    await extension.getByText('Tarayıcıda her videonun yanına bir İndir düğmesi ekler.').waitFor()
-    expect(await extension.getByRole('button', { name: 'Eklentiyi kur' }).getAttribute('class')).toContain('bg-brand-gradient')
+    await extension.getByText('Tarayıcıda videoların yanına bir İndir düğmesi ekler.').waitFor()
+    // The brand colour (one colour, no gradient).
+    expect(await extension.getByRole('button', { name: 'Eklentiyi kur' }).getAttribute('class')).toMatch(/(^|\s)bg-brand(\s|$)/)
     // The section navigation reaches it.
     await nav.getByRole('button', { name: 'Hakkında' }).click()
     await nav.getByRole('button', { name: 'Bağlantılar' }).click()
@@ -550,7 +785,7 @@ describe.skipIf(!hasChromium)('renderer e2e (mock API)', () => {
     const extension = connectionsRow(page, 'Tarayıcı eklentisi')
     await extension.getByText('Bağlı: Chrome').waitFor()
     const button = extension.getByRole('button', { name: 'Eklentiyi kur' })
-    expect(await button.getAttribute('class')).not.toContain('bg-brand-gradient')
+    expect(await button.getAttribute('class')).not.toMatch(/(^|\s)bg-brand(\s|$)/)
     await button.click()
     await page.getByText('Harika! Eklenti bağlandı.').waitFor()
     await page.getByRole('button', { name: 'Başka bir tarayıcıya kur' }).click()
@@ -971,6 +1206,120 @@ describe.skipIf(!hasChromium)('renderer e2e (mock API)', () => {
     expect(await row.getByRole('button', { name: 'Eklentiyi kur' }).count()).toBe(1)
     // The inline text action is the extension route (the round retry icon stays for consistency).
     expect(await row.getByText('Tekrar dene', { exact: true }).count()).toBe(0)
+    await page.close()
+  })
+
+  it.each([
+    {
+      lang: 'tr',
+      says: 'Tamamlandı, ama sitede 2 parçası yoktu',
+      means: 'Site videonun bu parçalarını vermedi. O yerlerde görüntü ya da ses atlayabilir. Başka bir kalitede yeniden indirirsen tam olabilir.',
+      time: '1 sa önce',
+      lossless: 'Kayıpsız',
+      details: 'Ayrıntılar',
+      close: 'Kapat'
+    },
+    {
+      lang: 'en',
+      says: 'Done, but the site did not have 2 pieces of it',
+      means: 'The site did not give these pieces of the video. Picture or sound may jump there. It may be whole if you download it again in another quality.',
+      time: '1 h ago',
+      lossless: 'Lossless',
+      details: 'Details',
+      close: 'Close'
+    }
+  ])('a finished video the site did not have all of, $lang: the row says so, to the mouse, the keyboard and a screen reader', async ({ lang, says, means, time, lossless, details, close }) => {
+    const { page, errors } = await open(`freeze=1&lang=${lang}`, { width: 900, height: 600 })
+    const grid = page.getByRole('grid')
+    const row = page.locator('#row-demo-gaps')
+    const line = row.getByText(says, { exact: true })
+    const dialog = page.getByRole('dialog')
+    const menu = page.getByRole('menu')
+    const entry = menu.getByRole('menuitem', { name: details })
+    /** The list's cursor goes to a row (one further down is drawn only then). */
+    const cursorTo = async (id: string): Promise<void> => {
+      await grid.focus()
+      for (let i = 0; i < 13 && (await grid.getAttribute('aria-activedescendant')) !== `row-${id}`; i++) await grid.press('ArrowDown')
+      await page.locator(`#row-${id}`).waitFor()
+    }
+
+    // A whole one has the tick and nothing to explain.
+    await cursorTo('demo-done')
+    const whole = page.locator('#row-demo-done')
+    expect(await whole.locator('svg.lucide-check').count()).toBe(1)
+    expect(await whole.getByText(lossless, { exact: true }).count()).toBe(1)
+    await grid.press('Shift+F10')
+    await menu.waitFor()
+    expect(await entry.count()).toBe(0)
+    await page.keyboard.press('Escape')
+    await expect.poll(() => focused(grid)).toBe(true)
+
+    // This one has not. All of it can be read in the smallest window, size and time too.
+    await cursorTo('demo-gaps')
+    await line.waitFor()
+    expect(await row.locator('svg.lucide-check').count()).toBe(0)
+    expect(await row.getByText(lossless, { exact: true }).count()).toBe(0)
+    expect(await line.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    expect(await row.getByText('386 MB', { exact: true }).isVisible()).toBe(true)
+    expect(await row.getByText(time, { exact: true }).isVisible()).toBe(true)
+    // What it means: a tooltip, and part of what a screen reader says about the row.
+    await line.hover()
+    await page.getByRole('tooltip').getByText(means).waitFor()
+    expect(await row.ariaSnapshot()).toContain(means)
+
+    // And with the keys: the entry of the menu, the dialog, and back to the list.
+    await grid.press('Shift+F10')
+    await menu.waitFor()
+    for (let i = 0; i < 6 && !(await focused(entry)); i++) {
+      const before = await page.evaluate('document.activeElement.textContent')
+      await page.keyboard.press('ArrowDown')
+      await expect.poll(() => page.evaluate('document.activeElement.textContent')).not.toBe(before)
+    }
+    await page.keyboard.press('Enter')
+    await dialog.getByRole('heading', { name: says }).waitFor()
+    await dialog.getByText(means).waitFor()
+    await dialog.getByText('Karadeniz Yaylalarında Bir Gün').waitFor()
+    await expect.poll(() => focused(dialog.getByRole('button', { name: close }).last())).toBe(true)
+    await page.keyboard.press('Enter')
+    await dialog.waitFor({ state: 'detached' })
+    await expect.poll(() => focused(grid)).toBe(true)
+    expect(await grid.getAttribute('aria-activedescendant')).toBe('row-demo-gaps')
+
+    // Less room than the window ever has (large text): size and time go, the sentence stays.
+    await page.setViewportSize({ width: 560, height: 600 })
+    const under = async (): Promise<number> => {
+      const [a, b] = [await line.boundingBox(), await row.getByText(time, { exact: true }).boundingBox()]
+      return b!.y - a!.y - a!.height
+    }
+    await expect.poll(under).toBeGreaterThanOrEqual(0)
+    expect(await line.evaluate((el) => el.clientWidth)).toBeGreaterThan(150)
+    await page.close()
+    expect(errors).toEqual([])
+  })
+
+  it('a dialog that a row’s menu opens has the keys while it is open, and the list has them after it', async () => {
+    const { page } = await open('freeze=1', { width: 1280, height: 1300 })
+    const dialog = page.getByRole('dialog')
+    for (const [id, entry] of [
+      ['demo-drm', 'Ayrıntılar'],
+      ['demo-done', /Dosyayla birlikte sil/]
+    ] as const) {
+      const row = page.locator(`#row-${id}`)
+      for (const how of ['right click', 'button'] as const) {
+        if (how === 'right click') await row.click({ button: 'right', position: { x: 300, y: 20 } })
+        else {
+          await row.hover()
+          await row.getByRole('button', { name: 'Diğer işlemler' }).click()
+        }
+        await page.getByRole('menuitem', { name: entry }).click()
+        await dialog.waitFor()
+        await page.getByRole('menu').waitFor({ state: 'detached' })
+        await expect.poll(() => page.evaluate('!!document.activeElement.closest("[role=dialog]")'), { message: `${id}, ${how}` }).toBe(true)
+        await page.keyboard.press('Escape')
+        await dialog.waitFor({ state: 'detached' })
+        await expect.poll(() => focused(page.getByRole('grid')), { message: `${id}, ${how}` }).toBe(true)
+      }
+    }
     await page.close()
   })
 

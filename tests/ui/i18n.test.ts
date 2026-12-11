@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { ErrorCode } from '../../src/shared/types'
 import { dicts, errorText, getDict, languageName } from '../../src/renderer/src/i18n'
@@ -28,18 +30,23 @@ function strings(v: unknown, path = ''): Array<[string, string]> {
 const ERROR_CODES: ErrorCode[] = [
   'unsupported',
   'drm',
+  'no-parts',
   'login-required',
   'private',
   'age-restricted',
   'geo-blocked',
   'not-found',
   'rate-limited',
+  'pieces-refused',
   'network',
   'live',
   'disk-full',
   'permission',
   'engine-missing',
   'invalid-url',
+  'link-expired',
+  'browser-check',
+  'not-a-file',
   'paused',
   'canceled',
   'unknown'
@@ -69,7 +76,7 @@ describe('dictionaries', () => {
     expect(errorText(tr, 'login-required').hint).toBe(
       'Tarayıcı eklentisiyle indir: eklenti, tarayıcındaki oturumunu yalnızca bu indirme için güvenle kullanır.'
     )
-    expect(errorText(tr, 'network').hint).toBe('İnternet bağlantını kontrol et.')
+    expect(errorText(tr, 'network').hint).toBe('İnternet bağlantını kontrol et. Bağlantın varsa sorun sitede olabilir; biraz sonra tekrar dene.')
     expect(errorText(tr, undefined)).toBe(tr.errors.unknown)
   })
 
@@ -81,6 +88,33 @@ describe('dictionaries', () => {
     expect(tr.add.playlist.downloadN(12)).toBe('12 videoyu indir')
     expect(en.add.playlist.downloadN(1)).toBe('Download 1 video')
     expect(en.toast.startedMany(2)).toBe('2 downloads queued')
+  })
+
+  it('a finished video that lacks pieces: right for one and for many', () => {
+    expect([1, 2, 1234].map((n) => tr.row.missingPieces(n))).toEqual([
+      'Tamamlandı, ama sitede 1 parçası yoktu',
+      'Tamamlandı, ama sitede 2 parçası yoktu',
+      'Tamamlandı, ama sitede 1.234 parçası yoktu'
+    ])
+    expect([1, 2, 1234].map((n) => en.row.missingPieces(n))).toEqual([
+      'Done, but the site did not have 1 piece of it',
+      'Done, but the site did not have 2 pieces of it',
+      'Done, but the site did not have 1,234 pieces of it'
+    ])
+    expect([1, 2].map((n) => tr.row.missingPiecesTip(n))).toEqual([
+      'Site videonun bu parçasını vermedi. O yerde görüntü ya da ses atlayabilir. Başka bir kalitede yeniden indirirsen tam olabilir.',
+      'Site videonun bu parçalarını vermedi. O yerlerde görüntü ya da ses atlayabilir. Başka bir kalitede yeniden indirirsen tam olabilir.'
+    ])
+    expect([1, 2].map((n) => en.row.missingPiecesTip(n))).toEqual([
+      'The site did not give this piece of the video. Picture or sound may jump there. It may be whole if you download it again in another quality.',
+      'The site did not give these pieces of the video. Picture or sound may jump there. It may be whole if you download it again in another quality.'
+    ])
+    // They are counted in the whole video that a part was cut from.
+    expect(tr.row.missingPiecesTip(1, true)).toBe(`${tr.row.missingPiecesTip(1)} Eksik yer, indirdiğin kısmın dışında da kalıyor olabilir.`)
+    expect(en.row.missingPiecesTip(2, true)).toBe(`${en.row.missingPiecesTip(2)} What is missing may also lie outside of the part you downloaded.`)
+    // Several that finished together, some of them not whole.
+    expect([1, 2].map((n) => tr.toast.completedSomeMissing(n))).toEqual(['İndirildi, ama 1 tanesinin parçaları eksik', 'İndirildi, ama 2 tanesinin parçaları eksik'])
+    expect([1, 2].map((n) => en.toast.completedSomeMissing(n))).toEqual(['Downloaded, but 1 is missing pieces', 'Downloaded, but 2 are missing pieces'])
   })
 
   it('Settings › Bağlantılar: named in both languages; the extension and port rows moved there from Uygulama', () => {
@@ -96,6 +130,20 @@ describe('dictionaries', () => {
       expect(Object.keys(d.settings.app).filter((k) => /extension|apiPort/.test(k)), d.langName).toEqual([])
       expect(d.settings.connections.apiPort.length).toBeGreaterThan(3)
     }
+  })
+
+  it('a browser that runs an old extension: what helps when closing it did not, in the words of the README', () => {
+    const [told, read] = [tr.update.extensionOld('Edge', '1.1.0'), readFileSync(join(__dirname, '../../README.md'), 'utf8')]
+    expect(told).toBe(
+      'Edge eklentinin eski sürümünü (1.1.0) çalıştırıyor. Tarayıcıyı bir kez kapatıp aç. Olmazsa bilgisayarını yeniden başlat ya da uzantılar sayfasında Yakala’nın yenile düğmesine bas.'
+    )
+    const [toldEn, readEn] = [en.update.extensionOld('Edge', '1.1.0'), readFileSync(join(__dirname, '../../README.en.md'), 'utf8')]
+    expect(toldEn).toBe(
+      'Edge runs an old version of the extension (1.1.0). Close and open the browser once. If that does not help, restart the computer or press Yakala’s reload button on the browser’s extensions page.'
+    )
+    const plain = (s: string): string => s.replace(/’/g, "'")
+    expect(read).toContain(/bilgisayarını yeniden .*$/.exec(plain(told))![0])
+    expect(readEn).toContain(/restart the computer .*$/.exec(plain(toldEn))![0])
   })
 
   it('falls back to Turkish for unknown languages', () => {

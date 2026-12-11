@@ -12,7 +12,7 @@ const tones: Record<BadgeTone, string> = {
   danger: 'bg-danger/13 text-danger-fg',
   info: 'bg-info/13 text-info-fg',
   outline: 'border border-line-strong text-muted',
-  hdr: 'text-white bg-[linear-gradient(110deg,#f59e0b,#ff4f9a)]'
+  hdr: 'text-white bg-[#b45309]'
 }
 
 export interface BadgeProps extends ComponentProps<'span'> {

@@ -30,9 +30,10 @@ function wrap(defs: string, body: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><defs>${defs}</defs>${body}</svg>`
 }
 
+/** A fill of one colour (Yakala's pictures have no gradients): the middle one of the colours a picture names. */
 function lin(id: string, stops: string[], vertical = true): string {
-  const s = stops.map((c, i) => `<stop offset="${(i / Math.max(1, stops.length - 1)).toFixed(2)}" stop-color="${c}"/>`).join('')
-  return `<linearGradient id="${id}" x1="0" y1="0" x2="${vertical ? 0 : 1}" y2="${vertical ? 1 : 0}">${s}</linearGradient>`
+  const c = stops[Math.floor((stops.length - 1) / 2)]
+  return `<linearGradient id="${id}" x1="0" y1="0" x2="${vertical ? 0 : 1}" y2="${vertical ? 1 : 0}"><stop offset="0" stop-color="${c}"/></linearGradient>`
 }
 
 /** Deterministic pseudo-random sequence. */

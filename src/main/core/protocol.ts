@@ -17,8 +17,19 @@ function cleanTitle(raw: string | null): string | undefined {
   return t || undefined
 }
 
+const isLink = (a: string): boolean => a.toLowerCase().startsWith(`${PROTOCOL}://`)
+const PACKED = '--link='
+
+/**
+ * A link as an argument for a shortcut (start-outside.ts). Explorer fills in the names between two % in there: a link with
+ * %USERNAME% would bring its server the name of the person at this computer. In this form there is no %. Any other
+ * argument stays as it is.
+ */
+export const packLink = (arg: string): string => (isLink(arg) ? PACKED + Buffer.from(arg).toString('base64url') : arg)
+
+/** The link on a command line, as it was opened. */
 export function findProtocolArg(argv: readonly string[]): string | undefined {
-  return argv.find((a) => a.toLowerCase().startsWith(`${PROTOCOL}://`))
+  return argv.map((a) => (a.startsWith(PACKED) ? Buffer.from(a.slice(PACKED.length), 'base64url').toString() : a)).find(isLink)
 }
 
 export function parseProtocolUrl(raw: string): ExternalIntent | null {

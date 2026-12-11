@@ -85,6 +85,7 @@ export function fakeManager(): FakeManager {
       })
       return created
     },
+    take: async () => ({ ok: false, error: { code: 'unknown', message: 'not in this test' } }),
     async pause() {},
     async resume() {},
     async cancel() {},

@@ -42,14 +42,6 @@ export function DownloadsView(): ReactElement {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 -top-10 h-56 opacity-[var(--yk-hero-glow)]"
-        style={{
-          background:
-            'radial-gradient(50% 80% at 30% 0%, #7547ff 0%, transparent 70%), radial-gradient(40% 70% at 75% 0%, #ff4f9a 0%, transparent 70%)'
-        }}
-      />
       <div className="relative shrink-0 px-6 pb-2 pt-1">
         <PasteBar />
       </div>

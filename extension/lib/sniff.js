@@ -426,15 +426,33 @@ function applyFacts(tabId, state, item, facts) {
   changed(tabId, state)
 }
 
+/**
+ * Whether the tab is in a private window (or gone). What such a page loads is asked for by that page
+ * only: a request of the extension would come from the normal profile.
+ */
+async function isPrivateTab(tabId) {
+  try {
+    return (await chrome.tabs.get(tabId)).incognito === true
+  } catch {
+    return true
+  }
+}
+
+/**
+ * Reads a playlist once more to learn its resolution. Always without cookies: no click has happened, any
+ * page can name any address here, and a request of the extension would carry even the SameSite=Strict
+ * cookies that the browser itself never sends from another site.
+ */
 async function inspect(tabId, state, item) {
   if (item.inspected || state.inspected >= INSPECT_PER_TAB) return
   item.inspected = true
   state.inspected++
+  if (await isPrivateTab(tabId)) return
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), 5_000)
   try {
     // force-cache: the page just fetched this manifest, so it normally comes from the HTTP cache.
-    const res = await fetch(item.url, { credentials: 'include', cache: 'force-cache', signal: ctrl.signal })
+    const res = await fetch(item.url, { credentials: 'omit', cache: 'force-cache', referrerPolicy: 'no-referrer', signal: ctrl.signal })
     if (!res.ok) return
     const text = await readLimited(res, INSPECT_LIMIT_BYTES)
     const facts = item.kind === 'hls' ? parseHls(text, res.url || item.url) : parseDash(text)

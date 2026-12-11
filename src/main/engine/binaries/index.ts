@@ -19,6 +19,8 @@ import { dirname, join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import type { AppError, EngineComponent, EngineComponentName, EngineStatus, Settings } from '../../../shared/types'
 import type { EngineStatusListener, Logger } from '../../contracts'
+import { windowsPowerShellEnv } from '../../util/system32'
+import { buildCommonArgs, checkArgs } from '../ytdlp/args'
 import { runQuick } from '../ytdlp/run'
 import { downloadFile, extractSelected, FFMPEG_RELEASE, fetchText, firstSha256, publishedSha256, resolveLatestTag, SOURCES, type EngineFetch, type NetOptions } from './fetcher'
 import { EXE, findOnPath, getEnv, isFile, readBundledManifest, setEnv } from './locate'
@@ -77,8 +79,8 @@ export interface Binaries {
   readonly active: number
   /** Environment for yt-dlp child processes. */
   processEnv(): NodeJS.ProcessEnv
-  /** yt-dlp flags derived from the binaries (ffmpeg location, JS runtime, cache dir). */
-  commonArgs(): { ffmpegDir?: string; jsRuntimeArgs: string[]; cacheDir: string }
+  /** yt-dlp flags derived from the binaries (ffmpeg location, JS runtime, cache dir, Yakala's plugin). */
+  commonArgs(): { ffmpegDir?: string; jsRuntimeArgs: string[]; cacheDir: string; plugins?: string }
   /** Removes PyInstaller runtime folders left by killed yt-dlp processes (only when none is running). */
   sweepRuntimeTemp(): Promise<void>
 }
@@ -102,6 +104,10 @@ export function createBinaries(opts: BinariesOptions): Binaries {
   const runtimeTmp = join(opts.tempDir, 'rt')
   const systemPath = opts.systemPath ?? getEnv(process.env, 'PATH') ?? ''
   const allowDownload = opts.allowDownload !== false
+  /** <resources>/plugins, beside <resources>/bin. Without the file yt-dlp would end every download with an error. */
+  const pluginDir = opts.bundledBinDir && join(opts.bundledBinDir, '..', 'plugins')
+  const plugins = (): string | undefined => (pluginDir && isFile(join(pluginDir, 'yakala', 'yt_dlp_plugins', 'postprocessor', 'yakala.py')) ? pluginDir : undefined)
+  if (pluginDir && !plugins()) log.warn(`Yakala's plugin for yt-dlp is not in ${pluginDir}`)
   const repos = {
     stable: opts.sources?.ytdlpRepo ?? SOURCES.ytdlpRepo,
     nightly: opts.sources?.ytdlpNightlyRepo ?? SOURCES.ytdlpNightlyRepo
@@ -202,6 +208,12 @@ export function createBinaries(opts: BinariesOptions): Binaries {
       const r = await runQuick(join(staging, `yt-dlp${EXE}`), ['--ignore-config', '--no-update', '--version'], { env: processEnv(), timeoutMs: 60_000 })
       const version = r.code === 0 ? parseYtDlpVersion(r.stdout) : undefined
       if (!version) throw new Error('the downloaded yt-dlp does not start')
+      // One that does not take Yakala's plugin any more would end every download with an error. This one only misses an address.
+      const check = checkArgs(plugins())
+      if (check.length) {
+        const r = await runQuick(join(staging, `yt-dlp${EXE}`), [...buildCommonArgs({}), ...check], { env: processEnv(), timeoutMs: 60_000 })
+        if (!/at least one URL/.test(r.stderr)) throw new Error(`yt-dlp ${version} does not take Yakala's plugin: ${r.stderr.trim().split('\n').at(-1)}`)
+      }
       const dest = join(binDir, `yt-dlp-${version}`)
       const path = join(dest, `yt-dlp${EXE}`)
       // A folder of that name was moved into place complete, like this one: keep it (it may be running).
@@ -455,7 +467,7 @@ export function createBinaries(opts: BinariesOptions): Binaries {
       `Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($dir, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and $_.CreationDate.ToUniversalTime() -lt $t0 } | ` +
       `ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $_.ProcessId }`
     try {
-      const r = await runQuick(ps, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { timeoutMs: 20_000 })
+      const r = await runQuick(ps, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { env: windowsPowerShellEnv(process.env), timeoutMs: 20_000 })
       const pids = r.stdout.split(/\s+/).filter((x) => /^\d+$/.test(x))
       if (pids.length) log.warn(`stopped ${pids.length} yt-dlp process(es) left over from a previous session`)
     } catch (err) {
@@ -612,6 +624,10 @@ export function createBinaries(opts: BinariesOptions): Binaries {
     setEnv(env, 'PATH', [...unique, getEnv(process.env, 'PATH') ?? ''].filter(Boolean).join(process.platform === 'win32' ? ';' : ':'))
     setEnv(env, 'PYTHONUTF8', '1')
     setEnv(env, 'PYTHONIOENCODING', 'utf-8')
+    // Programs yt-dlp looks for by name (rtmpdump, mplayer …) are never taken from its current folder.
+    setEnv(env, 'NoDefaultCurrentDirectoryInExePath', '1')
+    // With it yt-dlp loads no plugin, and then does not know Yakala's.
+    for (const k of Object.keys(env)) if (k.toUpperCase() === 'YTDLP_NO_PLUGINS') delete env[k]
     // A one-file yt-dlp unpacks to %TEMP%\_MEIxxxx and cannot clean up when killed: keep that in our own folder.
     if (existsSync(runtimeTmp)) {
       setEnv(env, 'TMP', runtimeTmp)
@@ -624,10 +640,10 @@ export function createBinaries(opts: BinariesOptions): Binaries {
     return env
   }
 
-  function commonArgs(): { ffmpegDir?: string; jsRuntimeArgs: string[]; cacheDir: string } {
+  function commonArgs(): { ffmpegDir?: string; jsRuntimeArgs: string[]; cacheDir: string; plugins?: string } {
     const js = resolved.js
     const jsRuntimeArgs = !js ? [] : js.kind === 'deno' ? ['--js-runtimes', `deno:${js.path}`] : ['--no-js-runtimes', '--js-runtimes', `node:${js.path}`]
-    return { ffmpegDir: resolved.ffmpegDir, jsRuntimeArgs, cacheDir }
+    return { ffmpegDir: resolved.ffmpegDir, jsRuntimeArgs, cacheDir, plugins: plugins() }
   }
 
   return {

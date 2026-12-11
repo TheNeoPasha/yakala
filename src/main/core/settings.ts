@@ -48,6 +48,7 @@ const BOOLEAN_KEYS = [
   'closeToTray',
   'launchAtStartup',
   'autoUpdateEngine',
+  'checkAppUpdates',
   'onboarded'
 ] as const satisfies readonly (keyof Settings)[]
 

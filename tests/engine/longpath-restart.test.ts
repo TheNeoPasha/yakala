@@ -138,14 +138,17 @@ describe('pathTooLong reads yt-dlp’s last error', () => {
   })
 })
 
+/** Without what makes the working name this download's own. */
+const plain = (path: string): string => path.replace(/\.yakala-[\da-f]{6}(?=\.)/, '')
+
 describe('a name too long for a plain path', () => {
   it('runs once more with the folder in the extended-length form; the item keeps the plain path', async () => {
     plan.outcomes = ['long', 'ok']
     const { task, statuses, meta } = start()
     const res = await task.done
     expect(runs).toHaveLength(2)
-    expect(runs[0]).toBe(`${dir}\\Klip.%(ext)s`)
-    expect(runs[1]).toBe(`\\\\?\\${dir}\\Klip.%(ext)s`)
+    expect(runs.map(plain)).toEqual([`${dir}\\Klip.%(ext)s`, `\\\\?\\${dir}\\Klip.%(ext)s`])
+    expect(runs[1]).toBe(`\\\\?\\${runs[0]}`)
     expect(res.filePath).toBe(join(dir, 'Klip.mp4'))
     expect(meta.map((m) => m.filePath).filter(Boolean)).toEqual([join(dir, 'Klip.mp4')])
     // One download as the manager sees it: no pause, no failure in between.
@@ -171,10 +174,10 @@ describe('a name too long for a plain path', () => {
     const deep = deepDir(200)
     const state = (formatIds?: string[]) => ({ v: 1, engine: 'ytdlp', outputDir: deep, base: 'Klip', selector: '0+1/bv*+ba/b', qualityId: 'best', formatIds, createdAt: 1 })
     await start({ outputDir: deep, engineState: state(['akfire_interconnect_quic_sep-video-6f4f6a76', 'akfire_interconnect_quic_sep-audio-1b2c3d4e']) }).task.done
-    expect(runs).toEqual([`\\\\?\\${deep}\\Klip.%(ext)s`])
+    expect(runs.map(plain)).toEqual([`\\\\?\\${deep}\\Klip.%(ext)s`])
     // The same folder, the ids not known yet: the selector's short ones leave the path plain.
     rmSync(join(deep, 'Klip.mp4'))
     await start({ outputDir: deep, engineState: state() }).task.done
-    expect(runs[1]).toBe(`${deep}\\Klip.%(ext)s`)
+    expect(plain(runs[1])).toBe(`${deep}\\Klip.%(ext)s`)
   })
 })

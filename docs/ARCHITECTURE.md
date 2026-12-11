@@ -1,9 +1,9 @@
 # Yakala — architecture & rules for every module
 
-Yakala ("catch it!") is a Windows desktop download manager built to download (almost) every
-video you see on the web, at the **original quality with zero re-encoding**, through a
-**beautiful, dead-simple UI** in Turkish (English second), plus a browser extension that puts a
-download button on every video.
+Yakala ("catch it!") is a Windows desktop download manager that saves videos from web pages at
+their **original quality with zero re-encoding**, through a **beautiful, dead-simple UI** in
+Turkish (English second), plus a browser extension that puts a download button next to the videos
+of a page.
 
 Yakala is for people on Windows who want to save videos to watch, keep or share them, often on
 phones and TVs; few of them edit videos. So the most compatible option ("En uyumlu", H.264 + AAC
@@ -23,11 +23,14 @@ merged, YouTube breaking), paid nag screens, weak site support.
    Clear Turkish error messages (e.g. DRM → "Bu video DRM korumalı; indirilemez").
 4. **Fast.** Parallel fragments for HLS/DASH, multi-connection (dynamic segmentation) for
    direct files, resumable everything.
-5. **Robust.** Pause/resume survives app restarts. yt-dlp auto-updates (sites change weekly).
+5. **Robust.** Pause/resume survives app restarts and power cuts, for files and for videos: only
+   what is really on the disk counts as downloaded. What a site does not give of a video is never
+   left out silently (docs/specs/engine-media.md §2d). yt-dlp auto-updates (sites change weekly).
 6. **No DRM circumvention.** Widevine/PlayReady/FairPlay content (Netflix, Disney+, Spotify,
    BluTV, Exxen …) is detected and reported, never decrypted. Standard HLS AES-128 is fine.
 7. **Privacy.** Cookies from the extension are used only for the requested download, kept in
-   memory / short-lived temp files, never persisted, never logged.
+   memory / short-lived temp files, never persisted, never logged. The request for Yakala's own
+   update file is the same for every user; it and the engine's daily update can be switched off.
 
 ## Stack
 
@@ -50,11 +53,19 @@ npx vitest run tests/<area> # unit/integration tests of one area
 npm run build               # electron-vite build → out/
 npm run dev                 # run the app (Electron) with HMR
 npm run web                 # renderer only, in a browser at http://localhost:5174 with the mock API
+npm run site                # the project's site with the live demo → out/site (-- --offline --serve to look at it)
+npm run site:pictures       # the pictures of the README and the site, anew, from the mock API → site/img
 npm run fetch-bin           # download yt-dlp/ffmpeg/deno into resources/bin
-npm run dist                # build + NSIS installer → dist/Yakala-Setup-<version>.exe (refused while the source address has the OWNER placeholder)
-npm run dist:local          # the same installer, only for testing on this computer (no links in its uninstall entry)
+npm run dist:local          # an installer only for testing on this computer (no links in its uninstall entry)
+npm run dist                # build + NSIS installer → dist/Yakala-Setup-<version>.exe (refused while the source address has the OWNER placeholder or update-keys.json has no key)
+npm run paket               # then the packages and the signed update file → Paketler (asks for the release key's pass phrase)
+npm run yayin               # then exactly the files of a GitHub release → Paketler/Yayin
+npm run update:key          # the maintainer only: makes the two signing keys, later replaces one that was lost or stolen
+npm run update:sign         # signs the update file when npm run paket could not
+npm run update:check        # after publishing: do the signed file, SHA256SUMS.txt and the release on GitHub agree?
 node scripts/smoke-app.mjs --build --probe <url> --download <url>[#qualityId]   # real app, isolated run
 node scripts/smoke-packaged.mjs                                               # dist/win-unpacked, isolated profile
+node scripts/smoke-update.mjs                                                 # a whole update: real app, throw-away key, a stand-in for the installer
 ```
 
 Running the real app in tests: `scripts/lib/launch-app.mjs` builds into `.r/<name>/a/o` and launches
@@ -72,6 +83,8 @@ short on purpose: Chromium (file://) and NSIS both fail past Windows' 260-charac
 | `src/shared/types.ts`, `src/shared/ipc.ts`, `src/shared/constants.ts` | **contract — read only** |
 | `src/main/contracts.ts` | **contract — read only** |
 | `src/main/util/files.ts`, `src/main/util/url.ts`, `src/main/util/logger.ts` | shared helpers — read only (ask for additions) |
+| `src/shared/clip.ts` | a part of a video: times, labels, size estimates, the check of a range; pure, shared by the main process, the window and the tests |
+| `src/main/engine/session.ts` | the one rule for the queue and the engines: a site that complains about requests with the person's session is not asked again (`sessionAtRisk`) |
 | `src/preload/**` | integration (done) — read only |
 | `src/main/engine/index.ts`, `src/main/engine/ytdlp/**`, `src/main/engine/binaries/**`, `scripts/fetch-binaries.mjs`, `tests/engine/**`, `tests/fixtures/ytdlp/**` | **engine-media** agent |
 | `src/main/engine/http/**`, `src/main/core/manager.ts`, `src/main/core/store.ts`, `src/main/core/settings.ts`, `src/main/core/limiter.ts`, `tests/core/**`, `tests/http/**` | **download-core** agent |
@@ -80,6 +93,10 @@ short on purpose: Chromium (file://) and NSIS both fail past Windows' 260-charac
 | `src/main/core/api-token.ts` | the local key that proves a request comes from a program on this computer (protocol doc §7) |
 | `src/main/core/ai-link/**`, `src/main/core/claude-link.ts`, `src/shared/ai-setup.ts`, `tests/core/ai-link*.test.ts`, `tests/core/claude-link.test.ts` | Settings › Bağlantılar › Yapay zekâ bağlantısı: finds the AI apps on this computer (folders and programs on PATH only) and, on a click, registers the bridge with one of them through its own program first (claude, codex, code, gemini, copilot), else by changing only our entry in its settings file (`ai-link/settings-file.ts`, `toml-file.ts`); Claude Code's `.claude.json` is only ever written by its own CLI (`claude-link.ts`). The manual setup texts come from `src/shared/ai-setup.ts` |
 | `src/renderer/**`, `vite.web.config.ts` | **ui** agent |
+| `site/**`, `scripts/build-site.mjs`, `scripts/site-pictures.mjs`, `scripts/lib/site.mjs`, `src/renderer/src/mock/showcase.ts`, `.github/workflows/site.yml`, `tests/site/**` | the project's site, its live demo and the pictures of the READMEs (docs/specs/site.md) |
+| `mcpb/**`, `scripts/make-mcpb.mjs`, `tests/mcp/mcpb.test.ts` | the MCP bridge as one file (`Yakala.mcpb`) and its entry for the official MCP registry (docs/specs/site.md §7, protocol doc §7) |
+| `README.en.md`, `.github/ISSUE_TEMPLATE/**`, `scripts/make-release.mjs`, `tests/build/community.test.ts`, `tests/build/installer.test.ts`, `tests/build/release-files.test.ts` | the repository's front page and forms, what a release consists of, and what the installer takes |
+| `src/main/update/**`, `src/main/core/{app-update,running,outside,start-outside}.ts`, `src/shared/{app-update,version}.ts`, `src/renderer/src/features/update/**`, `src/renderer/src/i18n/update.{tr,en}.ts`, `src/renderer/src/mock/update.ts`, `extension/lib/self-update.js`, `scripts/update-manifest.mjs`, `scripts/lib/update-manifest.mjs`, `scripts/lib/key-*.mjs`, `scripts/smoke-update.mjs`, `build/installer.nsh`, `update-keys.json`, `release-notes.json`, `tests/update/**`, `tests/build/update-*.ts`, `tests/ui/update.test.ts`, `tests/extension/self-update*.test.ts` | Yakala's own updates: what is signed and with which keys, when Yakala looks, how it closes for the installer, what a start does meanwhile, what it clears away (docs/specs/app-update.md) |
 | `src/main/index.ts`, `src/main/core/ipc.ts`, `tray.ts`, `clipboard.ts`, `windows.ts`, `notify.ts`, `protocol.ts`, `browsers.ts`, `electron-builder.yml`, `package.json` | integration (lead) |
 
 Rules for module agents:
@@ -150,16 +167,19 @@ Rules for module agents:
 4. **Browser button** → extension `POST /v1/probe` → in-page quality menu → `POST /v1/download`
    (quick) → manager.add; or "open in app" → `POST /v1/open` → intent → renderer opens dialog.
 5. Pause = stop the process/connections, keep partial data; resume = `start()` again.
-   App restart: running items come back `paused`, queued items restart automatically.
+   App restart: running items come back `paused`, queued items restart automatically. After an
+   update of Yakala itself the ones that ran go on by themselves (docs/specs/app-update.md).
+   Until a video is finished its files are called `<title>.yakala-<6 hex digits>.…`, and only then
+   it gets its own name (docs/specs/engine-media.md §2d).
 
 ## Browser ↔ app protocol (summary — full spec: docs/extension-protocol.md)
 
 * `http://127.0.0.1:<port>/v1/<endpoint>`, port 47821 (fallback +1 … +9; the extension scans).
 * Every request: `POST`, `Content-Type: application/json`, header `X-Yakala-Client: extension/<ver>`.
 * Server rejects: Host not `127.0.0.1:<port>`/`localhost:<port>` (DNS-rebinding guard); missing
-  client header; an `Origin` that is not in `EXTENSION_ORIGINS`; bodies > 4 MB; non-POST (except
-  CORS preflight for allowed origins).
-* Endpoints: `ping`, `probe`, `download`, `open`, `status`, `items`. Envelope
+  client header; an `Origin` that is neither in `EXTENSION_ORIGINS` nor that of an add-on paired in
+  Yakala's window (Firefox); bodies > 4 MB; non-POST (except CORS preflight for allowed origins).
+* Endpoints: `ping`, `probe`, `download`, `open`, `status`, `items`, `pair`. Envelope
   `{ ok: true, … } | { ok: false, error: { code, message } }`.
 * Choosing a download's folder and reading file paths (`items`) are for programs on this computer
   only: they need the local key in `X-Yakala-Token` (file `api-token` in the data folder) and no
@@ -173,4 +193,10 @@ Rules for module agents:
 * Audio: `audio` / `audio-m4a` extract the original stream (`-x --audio-format best` style,
   no re-encode). `audio-mp3` is the only conversion and must say so in its label/detail.
 * Embedding metadata/thumbnail/chapters/subtitles is lossless (container-level).
+* A part of a video (`DownloadRequest.clip`) is never re-encoded either: the picture starts with the
+  keyframe at or before the asked moment and the sound starts with it, at 0, with nothing hidden
+  behind an MP4 edit list. Never `--download-sections` (it hands the addresses to ffmpeg: no progress,
+  speed limit, resume or SOCKS proxy) and never `--force-keyframes-at-cuts`. Every cut is compared with
+  the file it was cut from; one that is not right is an error, never a file
+  (docs/specs/engine-media.md §2c).
 * Show the user exactly what they will get: resolution, fps, HDR, codecs, container, size.

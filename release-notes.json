@@ -1,0 +1,29 @@
+{
+  "version": "1.0.6",
+  "date": "2026-12-11",
+  "windows": "10.0.10240",
+  "tr": [
+    "Yakala artık kendini güncelliyor. Yeni bir sürüm çıkınca penceresinin üstünde haber verir. Sen Güncelle’ye basınca onu indirir, kurar ve yeniden açılır. Ayarların ve indirme listen olduğu gibi kalır.",
+    "Artık bir videonun yalnızca bir kısmını indirebilirsin. Bir kısmını indir’e bas, başlangıcı ve bitişi yaz ya da videonun bölümlerinden birini seç.",
+    "Tarayıcı eklentisini kullanıyorsan bu kez tarayıcını kapatıp aç. Eklenti yine eski kalırsa bilgisayarını yeniden başlat ya da uzantılar sayfasında Yakala’nın yenile düğmesine bas. Yakala’ya bağlı bir yapay zekâ uygulaman varsa onu da yeniden başlat.",
+    "Duraklatıp sürdürdüğün bir videoda bazen bir parça eksik kalıyor ya da iki kez bulunuyordu. Artık video eksiksiz iniyor. Eski bir videonda atlama görürsen onu yeniden indir. Site bir parçayı hiç vermezse Yakala bunu listede yazıyor.",
+    "Birden çok videosu olan bir Instagram ya da X gönderisinde hangi videoyu seçersen seç ilki inebiliyordu. Artık her satır kendi videosunu indiriyor.",
+    "İndirmeler daha sağlam. İndirdiklerin artık elektrik kesilse bile bozulmuyor. Site dosya yerine giriş ya da denetim sayfası gönderirse Yakala onu kaydetmiyor ve sana söylüyor.",
+    "Bir güvenlik açığı kapandı. Kötü niyetli bir site, video diye gönderdiği bir dosyayla bilgisayarını başka bir bilgisayara bağlanmaya zorlayabiliyordu. Yakala artık böyle dosyaları açmadan siliyor.",
+    "İndirmelerin sürerken de güncelleyebilirsin. Yakala bitmelerini bekler ya da onları duraklatıp yeniden açılınca sürdürür.",
+    "Kurulum artık önce boş yere bakıyor. Yer yetmezse bunu söylüyor ve bilgisayarında hiçbir şeyi değiştirmiyor.",
+    "Windows’un İndirilenler klasörü silinmişse ya da takılı olmayan bir diskteyse Yakala hiç açılmıyordu. Artık açılıyor."
+  ],
+  "en": [
+    "Yakala now updates itself. It tells you at the top of its window when a new version is out. Press Update and it downloads it, installs it and opens again. Your settings and your download list stay as they are.",
+    "You can now download only a part of a video. Press Download a part, type where it starts and ends, or pick one of the video’s chapters.",
+    "If you use the browser extension, close your browser and open it again this time. If the extension is still the old one, restart the computer or press Yakala’s reload button on the extensions page. If an AI app is connected to Yakala, restart that as well.",
+    "A video that you paused and resumed could lack a piece or have one twice. Now it comes whole. If an older video jumps somewhere, download it again. When a site does not have a piece at all, the list says so.",
+    "In an Instagram or X post with several videos you could get the first one, whichever you chose. Now each row downloads its own video.",
+    "Downloads are sturdier. A power cut no longer damages what you download. If a site sends a login or check page instead of the file, Yakala does not save it and tells you.",
+    "A security hole is closed. With a file disguised as a video, a malicious site could make your computer connect to another one. Yakala now deletes such files without opening them.",
+    "You can update while downloads are running. Yakala waits until they are done, or pauses them and goes on with them when it opens again.",
+    "The installer now looks at the free space first. If there is not enough, it says so and changes nothing on your computer.",
+    "Yakala did not open at all when the Windows Downloads folder was deleted or on a drive that is not connected. Now it does."
+  ]
+}

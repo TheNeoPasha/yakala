@@ -5,14 +5,17 @@ import type { AppError, CookieRecord, ProbeResult, Settings } from '../../../sha
 import type { Logger } from '../../contracts'
 import { isKnownMediaHost } from '../../util/url'
 import type { Binaries } from '../binaries'
+import { sessionAtRisk } from '../session'
 import { buildCommonArgs, EXTRACTOR_ARGS } from './args'
 import { writeCookieFile, type CookieFile } from './cookies'
+import { httpGet, readHead, type Dispatchers } from '../http/net'
 import { errorDetail, isDrmHost, manifestHasDrm, mapYtDlpError, redactUrls } from './errors'
+import { buildBaseHeaders } from '../http/headers'
 import { sanitizeHeaders, withReferer } from './headers'
 import { formatIdsOf, requestFingerprint, urlExpiry, type ProbedInfo } from './infojson'
-import { buildPlaylist, isPlaylistJson, looksLikeList, namesVideoInPlaylist } from './playlist'
+import { buildPlaylist, GONE, isPlaylistJson, itemOf, looksLikeList, namesVideoInPlaylist } from './playlist'
 import { buildMedia, type BuildResult } from './qualities'
-import { run } from './run'
+import { run, TOO_MANY_PARTS, YTDLP_MEMORY } from './run'
 import { vimeoPlayerUrl } from './sites'
 import type { YtInfo } from './types'
 
@@ -43,9 +46,17 @@ export interface ProbeDeps {
   binaries: Binaries
   log: Logger
   tempDir: string
+  /** The HTTP engine's way to the network (settings.proxy); without one the DRM look is left out. */
+  dispatchers?: Dispatchers
   /** Process runner (tests replace yt-dlp with canned output). */
   run?: typeof run
 }
+
+/**
+ * A page's details are about 1 MB (a thousand playlist entries too). A manifest of a few hundred bytes can
+ * list millions of parts, which yt-dlp keeps in memory and prints: beyond these it is stopped.
+ */
+const MAX_JSON_BYTES = 64 * 1024 * 1024
 
 const PROBE_TIMEOUT = 45_000
 const LIST_TIMEOUT = 120_000
@@ -85,39 +96,27 @@ function exactIds(selector: string | undefined): string[] {
 /**
  * HLS DRM often shows only in the *media* playlist (FairPlay / Widevine keys), which yt-dlp reads
  * at download time ("This format is DRM protected"). Peek at the best rendition's playlist now,
- * so the picker says "DRM" instead of failing after the click. Network problems are ignored.
+ * so the picker says "DRM" instead of failing after the click. Network problems are ignored, and so is
+ * a proxy this cannot use (socks4): asked around the proxy the server would see the user's address.
  */
-export async function hlsMediaHasDrm(json: YtInfo, ids: readonly string[], signal?: AbortSignal): Promise<boolean> {
+export async function hlsMediaHasDrm(json: YtInfo, ids: readonly string[], net: { dispatchers: Dispatchers; proxy?: string }, signal?: AbortSignal): Promise<boolean> {
   const formats = Array.isArray(json.formats) ? json.formats : []
   const targets = ids
     .map((id) => formats.find((f) => f?.format_id === id))
     .filter((f): f is NonNullable<typeof f> => !!f && /m3u8/.test(f.protocol ?? '') && typeof f.url === 'string' && /^https?:/i.test(f.url))
   for (const f of targets.slice(0, 2)) {
-    const ctrl = new AbortController()
-    const timer = setTimeout(() => ctrl.abort(), 5000)
-    const onAbort = (): void => ctrl.abort()
-    signal?.addEventListener('abort', onAbort, { once: true })
+    const late = AbortSignal.timeout(5000)
     try {
-      const headers: Record<string, string> = {}
-      for (const [k, v] of Object.entries(f.http_headers ?? {})) if (typeof v === 'string' && !/^(cookie|host|accept-encoding)$/i.test(k)) headers[k] = v
-      const res = await fetch(f.url as string, { headers, redirect: 'follow', signal: ctrl.signal })
-      if (!res.ok || !res.body) continue
-      let text = ''
-      const reader = res.body.getReader()
-      const dec = new TextDecoder()
-      while (text.length < 256 * 1024) {
-        const { done, value } = await reader.read()
-        if (done) break
-        text += dec.decode(value, { stream: true })
-        if (/#EXTINF/.test(text)) break // keys come before the first segment
-      }
-      await reader.cancel().catch(() => {})
-      if (manifestHasDrm(text)) return true
+      const res = await httpGet(f.url as string, {
+        dispatcher: net.dispatchers.get(net.proxy),
+        headers: buildBaseHeaders(Object.fromEntries(Object.entries(f.http_headers ?? {}).filter((e): e is [string, string] => typeof e[1] === 'string'))),
+        signal: signal ? AbortSignal.any([signal, late]) : late
+      })
+      // Keys come before the first segment: the rest of a long list is not read.
+      const text = (await readHead(res, 256 * 1024, 5000, /#EXTINF/)).toString('utf8')
+      if (res.statusCode === 200 && manifestHasDrm(text)) return true
     } catch {
-      /* unreachable / blocked: let the download decide */
-    } finally {
-      clearTimeout(timer)
-      signal?.removeEventListener('abort', onAbort)
+      /* unreachable / blocked / a proxy this cannot use: let the download decide */
     }
   }
   return false
@@ -134,15 +133,17 @@ async function probeOnce(deps: ProbeDeps, input: YtProbeInput, noPlaylist: boole
     if (input.cookies?.length) cookieFile = await writeCookieFile(input.cookies, deps.tempDir)
     const headers = withReferer(sanitizeHeaders(input.headers), input.pageUrl, input.url)
     const common = deps.binaries.commonArgs()
+    const { page, item, id } = itemOf(input.url)
     const args = [
       ...buildCommonArgs({ ...common, proxy: input.settings.proxy, cookieFile: cookieFile?.path, headers, extractorArgs: EXTRACTOR_ARGS }),
       '-J',
       '--flat-playlist',
       '--playlist-items',
-      '1:1000'
+      item ? String(item) : '1:1000'
     ]
-    if (noPlaylist) args.push('--no-playlist')
-    args.push('--', input.url)
+    // One of the page's videos is only found in the list.
+    if (noPlaylist && !item) args.push('--no-playlist')
+    args.push('--', page)
 
     const timeoutMs = input.timeoutMs ?? (!noPlaylist && looksLikeList(input.url) ? LIST_TIMEOUT : PROBE_TIMEOUT)
     const h = (deps.run ?? run)({
@@ -153,11 +154,14 @@ async function probeOnce(deps: ProbeDeps, input: YtProbeInput, noPlaylist: boole
       timeoutMs,
       signal: input.signal,
       collectStdout: true,
+      maxStdoutBytes: MAX_JSON_BYTES,
+      memoryLimit: YTDLP_MEMORY,
       stderrLines: 80
     })
     const r = await h.done
     const durationMs = Date.now() - t0
     if (r.aborted) return { result: err('canceled', 'Probe canceled'), durationMs }
+    if (r.tooMuch) return { result: err('unsupported', TOO_MANY_PARTS, `stopped: too much ${r.tooMuch}`), durationMs }
     if (r.timedOut) return { result: err('network', 'Timed out while reading the page', errorDetail(r.stderrTail)), durationMs }
 
     const text = r.stdout.trim()
@@ -175,6 +179,23 @@ async function probeOnce(deps: ProbeDeps, input: YtProbeInput, noPlaylist: boole
       const mapped = mapYtDlpError(r.stderrTail, r.code)
       deps.log.info(`probe failed (${durationMs} ms): ${mapped.code} — ${mapped.message}`)
       return { result: err(mapped.code, mapped.message, errorDetail(r.stderrTail)), durationMs }
+    }
+
+    if (item) {
+      let one: YtInfo | undefined = json
+      if (isPlaylistJson(json)) {
+        one = json.entries?.find((e) => e && typeof e === 'object') ?? undefined
+        // yt-dlp says why it could not take that one (DRM, no formats …); else the list is shorter now.
+        if (!one && r.code) {
+          const mapped = mapYtDlpError(r.stderrTail, r.code)
+          return { result: err(mapped.code, mapped.message, errorDetail(r.stderrTail)), durationMs }
+        }
+      }
+      // Not there, a list in the list, or another video at that place: the post has changed since its list was read. A page that
+      // is no list any more gives its one video, whatever the place: only its id tells.
+      if (!one || isPlaylistJson(one) || (id !== undefined && one.id !== id)) return { result: err('not-found', GONE), durationMs }
+      json = one
+      raw = JSON.stringify(one)
     }
 
     // DRM services (Netflix, Disney+, BluTV …): the generic extractor only finds trailers/previews.
@@ -202,12 +223,14 @@ async function probeOnce(deps: ProbeDeps, input: YtProbeInput, noPlaylist: boole
       titleHint: input.titleHint,
       headers: mediaHeaders(input, headers)
     })
+    // The page's address alone would stand for the first of its videos (also in what the AI connection is told).
+    if (item) build.info.url = build.info.webpageUrl = input.url
     if (!build.info.qualities.length) {
       if (json._has_drm) return { result: err('drm', 'This video is DRM protected'), durationMs }
       const mapped = r.code ? mapYtDlpError(r.stderrTail, r.code) : { code: 'unsupported' as const, message: 'No downloadable formats found' }
       return { result: err(mapped.code, mapped.message, errorDetail(r.stderrTail)), durationMs }
     }
-    if (await hlsMediaHasDrm(json, exactIds(build.info.qualities[0]?.formatSelector), input.signal)) {
+    if (deps.dispatchers && (await hlsMediaHasDrm(json, exactIds(build.info.qualities[0]?.formatSelector), { dispatchers: deps.dispatchers, proxy: input.settings.proxy }, input.signal))) {
       deps.log.info(`probe: ${build.info.extractor} "${build.info.title}" is DRM protected (HLS keys)`)
       return { result: err('drm', 'This video is DRM protected', 'The HLS media playlist uses FairPlay/Widevine/PlayReady keys'), durationMs: Date.now() - t0 }
     }
@@ -245,7 +268,7 @@ export async function probeWithYtDlp(deps: ProbeDeps, input: YtProbeInput): Prom
   const tab = noPlaylist ? undefined : youtubeChannelTab(input.url)
   if (tab) {
     const r = await probeOnce(deps, { ...input, url: tab }, false)
-    if (r.result.type === 'playlist' || (r.result.type === 'error' && r.result.error.code === 'canceled')) return r
+    if (r.result.type === 'playlist' || (r.result.type === 'error' && (r.result.error.code === 'canceled' || sessionAtRisk(r.result.error.code, input.cookies)))) return r
   }
   if (noPlaylist || !namesVideoInPlaylist(input.url)) return probeOnce(deps, input, noPlaylist)
 

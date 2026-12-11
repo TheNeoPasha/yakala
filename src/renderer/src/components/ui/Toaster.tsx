@@ -1,4 +1,4 @@
-import { CircleCheck, CircleExclamationPoint, ClipboardPaste, Info, Sparkles, X } from 'lucide-react'
+import { CircleCheck, CircleExclamationPoint, ClipboardPaste, Info, Sparkles, TriangleExclamationPoint, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { useT } from '../../i18n/useT'
@@ -8,6 +8,7 @@ import { dismissToast, useToasts, type Toast, type ToastTone } from '../../state
 const icons: Record<ToastTone, ReactElement> = {
   info: <Info />,
   success: <CircleCheck />,
+  warning: <TriangleExclamationPoint />,
   error: <CircleExclamationPoint />,
   clipboard: <ClipboardPaste />,
   brand: <Sparkles />
@@ -16,9 +17,10 @@ const icons: Record<ToastTone, ReactElement> = {
 const iconTone: Record<ToastTone, string> = {
   info: 'bg-info/12 text-info-fg',
   success: 'bg-success/13 text-success-fg',
+  warning: 'bg-warning/15 text-warning-fg',
   error: 'bg-danger/13 text-danger-fg',
   clipboard: 'bg-brand/14 text-brand-fg',
-  brand: 'bg-brand-gradient text-white'
+  brand: 'bg-brand text-white'
 }
 
 function ToastCard({ toast }: { toast: Toast }): ReactElement {
@@ -76,7 +78,7 @@ function ToastCard({ toast }: { toast: Toast }): ReactElement {
                 }}
                 className={cn(
                   'inline-flex h-7 items-center rounded-8 px-2.5 text-12 font-semibold transition-[filter,background-color]',
-                  a.primary ? 'bg-brand-gradient text-white shadow-brand hover:brightness-110' : 'bg-raised text-fg hover:bg-[color-mix(in_oklab,var(--yk-raised),var(--yk-fg)_6%)]'
+                  a.primary ? 'bg-brand text-white shadow-brand hover:brightness-110' : 'bg-raised text-fg hover:bg-[color-mix(in_oklab,var(--yk-raised),var(--yk-fg)_6%)]'
                 )}
               >
                 {a.label}

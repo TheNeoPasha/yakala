@@ -432,6 +432,20 @@ describe('download store', () => {
     const failed = coerceItem({ ...base, status: 'failed', error: { code: 'blocked-type', message: 'only media' } })
     expect(failed?.error?.code).toBe('blocked-type')
   })
+
+  it('keeps how many pieces a finished video lacks; a damaged number is dropped and the rest of the item stays', () => {
+    const base = { id: 'k', kind: 'media', status: 'completed', title: 'Video', request: { url: 'https://a/b', source: 'app' }, outputDir: 'C:\\d', filePath: 'C:\\d\\Video.mp4' }
+    for (const n of [1, 2, 1234]) {
+      const kept = coerceItem({ ...base, missingPieces: n })!
+      expect(kept.missingPieces).toBe(n)
+      expect(itemForDisk(kept).missingPieces).toBe(n)
+    }
+    for (const junk of [0, -1, 1.5, '2', true, null, [2], { n: 2 }, 1e999]) {
+      const item = coerceItem({ ...base, missingPieces: junk })
+      expect(item, String(junk)).toMatchObject({ id: 'k', status: 'completed', filePath: 'C:\\d\\Video.mp4' })
+      expect(item, String(junk)).not.toHaveProperty('missingPieces')
+    }
+  })
 })
 
 describe('a downloads file that cannot be read at start (another program holds it)', () => {

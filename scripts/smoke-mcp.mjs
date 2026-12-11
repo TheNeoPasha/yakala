@@ -172,7 +172,9 @@ try {
   check(reuse.body.action === 'queued' && reuse.body.items?.[0]?.duplicate === true, 'asked only for what is downloaded already: that download', JSON.stringify(reuse.body).slice(0, 140))
   const nothing = await post('download', { request: { url: `${url}&t=2`, qualityId: 'compat-best', outputDir: folder }, mode: 'reuse' }, withKey)
   check(nothing.body.action === 'none', '… and nothing for a link that was not downloaded', JSON.stringify(nothing.body).slice(0, 140))
-  check(readdirSync(folder).filter((f) => !f.endsWith('.part')).length === 1, 'one file in the folder', readdirSync(folder).join(', '))
+  // An unfinished video's files are called "<title>.yakala-<6 hex digits>.…" (engine-media.md 2d), a plain file's "<name>.part".
+  const finished = readdirSync(folder).filter((f) => !/\.yakala-[\da-f]{6}\.|\.part$/.test(f))
+  check(finished.length === 1, 'one file in the folder', readdirSync(folder).join(', '))
   check(bridge.stderr() === '', 'nothing on stderr', bridge.stderr().slice(0, 200))
   bridge.stop()
 

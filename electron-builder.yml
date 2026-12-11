@@ -1,23 +1,35 @@
 appId: app.yakala.desktop
 productName: Yakala
 copyright: Copyright © 2026 The Yakala Authors
-# Nothing is uploaded anywhere: no implicit GitHub release from CI, no app-update.yml (Yakala has no
-# self-updater). scripts/dist.mjs passes --publish never as well, and for a local test build
+# Nothing is uploaded anywhere: no implicit GitHub release from CI, no app-update.yml (Yakala updates
+# itself without electron-updater: src/main/update). scripts/dist.mjs passes --publish never as well, and for a local test build
 # (npm run dist:local) it leaves package.json's placeholder homepage out of the uninstall entry.
 publish: null
 directories:
   buildResources: build
   output: dist
+# Only what the app runs. out/ also holds the browser preview, the site, its pictures and the MCP bundle
+# (npm run web, site, site:pictures, mcpb); none of them belongs into the installer.
 files:
-  - out/**
+  - out/main/**
+  - out/preload/**
+  - out/renderer/**
   - package.json
   - '!**/*.map'
-  - '!out/web/**'
+# The packages in package.json's "dependencies" are not bundled into out/main: electron-builder copies them itself.
+# When it does not find one (a node_modules that is a link, half an installation), its default is to warn and to make
+# an installer whose Yakala cannot start.
+allowMissingDependencies: false
 extraResources:
   - from: resources/bin
     to: bin
     filter:
       - '**/*'
+  # Yakala's plugin for yt-dlp: it looks at every file before ffmpeg gets it.
+  - from: resources/plugins
+    to: plugins
+    filter:
+      - '**/*.py'
   - from: extension
     to: extension
     filter:
@@ -66,7 +78,7 @@ nsis:
   oneClick: true
   perMachine: false
   allowElevation: false
-  # elevate.exe only serves electron-updater with per-machine installs; Yakala has neither.
+  # elevate.exe only serves per-machine installs; Yakala has none.
   packElevateHelper: false
   artifactName: Yakala-Setup-${version}.${ext}
   shortcutName: Yakala

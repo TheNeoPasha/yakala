@@ -22,6 +22,7 @@ import { isPathInside } from '../util/files'
 import { extractUrl, isHttpUrl } from '../util/url'
 import { isAiAppId } from '../../shared/ai-setup'
 import type { AiAppId } from '../../shared/types'
+import type { AppUpdater } from '../update/updater'
 import type { AiLink } from './ai-link'
 import { openExtensionsPage } from './browsers'
 import { filesToDelete } from './manager'
@@ -48,6 +49,9 @@ export interface IpcContext {
   }
   /** Runs an engine update and broadcasts status changes. */
   updateEngine: () => Promise<EngineStatus>
+  /** Yakala's own updates: the window says "look", "go on" or "stop", never what or from where. */
+  appUpdate: AppUpdater
+  restartOutside: () => Promise<void>
   /** Settings › Bağlantılar › Yapay zekâ bağlantısı. It already knows this install's paths: only an app id is passed to it. */
   aiLink: AiLink
 }
@@ -211,6 +215,13 @@ export function registerIpc(ctx: IpcContext): void {
 
   handle(inv.getEngineStatus, () => ctx.engine.getStatus())
   handle(inv.updateEngine, () => ctx.updateEngine())
+
+  handle(inv.getAppUpdate, () => ctx.appUpdate.status())
+  handle(inv.checkAppUpdate, () => ctx.appUpdate.check())
+  handle(inv.startAppUpdate, (when) => ctx.appUpdate.start(when === 'now' ? 'now' : 'idle'))
+  handle(inv.stopAppUpdate, () => ctx.appUpdate.stop())
+  handle(inv.hideAppUpdate, (what) => (what === 'offer' || what === 'news' || what === 'problem' ? ctx.appUpdate.hide(what) : ctx.appUpdate.status()))
+  handle(inv.restartOutside, () => ctx.restartOutside())
 
   handle(inv.getAppInfo, () => ctx.appInfo())
   handle(inv.getExtensionStatus, () => ctx.extensionStatus())

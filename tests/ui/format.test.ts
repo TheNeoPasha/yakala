@@ -63,6 +63,15 @@ describe('eta', () => {
   })
 })
 
+describe('length of a part', () => {
+  it('says every second, also of a long one', () => {
+    expect([1, 30, 60, 80, 600, 754, 3600, 3605, 5159].map(tr.length)).toEqual(['1 sn', '30 sn', '1 dk', '1 dk 20 sn', '10 dk', '12 dk 34 sn', '1 sa', '1 sa 5 sn', '1 sa 25 dk 59 sn'])
+    expect([en.length(754), en.length(3723)]).toEqual(['12 min 34 s', '1 h 2 min 3 s'])
+    // Times have thousandths; what is shown never becomes "1 dk 60 sn".
+    expect([tr.length(119.7), tr.length(29.999999999999996)]).toEqual(['2 dk', '30 sn'])
+  })
+})
+
 describe('duration', () => {
   it('formats media durations', () => {
     expect(tr.duration(225)).toBe('3:45')

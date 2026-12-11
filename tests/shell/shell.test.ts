@@ -31,6 +31,8 @@ describe('protocol', () => {
   it('finds the deep link in argv', () => {
     expect(findProtocolArg(['C:\\Yakala.exe', '--hidden', 'yakala://open'])).toBe('yakala://open')
     expect(findProtocolArg(['C:\\Yakala.exe'])).toBeUndefined()
+    // What came through a shortcut (tests/update/start-outside.test.ts) and is no link of ours.
+    expect(findProtocolArg(['C:\\Yakala.exe', '--link=', '--link=%%', `--link=${Buffer.from('https://example.org/').toString('base64url')}`])).toBeUndefined()
   })
   it('a web page cannot make the app probe the local network: such links wait for a click', () => {
     const link = (u: string) => parseProtocolUrl('yakala://download?url=' + encodeURIComponent(u))

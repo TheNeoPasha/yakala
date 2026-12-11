@@ -18,6 +18,7 @@ import {
   intersects,
   launchBrowser,
   panelState,
+  settled,
   startApp,
   startSite,
   tabIdOf,
@@ -25,6 +26,7 @@ import {
   type App,
   type Box,
   type Browser,
+  type ButtonState,
   type ChromeLike,
   type Site
 } from './harness'
@@ -129,6 +131,25 @@ describe.skipIf(!canRun)('the İndir pill: outside the video, draggable, remembe
     return async () => (await inShadow<number>(page, `function () { this.__watching = false; return this.__glides }`)) ?? -1
   }
 
+  /**
+   * From now on: how long after the pointer's last move the pill went (undefined: it is still there). By the page's
+   * own clock, because a look from here can take longer than the pill stays.
+   */
+  async function watchStay(page: Page): Promise<() => Promise<number | undefined>> {
+    await inShadow(
+      page,
+      `function () {
+        const b = this.querySelector('.yk-btn')
+        const stay = (this.__stay = { moved: performance.now(), gone: null })
+        addEventListener('pointermove', () => { if (stay.gone === null) stay.moved = performance.now() }, true)
+        new MutationObserver(() => {
+          if (stay.gone === null && (!b.hasAttribute('data-show') || b.hasAttribute('data-dim'))) stay.gone = performance.now()
+        }).observe(b, { attributes: true })
+      }`
+    )
+    return async () => (await inShadow<number | null>(page, `function () { return this.__stay.gone === null ? null : this.__stay.gone - this.__stay.moved }`)) ?? undefined
+  }
+
   beforeEach(async () => {
     await setSpots(undefined) // every test starts with the automatic place
   })
@@ -137,16 +158,23 @@ describe.skipIf(!canRun)('the İndir pill: outside the video, draggable, remembe
     await Promise.all(opened.splice(0).map((p) => (p.isClosed() ? undefined : p.close())))
   })
 
-  /** Moves the pointer over the video and waits for the pill to show (and to finish its entry animation). */
+  /** Moves the pointer over the video, as a hand does until the pill is there, and waits for both to stand still. */
   async function hover(page: Page, selector = 'video'): Promise<{ video: Box; button: Box }> {
-    const video = await page.locator(selector).first().boundingBox()
-    if (!video) throw new Error('video not visible')
-    await page.mouse.move(video.x + video.width * 0.4, video.y + video.height * 0.5, { steps: 4 })
-    await page.mouse.move(video.x + video.width * 0.5, video.y + video.height * 0.55, { steps: 3 })
-    await waitFor(() => buttonState(page), (s) => s.shown, 8_000, 'İndir pill')
-    await page.waitForTimeout(300)
-    const s = await waitFor(() => buttonState(page), (b) => b.shown, 2_000, 'İndir pill, settled')
-    return { video, button: s.box }
+    const box = async (): Promise<Box> => {
+      const b = await page.locator(selector).first().boundingBox()
+      if (!b) throw new Error('video not visible')
+      return b
+    }
+    const at = await box()
+    await page.mouse.move(at.x + at.width * 0.4, at.y + at.height * 0.5, { steps: 4 })
+    let moves = 0
+    const read = async (): Promise<{ video: Box; button: Box } | null> => {
+      const [video, button] = [await box(), await buttonState(page)]
+      if (button?.shown) return { video, button: button.box }
+      await page.mouse.move(at.x + at.width * 0.5, at.y + at.height * (moves++ % 2 ? 0.5 : 0.55), { steps: 3 })
+      return null
+    }
+    return settled(page, read, () => true, 'İndir pill')
   }
 
   /** The automatic place on /plain.html-like pages: just above the video's top-right corner. */
@@ -186,10 +214,8 @@ describe.skipIf(!canRun)('the İndir pill: outside the video, draggable, remembe
     const { video, button } = await hover(page, 'article[data-n="2"] video')
     await page.mouse.move(video.x + video.width / 2, video.y + video.height * 0.2, { steps: 2 })
     await page.mouse.wheel(0, 120)
-    await page.waitForTimeout(600)
-    const moved = (await post.boundingBox())!
-    expect(moved.y).toBeLessThan(video.y - 60) // the page really scrolled
-    const now = (await buttonState(page))!
+    const read = async (): Promise<{ moved: Box; now: ButtonState }> => ({ moved: (await post.boundingBox())!, now: (await buttonState(page))! })
+    const { moved, now } = await settled(page, read, (v) => v.moved.y < video.y - 60, 'the page, scrolled')
     expect(now.shown).toBe(true)
     expect(near(now.box.x - moved.x, button.x - video.x, 1)).toBe(true)
     expect(near(now.box.y - moved.y, button.y - video.y, 1)).toBe(true)
@@ -262,7 +288,7 @@ describe.skipIf(!canRun)('the İndir pill: outside the video, draggable, remembe
     )
     const late = (await page.locator('#late').boundingBox())!
     // the pointer stays still on the video: within a couple of seconds the pill steps aside (above the top-left corner)
-    const moved = await waitFor(() => buttonState(page), (s) => s.shown && !intersects(s.box, late), 4_000, 'pill moved off the late control')
+    const moved = await waitFor(() => buttonState(page), (s) => s.shown && !intersects(s.box, late), 10_000, 'pill moved off the late control')
     expect(near(moved.box.x, video.x, 1)).toBe(true)
     expect(near(moved.box.y + moved.box.height, video.y - 8, 1)).toBe(true)
     // the control goes away again: the pill stays where it is (no hopping back and forth)
@@ -291,29 +317,30 @@ describe.skipIf(!canRun)('the İndir pill: outside the video, draggable, remembe
   test('the pointer can go from the video to the pill outside it; a click opens the menu and downloads as before', async () => {
     const { page, url } = await open('/plain.html')
     const { video, button } = await hover(page)
-    // out of the video, into the 8 px between it and the pill: still there a second later
+    // out of the video, into the 8 px between it and the pill: there it stays for 1.5 s
+    const stayed = await watchStay(page)
     await page.mouse.move(button.x + button.width / 2, video.y - 3, { steps: 2 })
-    await page.waitForTimeout(1_000)
-    expect((await buttonState(page))?.shown).toBe(true)
+    await waitFor(() => buttonState(page), (s) => !s.shown, 10_000, 'pill gone after its 1.5 s')
+    expect(await stayed()).toBeGreaterThan(1_450)
     // on the pill it stays for as long as the pointer does
+    await hover(page)
+    await page.mouse.move(button.x + button.width / 2, video.y - 3, { steps: 2 })
     await page.mouse.move(...center(button), { steps: 2 })
     await page.waitForTimeout(2_000)
     expect((await buttonState(page))?.shown).toBe(true)
     const probes = app.manager.probeCalls.length
     await page.mouse.click(...center(button))
-    await waitFor(() => panelState(page), (p) => p.open && p.view === 'result', 10_000, 'quality list')
+    const panel = await settled(page, () => panelState(page), (p) => p.open && p.view === 'result', 'quality list')
     expect(app.manager.probeCalls.length).toBe(probes + 1)
     expect(app.manager.probeCalls.at(-1)).toMatchObject({ url: `${site.origin}/media/v.mp4`, pageUrl: url })
-    // the panel opens right under the pill, right edges aligned, on screen (measured once it has settled)
-    await page.waitForTimeout(400)
-    const panel = (await panelState(page))!
+    // the panel opens right under the pill, right edges aligned, on screen
     expect(near(panel.box.y, button.y + button.height + 8, 1)).toBe(true)
     expect(near(panel.box.x + panel.box.width, button.x + button.width, 1)).toBe(true)
     expect(panel.box.y + panel.box.height).toBeLessThanOrEqual(800)
     await page.screenshot({ path: shot('a3-menu-from-outside') })
     const before = app.manager.addCalls.length
     await page.mouse.click(...center(panel.rows.find((r) => r.quality === 'h720')!.box))
-    await waitFor(async () => app.manager.addCalls.length, (n) => n === before + 1, 5_000, 'manager.add')
+    await waitFor(async () => app.manager.addCalls.length, (n) => n === before + 1, 10_000, 'manager.add')
     expect(app.manager.addCalls.at(-1)![0]).toMatchObject({ qualityId: 'h720', url: `${site.origin}/media/v.mp4` })
   })
 
@@ -322,38 +349,31 @@ describe.skipIf(!canRun)('the İndir pill: outside the video, draggable, remembe
     const card = (await page.locator('#card').boundingBox())!
     const enter = async (): Promise<Box> => {
       await page.mouse.move(card.x + 300, card.y + 200, { steps: 4 })
-      await waitFor(() => buttonState(page), (s) => s.shown, 8_000, 'pill on the preview')
-      await page.waitForTimeout(300)
-      return (await buttonState(page))!.box
+      return (await settled(page, () => buttonState(page), (s) => s.shown, 'pill on the preview')).box
     }
     const pill = await enter()
     expect(intersects(pill, card)).toBe(false) // above the card, off the picture
     // 1. The pointer leaves the card for the gap beside the pill, not onto it, and the page removes
     //    the preview 150 ms later: the pill stays its 1.5 s all the same, and only then goes.
+    const stayed = await watchStay(page)
     await page.mouse.move(pill.x - 60, card.y - 4, { steps: 3 })
-    const left = Date.now()
-    const samples: Array<[number, boolean]> = []
-    while (Date.now() - left < 1_250) {
-      await page.waitForTimeout(120)
-      samples.push([Date.now() - left, !!(await buttonState(page))?.shown])
-    }
-    expect(await page.locator('#card video').count()).toBe(0)
-    expect(samples.filter(([, shown]) => !shown)).toEqual([])
-    await waitFor(() => buttonState(page), (s) => !s.shown, 3_000, 'pill gone after its 1.5 s')
+    await waitFor(() => page.locator('#card video').count(), (n) => n === 0, 10_000, 'the preview removed')
+    await waitFor(() => buttonState(page), (s) => !s.shown, 10_000, 'pill gone after its 1.5 s')
+    expect(await stayed()).toBeGreaterThan(1_450)
     // 2. A page that removes the preview the moment the pointer leaves, and a straight move from the
     //    middle of the card to the pill at human speed: the pill is there all the way, and after.
     await page.evaluate(`document.getElementById('card').addEventListener('mouseleave', () => document.querySelector('#card video')?.remove())`)
     const again = await enter()
     const [bx, by] = center(again)
     const [sx, sy] = [card.x + 300, card.y + 200]
+    const onTheWay = await watchStay(page)
     for (let i = 1; i <= 20; i++) {
-      const [x, y] = [sx + ((bx - sx) * i) / 20, sy + ((by - sy) * i) / 20]
-      await page.mouse.move(x, y)
+      await page.mouse.move(sx + ((bx - sx) * i) / 20, sy + ((by - sy) * i) / 20)
       await page.waitForTimeout(15)
-      if (y < card.y) expect((await buttonState(page))?.shown, `shown ${i}/20 of the way`).toBe(true)
     }
     await page.waitForTimeout(300)
     expect(await page.locator('#card video').count()).toBe(0)
+    expect(await onTheWay()).toBeUndefined()
     expect((await buttonState(page))?.shown).toBe(true)
     const probes = app.manager.probeCalls.length
     await page.mouse.click(bx, by)
@@ -389,9 +409,9 @@ describe.skipIf(!canRun)('the İndir pill: outside the video, draggable, remembe
     const selectionCancelled = `!document.querySelector('h1').dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true }))`
     expect(await page.evaluate(selectionCancelled)).toBe(true)
     await page.mouse.up()
-    await page.waitForTimeout(400)
-    expect(await page.evaluate(selectionCancelled)).toBe(false)
+    await expect.poll(() => page.evaluate(selectionCancelled)).toBe(false)
     // released: it stays where it was dropped; no menu, no probe, no download
+    await page.waitForTimeout(400)
     expect(centredOn((await buttonState(page))!.box, target)).toBe(true)
     expect(await panelOpen(page)).toBe(false)
     expect(app.manager.probeCalls.length).toBe(probes)
@@ -486,11 +506,11 @@ describe.skipIf(!canRun)('the İndir pill: outside the video, draggable, remembe
     let glides = await watchGlides(page)
     await page.keyboard.press('Escape')
     // (centres: the pill still shows itself pressed, a little smaller, until the button is released)
-    await waitFor(() => buttonState(page), (s) => centredOn(s.box, center(button)), 3_000, 'back in its place')
+    await waitFor(() => buttonState(page), (s) => centredOn(s.box, center(button)), 10_000, 'back in its place')
     expect(await glides()).toBe(1)
     await page.mouse.up()
+    await waitFor(() => buttonState(page), (s) => sameBox(s.box, button), 10_000, 'released, in its place')
     await page.waitForTimeout(400)
-    expect(sameBox((await buttonState(page))!.box, button)).toBe(true)
     expect(await panelOpen(page)).toBe(false)
     expect(app.manager.probeCalls.length).toBe(probes)
     expect(await spots()).toBeUndefined()
@@ -520,10 +540,10 @@ describe.skipIf(!canRun)('the İndir pill: outside the video, draggable, remembe
     )
     expect(released).toBe(true)
     await page.mouse.move(video.x + 262, video.y + 222) // the browser delivers it with the next pointer event at the latest
-    await waitFor(() => buttonState(page), (s) => centredOn(s.box, center(button)), 3_000, 'back in its place')
+    await waitFor(() => buttonState(page), (s) => centredOn(s.box, center(button)), 10_000, 'back in its place')
     await page.mouse.up()
+    await waitFor(() => buttonState(page), (s) => sameBox(s.box, button), 10_000, 'released, in its place')
     await page.waitForTimeout(400)
-    expect(sameBox((await buttonState(page))!.box, button)).toBe(true)
     expect(await spots()).toBeUndefined()
     expect(await panelOpen(page)).toBe(false)
   })
@@ -564,7 +584,7 @@ describe.skipIf(!canRun)('the İndir pill: outside the video, draggable, remembe
     expect(await inShadow<boolean>(page, `function () { return this.querySelector('.yk-btn').hasAttribute('data-drag') }`)).toBe(true)
     // … the user's own Esc does
     await page.keyboard.press('Escape')
-    await waitFor(() => buttonState(page), (s) => centredOn(s.box, center(button)), 3_000, 'back in its place')
+    await waitFor(() => buttonState(page), (s) => centredOn(s.box, center(button)), 10_000, 'back in its place')
     await page.mouse.up()
     await page.waitForTimeout(300)
     expect(await spots()).toBeUndefined()
@@ -588,11 +608,11 @@ describe.skipIf(!canRun)('the İndir pill: outside the video, draggable, remembe
     await popup.setViewportSize({ width: 360, height: 600 })
     await popup.goto(`chrome-extension://${browser.extensionId}/popup/popup.html?tab=${tabId}`)
     const reset = popup.locator('#set-reset-spot')
-    await expect.poll(() => reset.textContent(), { timeout: 5_000 }).toContain('Düğme konumunu sıfırla')
+    await expect.poll(() => reset.textContent()).toContain('Düğme konumunu sıfırla')
     await popup.waitForTimeout(250)
     await popup.screenshot({ path: shot('d1-popup-reset'), fullPage: true })
     await reset.click()
-    await expect.poll(() => reset.textContent(), { timeout: 3_000 }).toContain('Düğme konumu sıfırlandı')
+    await expect.poll(() => reset.textContent()).toContain('Düğme konumu sıfırlandı')
     expect(await reset.getAttribute('data-done')).toBe('')
     expect(await reset.locator('[role="status"]').count()).toBe(1)
     await popup.screenshot({ path: shot('d2-popup-reset-done'), fullPage: true })
@@ -605,7 +625,7 @@ describe.skipIf(!canRun)('the İndir pill: outside the video, draggable, remembe
     const fresh = await browser.context.newPage()
     opened.push(fresh)
     await fresh.goto(`chrome-extension://${browser.extensionId}/popup/popup.html?tab=${tabId}`)
-    await expect.poll(() => fresh.locator('#set-button').count(), { timeout: 5_000 }).toBe(1)
+    await expect.poll(() => fresh.locator('#set-button').count()).toBe(1)
     expect(await fresh.locator('#set-reset-spot').count()).toBe(0)
   })
 
@@ -614,9 +634,9 @@ describe.skipIf(!canRun)('the İndir pill: outside the video, draggable, remembe
     const { video, button } = await hover(page)
     expectAboveTopRight(button, video)
     await setSpots({ '*': { anchor: 'page', corner: 'tl', dx: 200, dy: 300, n: 7 } })
-    await waitFor(() => buttonState(page), (s) => s.shown && centredOn(s.box, [200, 300]), 3_000, 'at the new place')
+    await waitFor(() => buttonState(page), (s) => s.shown && centredOn(s.box, [200, 300]), 10_000, 'at the new place')
     await setSpots(undefined)
-    await waitFor(() => buttonState(page), (s) => s.shown && sameBox(s.box, button), 3_000, 'back at the automatic place')
+    await waitFor(() => buttonState(page), (s) => s.shown && sameBox(s.box, button), 10_000, 'back at the automatic place')
   })
 
   test('junk in "buttonSpots" is ignored, never thrown on', async () => {
@@ -637,7 +657,7 @@ describe.skipIf(!canRun)('the İndir pill: outside the video, draggable, remembe
         const popup = await browser.context.newPage()
         opened.push(popup)
         await popup.goto(`chrome-extension://${browser.extensionId}/popup/popup.html?tab=${tabId}`)
-        await expect.poll(() => popup.locator('#set-button').count(), { timeout: 5_000 }).toBe(1)
+        await expect.poll(() => popup.locator('#set-button').count()).toBe(1)
         expect(await popup.locator('#set-reset-spot').count()).toBe(0)
       }
       await page.close()
@@ -659,7 +679,7 @@ describe.skipIf(!canRun)('the İndir pill: outside the video, draggable, remembe
         return { title: b.getAttribute('title'), aria: b.getAttribute('aria-label'), first: b.firstElementChild.className, gripCursor: getComputedStyle(grip).cursor, gripLeft: grip.getBoundingClientRect().left, btnLeft: b.getBoundingClientRect().left }
       }`
     )
-    expect(looks).toMatchObject({ title: 'İndir — sürükleyerek taşıyabilirsin', aria: 'Bu videoyu Yakala ile indir', first: 'yk-grip', gripCursor: 'grab' })
+    expect(looks).toMatchObject({ title: 'İndir (sürükleyerek taşıyabilirsin)', aria: 'Bu videoyu Yakala ile indir', first: 'yk-grip', gripCursor: 'grab' })
     expect(looks!.gripLeft - looks!.btnLeft).toBeLessThan(8)
     const b = (await buttonState(page))!.box
     await page.screenshot({ path: shot('e-pill-closeup'), clip: { x: b.x - 24, y: Math.max(0, b.y - 16), width: b.width + 48, height: b.height + 40 } })

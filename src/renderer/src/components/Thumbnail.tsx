@@ -36,11 +36,11 @@ interface ThumbnailProps {
 }
 
 function Fallback({ seed, letter, type, ext }: Pick<ThumbnailProps, 'seed' | 'letter' | 'type' | 'ext'>): ReactElement {
-  const [a, b] = paletteFor(seed)
+  const [a] = paletteFor(seed)
   return (
     <div
       className="absolute inset-0 grid place-items-center overflow-hidden"
-      style={{ background: `radial-gradient(120% 90% at 15% 10%, ${a} 0%, transparent 60%), linear-gradient(135deg, ${a}, ${b})` }}
+      style={{ background: a }}
     >
       <div className="absolute -right-4 -top-6 size-16 rounded-full bg-white/15 blur-md" />
       <div className="absolute -bottom-8 -left-6 size-20 rounded-full bg-black/15 blur-lg" />

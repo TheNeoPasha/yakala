@@ -2,6 +2,7 @@
  * Resume state of an HTTP file download, stored opaquely in DownloadItem.engineState.
  */
 import { isAbsolute } from 'node:path'
+import type { DownloadItem } from '../../../shared/types'
 import { isPathInside } from '../../util/files'
 
 export interface HttpStateRange {
@@ -29,6 +30,15 @@ export interface HttpState {
   segments: HttpStateRange[]
   /** Bytes already on disk, for the progress display. */
   downloaded: number
+  /**
+   * Every byte this state claims was flushed to the disk before it was saved (1.0.6). A state without it
+   * (written by an older version) is checked when it is resumed, see markForCheck.
+   */
+  durable?: true
+  /** The .part is a sparse file: the flag goes when the file is complete. */
+  sparse?: true
+  /** When this download made its .part (1.0.6), see belongsToLater. */
+  since?: number
 }
 
 function str(v: unknown, max = 64 * 1024): string | undefined {
@@ -65,6 +75,22 @@ export function parseHttpState(raw: unknown, outputDir: string): HttpState | und
     lastModified: str(r.lastModified, 256),
     resumable,
     segments: Array.isArray(r.segments) ? (r.segments as HttpStateRange[]) : [],
-    downloaded: size !== undefined ? Math.min(downloaded, size) : downloaded
+    downloaded: size !== undefined ? Math.min(downloaded, size) : downloaded,
+    ...(r.durable === true ? { durable: true as const } : {}),
+    ...(r.sparse === true ? { sparse: true as const } : {}),
+    ...(Number.isSafeInteger(r.since) && (r.since as number) > 0 ? { since: r.since as number } : {})
   }
+}
+
+/**
+ * Does the .part of this state belong to another row by now? When a person has deleted it in the folder, its name is free, the next
+ * download can get it, and then both rows name one file. It is the one's that made it last.
+ */
+export function belongsToLater(state: HttpState, item: DownloadItem, others?: () => readonly DownloadItem[]): boolean {
+  const name = state.partPath.toLowerCase()
+  return !!others?.().some((o) => {
+    const its = o.id === item.id ? undefined : parseHttpState(o.engineState, o.outputDir)
+    if (its?.partPath.toLowerCase() !== name) return false
+    return ((its.since ?? 0) - (state.since ?? 0) || o.createdAt - item.createdAt) > 0
+  })
 }

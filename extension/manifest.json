@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "short_name": "Yakala",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "__MSG_extDescription__",
   "default_locale": "tr",
   "minimum_chrome_version": "116",
@@ -23,7 +23,7 @@
     }
   },
   "background": {
-    "service_worker": "background.js",
+    "service_worker": "background-1.2.0.js",
     "type": "module"
   },
   "permissions": ["storage", "contextMenus", "webRequest", "webNavigation", "cookies", "scripting", "activeTab"],

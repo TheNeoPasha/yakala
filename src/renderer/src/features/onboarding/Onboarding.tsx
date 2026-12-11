@@ -127,7 +127,7 @@ export function Onboarding(): ReactElement {
       <DialogFooter>
         <div className="flex flex-1 items-center gap-1.5" aria-label={o.stepOf(step + 1, STEPS)} role="img">
           {Array.from({ length: STEPS }, (_, i) => (
-            <span key={i} className={cn('h-1.5 rounded-full transition-all duration-300', i === step ? 'w-5 bg-brand-gradient' : 'w-1.5 bg-[var(--yk-track)]')} />
+            <span key={i} className={cn('h-1.5 rounded-full transition-all duration-300', i === step ? 'w-5 bg-brand' : 'w-1.5 bg-[var(--yk-track)]')} />
           ))}
           <span className="ml-2 text-12 text-subtle">{o.stepOf(step + 1, STEPS)}</span>
         </div>

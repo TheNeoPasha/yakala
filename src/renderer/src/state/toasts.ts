@@ -1,7 +1,7 @@
 /** Toast queue (bottom-right stack). */
 import { create } from 'zustand'
 
-export type ToastTone = 'info' | 'success' | 'error' | 'clipboard' | 'brand'
+export type ToastTone = 'info' | 'success' | 'warning' | 'error' | 'clipboard' | 'brand'
 
 export interface ToastAction {
   label: string
@@ -35,7 +35,7 @@ let seq = 0
 
 export function toast(t: Omit<Toast, 'id' | 'createdAt' | 'duration'> & { duration?: number }): string {
   const id = `t${++seq}`
-  const duration = t.duration ?? (t.tone === 'error' ? 8000 : t.actions?.length ? 7000 : 4500)
+  const duration = t.duration ?? (t.tone === 'error' || t.tone === 'warning' ? 8000 : t.actions?.length ? 7000 : 4500)
   const entry: Toast = { ...t, id, duration, createdAt: Date.now() }
   useToasts.setState((s) => {
     const rest = t.key ? s.toasts.filter((x) => x.key !== t.key) : s.toasts

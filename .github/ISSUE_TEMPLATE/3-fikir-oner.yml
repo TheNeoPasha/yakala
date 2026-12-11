@@ -1,0 +1,25 @@
+name: Fikir öner
+description: Yakala'ya eklenmesini ya da değişmesini istediğin bir şey.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: ihtiyac
+    attributes:
+      label: Ne yapmak istiyorsun?
+      description: Özelliği değil, ihtiyacını anlat. Böylece daha basit bir yol bulabiliriz.
+      placeholder: Ör. bir oynatma listesindeki yeni videoları her hafta tek tek seçiyorum.
+    validations:
+      required: true
+  - type: textarea
+    id: fikir
+    attributes:
+      label: Nasıl olsa işini görürdü?
+  - type: checkboxes
+    id: onay
+    attributes:
+      label: Göndermeden önce
+      options:
+        - label: Önerim DRM'yi ya da bir sitenin korumasını aşmakla ilgili değil.
+          required: true
+        - label: Kişisel bilgi yazmadım.
+          required: true

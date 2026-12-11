@@ -1,9 +1,10 @@
 /**
  * yt-dlp format selectors for the quality-id vocabulary (see QualityId in shared/types.ts).
  *
- * Every rule ends in `bv*+ba/b`, so a selector can never "find nothing" while the video has
- * any downloadable format. Height rules handle vertical videos: a 1080×1920 Short is "1080p",
- * which `[height<=1080]` alone would get wrong, so the portrait branch filters on the width.
+ * Every rule for a video ends in `bv*+ba/b`, every one for sound in `ba/b`, so a selector can never
+ * "find nothing" while there is a format to download (`fmt:<id>` is that one and no other). Height
+ * rules handle vertical videos: a 1080×1920 Short is "1080p", which `[height<=1080]` alone would get
+ * wrong, so the portrait branch filters on the width.
  */
 import type { Settings } from '../../../shared/types'
 import { HEIGHT_QUALITIES } from '../../../shared/constants'

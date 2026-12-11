@@ -19,11 +19,14 @@ interface Rule {
 }
 
 const RULES: Rule[] = [
+  // resources/plugins/yakala
+  { re: /\[YakalaCheck\]/, code: 'unsupported', message: 'A list that names other files came instead of the video' },
   { re: /DRM[ -]?protected|\bhas_drm\b|Widevine|PlayReady|FairPlay|encrypted with DRM/i, code: 'drm', message: 'This video is DRM protected' },
   { re: /Sign in to confirm (?:your|you['’]re) age|age[- ]restricted|confirm your age|inappropriate for some users|age-gated/i, code: 'age-restricted', message: 'This video is age-restricted; sign-in required' },
+  { re: /anti-bot challenge/i, code: 'browser-check', message: 'The site wants to check the browser first' },
   { re: /confirm you['’]re not a bot|not a robot|captcha|unusual traffic/i, code: 'rate-limited', message: 'The site asks to confirm you are not a bot' },
   { re: /rate[- ]?limit reached or login required/i, code: 'login-required', message: 'Login required (or the site rate-limited us)' },
-  { re: /not (?:made )?available in your (?:country|region|location)|geo[- ]?restrict|blocked in your (?:country|region)|from your (?:country|location)|in your territory|geoblock|not available from your location|The uploader has not made this video available|IP address is blocked|blocked from accessing/i, code: 'geo-blocked', message: 'Not available in your country' },
+  { re: /not (?:made )?available in your (?:country|region|location)|geo[- ]?restrict|blocked in your (?:country|region)|from your (?:country|location)|in your territory|geoblock|not available from your location|The uploader has not made this video available|IP address is blocked|blocked from accessing|HTTP Error 451/i, code: 'geo-blocked', message: 'Not available in your country' },
   { re: /members[- ]only|Join this channel|available to this channel['’]s members|exclusive to members|Premium members|requires a (?:YouTube )?Premium|only available (?:to|for) (?:subscribers|premium)|subscriber[_ -]only|premium_only/i, code: 'private', message: 'Members-only content' },
   { re: /Private video|This video is private|video is set to private|private account|This account is private|is a private/i, code: 'private', message: 'This video is private' },
   { re: /This content isn['’]t available|content is not available|isn['’]t available right now|This content is no longer available/i, code: 'private', message: 'This content is not available (private or removed)' },
@@ -35,12 +38,12 @@ const RULES: Rule[] = [
   { re: /embed-only video|because of its privacy settings|cannot be played here|only be (?:played|embedded) on/i, code: 'login-required', message: 'This video only plays on the page that embeds it' },
   { re: /This live event will begin|Premieres in|will begin in|live event has ended|is_upcoming|Waiting for (?:scheduled )?stream|This live stream recording is not available|live stream is offline|stream is (?:not live|offline)|is not currently live/i, code: 'live', message: 'Live or upcoming stream is not downloadable right now' },
   { re: /No space left on device|\[Errno 28\]|ENOSPC|not enough space on the disk|disk (?:is )?full|WinError 112/i, code: 'disk-full', message: 'Not enough disk space' },
-  { re: /Permission denied|\[Errno 13\]|EACCES|EPERM|Access is denied|WinError 5\b|being used by another process|WinError 32\b|Read-only file system|\[Errno 30\]/i, code: 'permission', message: 'Cannot write to the download folder' },
+  { re: /Permission denied|\[Errno 13\]|EACCES|EPERM|EBUSY|Access is denied|WinError 5\b|being used by another process|WinError 32\b|Read-only file system|\[Errno 30\]/i, code: 'permission', message: 'Cannot write to the download folder' },
   { re: /ffmpeg (?:is )?not (?:found|installed)|ffprobe (?:is )?not (?:found|installed)|requested merging of multiple formats but ffmpeg is not installed|ffmpeg-location .* does not exist/i, code: 'engine-missing', message: 'ffmpeg is missing' },
   { re: /login required|requires? (?:a )?log ?in|log in to|sign in to (?:view|watch|see)|Use --cookies|--cookies-from-browser|account credentials|logged[- ]in|only available for registered users|needs authentication|authentication required|HTTP Error 401|401: Unauthorized|This video is only available to/i, code: 'login-required', message: 'Login required' },
   { re: /HTTP Error 429|429: Too Many Requests|Too Many Requests|rate[- ]limit/i, code: 'rate-limited', message: 'Too many requests; try again later' },
   { re: /HTTP Error 403|403: Forbidden|\bForbidden\b/i, code: 'login-required', message: 'Access denied by the site (HTTP 403)' },
-  { re: /HTTP Error 404|404: Not Found|HTTP Error 410|410: Gone|Video unavailable|This video is unavailable|video (?:has been|was) removed|has been (?:removed|deleted)|no longer available|does not exist|Unable to (?:find|extract) video|video not found|Not Found\b|terminated|account (?:has been )?(?:suspended|deleted)/i, code: 'not-found', message: 'Video not found or removed' },
+  { re: /HTTP Error 404|404: Not Found|HTTP Error 410|410: Gone|Video unavailable|This video is unavailable|video (?:has been|was) removed|has been (?:removed|deleted)|no longer available|does not exist|Unable to (?:find|extract) video|video not found|(?<!fragment \d+ )Not Found\b|terminated|account (?:has been )?(?:suspended|deleted)/i, code: 'not-found', message: 'Video not found or removed' },
   { re: /Unsupported URL|No video formats found|no suitable (?:formats|InfoExtractor)|Unable to extract|There's no video in this|No video could be found|does not contain (?:a )?video|No media found|Unable to recognize/i, code: 'unsupported', message: 'No downloadable video found' },
   { re: /Requested format is not available/i, code: 'unsupported', message: 'Requested quality is not available' },
   { re: /is not a valid URL|Invalid URL/i, code: 'invalid-url', message: 'Invalid URL' },
@@ -66,8 +69,10 @@ function matchRules(text: string): MappedError | undefined {
 
 /** ERROR lines that only describe the symptom ("nothing to download"), not the cause. */
 const SYMPTOM = /No video formats found|Requested format is not available/i
+/** yt-dlp's last word about a piece it did not get: why stands in the ERROR lines before it. */
+const NO_PIECE = /fragment \d+ not found/i
 /** Causes worth surfacing over such a symptom (a 404 thumbnail or a flaky fragment are not). */
-const CAUSES: ReadonlySet<ErrorCode> = new Set(['drm', 'age-restricted', 'rate-limited', 'login-required', 'geo-blocked', 'private', 'live'])
+const CAUSES: ReadonlySet<ErrorCode> = new Set(['drm', 'age-restricted', 'browser-check', 'rate-limited', 'login-required', 'geo-blocked', 'private', 'live'])
 
 /**
  * Maps the stderr tail of a failed yt-dlp run. `exitCode` is only used to tell "no error output"
@@ -75,9 +80,12 @@ const CAUSES: ReadonlySet<ErrorCode> = new Set(['drm', 'age-restricted', 'rate-l
  */
 export function mapYtDlpError(stderr: readonly string[] | string, exitCode?: number | null): MappedError {
   const lines = (typeof stderr === 'string' ? stderr.split(/\r?\n/) : [...stderr]).map((l) => l.trim()).filter(Boolean)
-  const errors = lines.filter((l) => /\bERROR:/.test(l))
+  // "ERROR: \r[download] Got error: …" came as two lines (lines.ts).
+  const errors = lines.filter((l, i) => /\bERROR:/.test(l) || lines[i - 1]?.endsWith('ERROR:'))
   const lastError = errors[errors.length - 1]
   if (lastError) {
+    const why = NO_PIECE.test(lastError) ? matchRules(errors.filter((l) => !NO_PIECE.test(l)).join('\n')) : undefined
+    if (why) return why
     const hit = matchRules(lastError)
     if (hit && SYMPTOM.test(lastError)) {
       // e.g. "WARNING: … HTTP Error 401" then "ERROR: … No video formats found": the warning is the cause.
@@ -96,6 +104,37 @@ export function mapYtDlpError(stderr: readonly string[] | string, exitCode?: num
   if (exitCode == null) return { code: 'unknown', message: 'yt-dlp was terminated' }
   return { code: 'unknown', message: `yt-dlp exited with code ${exitCode}` }
 }
+
+/**
+ * The ERROR lines of a stderr tail. yt-dlp starts some messages with '\r' ("ERROR: \r[download] Got
+ * error: HTTP Error 403 …"), which the line splitter cuts in two: such a line is joined to the next.
+ */
+export function errorLines(lines: readonly string[]): string[] {
+  const out: string[] = []
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim()
+    if (!/\bERROR:/.test(line)) continue
+    out.push(/ERROR:$/.test(line) && i + 1 < lines.length ? `${line} ${lines[++i].trim()}` : line)
+  }
+  return out
+}
+
+/**
+ * Why a run for a part of a video failed. About a piece it did not get, yt-dlp's last word is "fragment 3 not found,
+ * unable to continue", which the rules above take for the network, as they do "Giving up after 3 retries". But a status
+ * is the site's answer: another way of asking may help, waiting does not.
+ */
+export function mapPartError(stderr: readonly string[], exitCode?: number | null): MappedError {
+  const errors = errorLines(stderr)
+  const why = errors.filter((l) => !/fragment \d+ not found/i.test(l))
+  const e = mapYtDlpError(errors.length ? why : stderr, exitCode)
+  // 408: the server waited too long for us.
+  const status = /HTTP Error (4(?!08)\d\d)/.exec(why.join('\n'))?.[1]
+  return e.code === 'network' && status ? { code: 'unknown', message: `The site refused it (HTTP ${status})` } : e
+}
+
+/** Failures of this computer, not of the way a run fetched: no other way of fetching fixes them. */
+export const LOCAL_FAILURES: ReadonlySet<ErrorCode> = new Set<ErrorCode>(['disk-full', 'permission', 'engine-missing'])
 
 /** Removes query strings (signatures, tokens) from URLs before showing / logging stderr. */
 export function redactUrls(text: string): string {

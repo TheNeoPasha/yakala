@@ -9,13 +9,16 @@
 //                                    GPL, LGPL and MPL libraries inside FFmpeg, of yt-dlp's GPL parts and
 //                                    of the installer's LGPL plug-ins, each checked against
 //                                    scripts/sources.lock.json. It goes with the Kurulum zip.
+//   yakala-update.json               the signed update file: installed Yakalas learn of the release from
+//                                    it. It belongs to every release (scripts/update-manifest.mjs).
 //   Yakala-<version>-Gelistirme-OZEL-YEDEK.zip
 //                                    the maintainer's private backup: the whole working folder, without
 //                                    what `npm ci` and the build recreate (node_modules, out, dist …),
 //                                    with resources\bin (the exact engine builds) and keys\ (the
 //                                    extension's private key). Never publish it or attach it to a release.
 // Commit, tag the release as v<version> and run `npm run dist` first: Yakala's source archive is made
-// only from a clean tree whose HEAD is that tag (scripts/lib/source-archive.mjs). The yt-dlp and
+// only from a clean tree whose HEAD is that tag, and only for an installer that was built from it
+// (scripts/lib/source-archive.mjs). The yt-dlp and
 // FFmpeg source archives are downloaded once into .cache\third-party-src. Nothing is packed while
 // package.json still has the OWNER placeholder of the source address: an installer from
 // `npm run dist:local` is only for testing on the maintainer's computer.
@@ -30,7 +33,8 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import { projectRepository } from './collect-licenses.mjs'
-import { forbiddenEntries, gitIn, sourceTreeProblem } from './lib/source-archive.mjs'
+import { extensionVersionProblem, forbiddenEntries, gitIn, installerProblem, sourceTreeProblem } from './lib/source-archive.mjs'
+import { signingProblem, updatesOff } from './update-manifest.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
@@ -93,7 +97,9 @@ if (existsSync(asar) && statSync(asar).mtimeMs > statSync(installer).mtimeMs + 6
 }
 // Yakala's own source goes in the share package: the tagged commit, from a clean tree.
 const git = gitIn(root)
-const treeProblem = sourceTreeProblem(git, version)
+const stampFile = join(root, 'dist', 'build.json')
+const stamp = existsSync(stampFile) ? JSON.parse(readFileSync(stampFile, 'utf8')) : undefined
+const treeProblem = sourceTreeProblem(git, version) ?? installerProblem(git, stamp) ?? extensionVersionProblem(git, version) ?? signingProblem(root)
 if (treeProblem) fail(treeProblem)
 const repo = projectRepository(pkg)
 
@@ -235,6 +241,16 @@ const installerCopy = join(outDir, installerName)
 cpSync(installer, installerCopy)
 if ((await sha256(installerCopy)) !== (await sha256(installer))) fail(`${installerName} was not copied intact`)
 
+// 1c. What installed Yakalas update from. It is signed in a process of its own: this one has loaded packages, and
+// none may run where the signing key is open. A wrong pass phrase does not undo the rest: `npm run update:sign` signs later.
+const updateFile = join(outDir, 'yakala-update.json')
+rmSync(updateFile, { force: true })
+try {
+  if (!updatesOff(root)) execFileSync(process.execPath, [join(root, 'scripts', 'update-manifest.mjs'), '--sign'], { cwd: root, stdio: 'inherit' })
+} catch {
+  // it has said why
+}
+
 // 2. Geliştirme: the maintainer's private backup. The project without node_modules, out, dist, test
 // output, caches and logs, but with keys\ and resources\bin: its name says it must stay private.
 const gelistirmeName = `Yakala-${version}-Gelistirme-OZEL-YEDEK`
@@ -275,14 +291,22 @@ ${componentsName}.zip
   ulaşabilmesini ister; Kurulum zip'ini kime verirsen bunu da ver. Hangi arşivin neyin kaynağı
   olduğunu içindeki BILESEN-KAYNAKLARI.txt dosyası söyler.
 
+yakala-update.json
+  Güncelleme dosyası: kurulu Yakala'lar yeni sürümü bu dosyadan öğrenir. GitHub'daki her sürümde bu adla
+  bulunmalıdır, yoksa kimse güncelleme almaz; npm run yayin onu Paketler\\Yayin klasörüne koyar. İçinde
+  kurulum dosyasının özeti ve projenin imzası var. Bu dosyadan sonra kurulum dosyasını yeniden üretme:
+  özeti tutmaz.
+
 ${gelistirmeName}.zip
   ÖZEL YEDEK, yalnızca senin için. Asla yayımlama: GitHub'a yükleme, bir sürüme (release) ekleme,
   kimseye verme. İçinde Yakala'nın bütün çalışma klasörü var: kaynak kodu, eklenti, testler,
-  belgeler, derleme betikleri, kullanılan video motorları (resources\\bin) ve eklentinin gizli
-  anahtarı (keys\\extension-private-key.pem). Bu anahtarı alan, Yakala eklentisinin kimliğiyle
-  imzalı paket yapabilir. Herkese açık kaynak kodu GitHub deposunda ve Kurulum zip'indeki
-  Kaynak-Kodu klasöründedir; bu zip onların yerine geçmez. Nasıl kullanılacağı içindeki
-  GELISTIRME.md dosyasında.
+  belgeler, derleme betikleri, kullanılan video motorları (resources\\bin), eklentinin gizli anahtarı
+  (keys\\extension-private-key.pem) ve Yayın parolasıyla kilitli güncelleme anahtarı
+  (keys\\update-release-key.pem). İlkini alan, Yakala eklentisinin kimliğiyle imzalı paket yapabilir;
+  ikincisini Yayın parolasıyla birlikte alan, Yakala güncellemesi imzalayabilir. Güncelleme anahtarının
+  yedeği bu zip'te yoktur; o, USB bellekte ya da bulut klasöründe durur. Herkese açık kaynak kodu GitHub
+  deposunda ve Kurulum zip'indeki Kaynak-Kodu klasöründedir; bu zip onların yerine geçmez. Nasıl
+  kullanılacağı içindeki GELISTIRME.md dosyasında.
 
 Bu klasörü format atınca silinmeyecek bir yerde (başka bir disk, USB bellek ya da bulut) sakla;
 özel yedeği yalnızca senin açabildiğin bir yerde tut. Yakala'daki ayarlarını ve indirme listeni de
@@ -295,3 +319,6 @@ console.log('')
 console.log(`[paket] ${outDir}`)
 for (const f of [installerCopy, kurulumZip, componentsZip, gelistirmeZip]) console.log(`  ${f.slice(outDir.length + 1).padEnd(42)} ${mb(statSync(f).size).padStart(10)}`)
 console.log(`  ${kNames.length} + ${gNames.length} entries`)
+if (existsSync(updateFile)) console.log('  yakala-update.json, signed')
+else if (updatesOff(root)) console.log('  no yakala-update.json: update-keys.json says "updates": "off"')
+else console.error('[paket] yakala-update.json is MISSING: it was not signed. Run `npm run update:sign` yourself in a terminal before you publish; without the file nobody gets the update')
