@@ -72,13 +72,13 @@ export const it: Dict = {
   },
 
   paste: {
-    placeholder: 'Incolla il link di un video…',
+    placeholder: 'Incolla un link…',
     aria: 'Link del video',
     button: 'Cattura',
     buttonTip: 'Analizza il link e mostra le qualità',
     helper: 'Funziona su YouTube, Instagram, TikTok, X e centinaia di altri siti · Qualità originale, senza perdite',
     invalid: 'Non sembra un link. Incolla un indirizzo che inizia con https://.',
-    clipboardEmpty: 'Negli appunti non c’è nessun link. Prima copia il link di un video.',
+    clipboardEmpty: 'Negli appunti non c’è nessun link. Prima copia un link.',
     pasteHint: 'incolla'
   },
 
@@ -583,7 +583,7 @@ export const it: Dict = {
     },
     about: {
       version: (v) => `Versione ${v}`,
-      tagline: 'Scarica il video che vedi, nella sua qualità originale.',
+      tagline: 'Scarica ciò che vuoi dal web: file veloci, video nella qualità originale.',
       credits: 'Ringraziamenti',
       creditsText: 'Yakala funziona grazie a questi splendidi progetti open source:',
       creditItems: {
@@ -710,7 +710,7 @@ export const it: Dict = {
   onboarding: {
     stepOf: (i, n) => `Passaggio ${i} di ${n}`,
     welcomeTitle: 'Ti diamo il benvenuto in Yakala',
-    welcomeText: 'Scarica il video che vedi, nella sua qualità originale, con un clic.',
+    welcomeText: 'Scarica ciò che vuoi dal web con un clic: file veloci, video nella qualità originale.',
     features: [
       { title: 'Qualità originale', text: 'Nessuna ricodifica, nessuna perdita.' },
       { title: 'Un clic', text: 'Incolla il link; la qualità giusta è già scelta.' },

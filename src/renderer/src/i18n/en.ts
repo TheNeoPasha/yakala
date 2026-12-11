@@ -70,13 +70,13 @@ export const en: Dict = {
   },
 
   paste: {
-    placeholder: 'Paste a video link…',
+    placeholder: 'Paste a link…',
     aria: 'Video link',
     button: 'Catch it',
     buttonTip: 'Resolve the link and show the qualities',
     helper: 'Works on YouTube, Instagram, TikTok, X and hundreds of other sites · Original quality, lossless',
     invalid: 'That doesn’t look like a link. Paste an address that starts with https://.',
-    clipboardEmpty: 'There’s no link on the clipboard. Copy a video link first.',
+    clipboardEmpty: 'There’s no link on the clipboard. Copy a link first.',
     pasteHint: 'paste'
   },
 
@@ -581,7 +581,7 @@ export const en: Dict = {
     },
     about: {
       version: (v) => `Version ${v}`,
-      tagline: 'Download the video you see, in its original quality.',
+      tagline: 'Download anything from the web: files fast, videos in their original quality.',
       credits: 'Thanks',
       creditsText: 'Yakala is powered by these wonderful open-source projects:',
       creditItems: {
@@ -709,7 +709,7 @@ export const en: Dict = {
   onboarding: {
     stepOf: (i, n) => `Step ${i} of ${n}`,
     welcomeTitle: 'Welcome to Yakala',
-    welcomeText: 'Download the video you see, in its original quality, with one click.',
+    welcomeText: 'Download anything from the web with one click: files fast, videos in their original quality.',
     features: [
       { title: 'Original quality', text: 'No re-encoding, no loss.' },
       { title: 'One click', text: 'Paste the link; the right quality is already picked.' },

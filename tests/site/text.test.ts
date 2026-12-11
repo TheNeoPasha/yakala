@@ -219,7 +219,7 @@ describe('the site in every language', () => {
 
 it('the product’s own sentence is the same in the app, in package.json and in the extension', () => {
   expect(pkg.description).toBe(appTr.settings.about.tagline)
-  expect(['tr', 'en'].map(storeText)).toEqual(['Gördüğün videoyu Yakala ile orijinal kalitesinde indir.', 'Download the video you see in its original quality with Yakala.'])
+  expect(['tr', 'en'].map(storeText)).toEqual(['Videoları orijinal kalitesinde, dosyaları daha hızlı Yakala ile indir.', 'Download videos in their original quality and files faster with Yakala.'])
   for (const { name } of languages) expect(storeText(name), name).not.toBe(name === 'en' ? '' : storeText('en'))
 })
 

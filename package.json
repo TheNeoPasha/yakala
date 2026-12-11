@@ -1,8 +1,8 @@
 {
   "name": "yakala",
   "productName": "Yakala",
-  "version": "1.0.7",
-  "description": "Gördüğün videoyu orijinal kalitesinde indir.",
+  "version": "1.0.8",
+  "description": "İnternetten ne istersen indir: dosyalar hızlı, videolar orijinal kalitesinde.",
   "main": "./out/main/index.js",
   "author": "Yakala",
   "license": "GPL-3.0-or-later",

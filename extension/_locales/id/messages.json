@@ -1,6 +1,6 @@
 {
   "extName": { "message": "Yakala: Pengunduh Video" },
-  "extDescription": { "message": "Unduh video yang Anda lihat dalam kualitas aslinya dengan Yakala." },
+  "extDescription": { "message": "Unduh video dalam kualitas aslinya dan file lebih cepat dengan Yakala." },
   "cmdDownload": { "message": "Buka video dari halaman ini di Yakala" },
   "downloadTip": { "message": "Unduh (seret untuk memindahkan)" }
 }

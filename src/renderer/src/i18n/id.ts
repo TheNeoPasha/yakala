@@ -69,13 +69,13 @@ export const id: Dict = {
   },
 
   paste: {
-    placeholder: 'Tempel link video…',
+    placeholder: 'Tempel link…',
     aria: 'Link video',
     button: 'Tangkap',
     buttonTip: 'Periksa link dan tampilkan pilihan kualitas',
     helper: 'Berfungsi di YouTube, Instagram, TikTok, X, dan ratusan situs lain · Kualitas asli, lossless',
     invalid: 'Sepertinya itu bukan link. Tempel alamat yang diawali https://.',
-    clipboardEmpty: 'Tidak ada link di papan klip. Salin link video terlebih dahulu.',
+    clipboardEmpty: 'Tidak ada link di papan klip. Salin link terlebih dahulu.',
     pasteHint: 'tempel'
   },
 
@@ -580,7 +580,7 @@ export const id: Dict = {
     },
     about: {
       version: (v) => `Versi ${v}`,
-      tagline: 'Unduh video yang Anda lihat, dalam kualitas aslinya.',
+      tagline: 'Unduh apa pun dari internet: file lebih cepat, video dalam kualitas aslinya.',
       credits: 'Terima kasih',
       creditsText: 'Yakala didukung oleh proyek open source luar biasa berikut:',
       creditItems: {
@@ -706,7 +706,7 @@ export const id: Dict = {
   onboarding: {
     stepOf: (i, n) => `Langkah ${i} dari ${n}`,
     welcomeTitle: 'Selamat datang di Yakala',
-    welcomeText: 'Unduh video yang Anda lihat, dalam kualitas aslinya, dengan sekali klik.',
+    welcomeText: 'Unduh apa pun dari internet dengan sekali klik: file lebih cepat, video dalam kualitas aslinya.',
     features: [
       { title: 'Kualitas asli', text: 'Tanpa kompresi ulang, tanpa penurunan kualitas.' },
       { title: 'Sekali klik', text: 'Tempel link-nya; kualitas yang sesuai sudah dipilihkan.' },

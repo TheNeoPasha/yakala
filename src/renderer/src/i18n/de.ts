@@ -70,13 +70,13 @@ export const de: Dict = {
   },
 
   paste: {
-    placeholder: 'Videolink einfügen…',
+    placeholder: 'Link einfügen…',
     aria: 'Videolink',
     button: 'Einfangen',
     buttonTip: 'Link prüfen und die Qualitäten anzeigen',
     helper: 'Funktioniert mit YouTube, Instagram, TikTok, X und Hunderten weiteren Websites · Originalqualität, verlustfrei',
     invalid: 'Das sieht nicht nach einem Link aus. Füge eine Adresse ein, die mit https:// beginnt.',
-    clipboardEmpty: 'In der Zwischenablage ist kein Link. Kopiere zuerst einen Videolink.',
+    clipboardEmpty: 'In der Zwischenablage ist kein Link. Kopiere zuerst einen Link.',
     pasteHint: 'einfügen'
   },
 
@@ -581,7 +581,7 @@ export const de: Dict = {
     },
     about: {
       version: (v) => `Version ${v}`,
-      tagline: 'Lade das Video, das du siehst, in Originalqualität herunter.',
+      tagline: 'Lade aus dem Netz, was du willst: Dateien schnell, Videos in Originalqualität.',
       credits: 'Danke',
       creditsText: 'Yakala nutzt diese großartigen Open-Source-Projekte:',
       creditItems: {
@@ -708,7 +708,7 @@ export const de: Dict = {
   onboarding: {
     stepOf: (i, n) => `Schritt ${i} von ${n}`,
     welcomeTitle: 'Willkommen bei Yakala',
-    welcomeText: 'Lade das Video, das du siehst, mit einem Klick in Originalqualität herunter.',
+    welcomeText: 'Lade mit einem Klick aus dem Netz, was du willst: Dateien schnell, Videos in Originalqualität.',
     features: [
       { title: 'Originalqualität', text: 'Keine Neukodierung, kein Verlust.' },
       { title: 'Ein Klick', text: 'Link einfügen, die passende Qualität ist schon gewählt.' },

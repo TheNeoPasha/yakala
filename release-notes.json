@@ -1,45 +1,29 @@
 {
-  "version": "1.0.7",
-  "date": "2026-12-11",
+  "version": "1.0.8",
+  "date": "2026-12-12",
   "windows": "10.0.10240",
   "tr": [
-    "Yakala artık sekiz dilde: Almanca, İspanyolca, İtalyanca, Portekizce (Brezilya), Rusça ve Endonezce eklendi. İlk açılışta Windows’un dilini seçer; Ayarlar › Genel › Dil’den değiştirebilirsin.",
-    "Yeni dillerde altyazı seçimi de arayüzün dilini izliyor.",
-    "Tarayıcı eklentisi de uygulamanın dilini kullanıyor; uygulama kapalıysa tarayıcının dilini."
+    "Yakala artık kendini bir indirme yöneticisi olarak tanıtıyor. Link kutusu her türlü linki alıyor: dosyalar birkaç bağlantıyla hızlı, videolar orijinal kalitesinde iner."
   ],
   "en": [
-    "Yakala now speaks eight languages: German, Spanish, Italian, Portuguese (Brazil), Russian and Indonesian are new. It starts in the language of your Windows; change it in Settings › General › Language.",
-    "In the new languages, the subtitle choice follows the language of the interface.",
-    "The browser extension uses the app’s language too, or your browser’s when the app is closed."
+    "Yakala now introduces itself as a download manager. The link field takes any link: files come faster over several connections, videos in their original quality."
   ],
   "de": [
-    "Yakala spricht jetzt acht Sprachen: Deutsch, Spanisch, Italienisch, Portugiesisch (Brasilien), Russisch und Indonesisch sind neu. Yakala startet in der Sprache deines Windows; ändern kannst du sie unter Einstellungen › Allgemein › Sprache.",
-    "In den neuen Sprachen richtet sich die Auswahl der Untertitel nach der Sprache der Oberfläche.",
-    "Auch die Browsererweiterung spricht die Sprache der App, oder die deines Browsers, wenn die App geschlossen ist."
+    "Yakala stellt sich jetzt als Download-Manager vor. Das Linkfeld nimmt jeden Link: Dateien kommen über mehrere Verbindungen schneller, Videos in Originalqualität."
   ],
   "es": [
-    "Yakala ahora habla ocho idiomas: alemán, español, italiano, portugués (Brasil), ruso e indonesio son nuevos. Se abre en el idioma de tu Windows; puedes cambiarlo en Configuración › General › Idioma.",
-    "En los nuevos idiomas, la elección de subtítulos sigue el idioma de la interfaz.",
-    "La extensión del navegador también usa el idioma de la aplicación, o el de tu navegador cuando la aplicación está cerrada."
+    "Yakala ahora se presenta como gestor de descargas. El campo de enlace acepta cualquier enlace: archivos más rápido con varias conexiones, vídeos en su calidad original."
   ],
   "id": [
-    "Yakala kini tersedia dalam delapan bahasa: Jerman, Spanyol, Italia, Portugis (Brasil), Rusia, dan Indonesia adalah yang baru. Yakala terbuka dalam bahasa Windows Anda; ubah di Pengaturan › Umum › Bahasa.",
-    "Dalam bahasa-bahasa baru, pilihan subtitle mengikuti bahasa antarmuka.",
-    "Ekstensi browser juga menggunakan bahasa aplikasi, atau bahasa browser Anda saat aplikasi ditutup."
+    "Yakala kini memperkenalkan diri sebagai pengelola unduhan. Kolom link menerima link apa pun: file lebih cepat lewat beberapa koneksi, video dalam kualitas aslinya."
   ],
   "it": [
-    "Yakala ora parla otto lingue: tedesco, spagnolo, italiano, portoghese (Brasile), russo e indonesiano sono nuovi. Si apre nella lingua del tuo Windows; puoi cambiarla in Impostazioni › Generali › Lingua.",
-    "Nelle nuove lingue, la scelta dei sottotitoli segue la lingua dell’interfaccia.",
-    "Anche l’estensione del browser usa la lingua dell’app, o quella del tuo browser quando l’app è chiusa."
+    "Yakala ora si presenta come download manager. Il campo del link accetta qualsiasi link: file più veloci con più connessioni, video nella qualità originale."
   ],
   "pt-BR": [
-    "O Yakala agora fala oito idiomas: alemão, espanhol, italiano, português (Brasil), russo e indonésio são novos. Ele abre no idioma do seu Windows; você pode mudar em Configurações › Geral › Idioma.",
-    "Nos novos idiomas, a escolha das legendas segue o idioma da interface.",
-    "A extensão do navegador também usa o idioma do app, ou o do seu navegador quando o app está fechado."
+    "O Yakala agora se apresenta como gerenciador de downloads. O campo de link aceita qualquer link: arquivos mais rápidos com várias conexões, vídeos na qualidade original."
   ],
   "ru": [
-    "Yakala теперь говорит на восьми языках: добавлены немецкий, испанский, итальянский, португальский (Бразилия), русский и индонезийский. Приложение открывается на языке вашей Windows; изменить его можно в разделе Настройки › Общие › Язык.",
-    "В новых языках выбор субтитров следует языку интерфейса.",
-    "Расширение для браузера тоже использует язык приложения, а когда приложение закрыто, — язык браузера."
+    "Yakala теперь представляется как менеджер загрузок. Поле ссылки принимает любую ссылку: файлы скачиваются быстрее в несколько потоков, видео в исходном качестве."
   ]
 }

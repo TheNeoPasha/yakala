@@ -1,6 +1,6 @@
 {
   "extName": { "message": "Yakala: загрузчик видео" },
-  "extDescription": { "message": "Скачивайте видео, которое видите, в исходном качестве с помощью Yakala." },
+  "extDescription": { "message": "Скачивайте видео в исходном качестве и файлы быстрее с Yakala." },
   "cmdDownload": { "message": "Открыть видео с этой страницы в Yakala" },
   "downloadTip": { "message": "Скачать (перетащите, чтобы переместить)" }
 }

@@ -92,13 +92,13 @@ export const tr = {
   },
 
   paste: {
-    placeholder: 'Video linkini yapıştır…',
+    placeholder: 'Linki yapıştır…',
     aria: 'Video linki',
     button: 'Yakala',
     buttonTip: 'Linki çözümle ve kaliteleri göster',
     helper: 'YouTube, Instagram, TikTok, X ve yüzlerce sitede çalışır · Orijinal kalite, kayıpsız',
     invalid: 'Bu bir link gibi görünmüyor. https:// ile başlayan bir adres yapıştır.',
-    clipboardEmpty: 'Panoda bir link yok. Önce bir video linki kopyala.',
+    clipboardEmpty: 'Panoda bir link yok. Önce bir link kopyala.',
     pasteHint: 'yapıştır'
   },
 
@@ -612,7 +612,7 @@ export const tr = {
     },
     about: {
       version: (v: string) => `Sürüm ${v}`,
-      tagline: 'Gördüğün videoyu orijinal kalitesinde indir.',
+      tagline: 'İnternetten ne istersen indir: dosyalar hızlı, videolar orijinal kalitesinde.',
       credits: 'Teşekkürler',
       creditsText: 'Yakala bu harika açık kaynak projelerle çalışır:',
       creditItems: {
@@ -754,7 +754,7 @@ export const tr = {
   onboarding: {
     stepOf: (i: number, n: number) => `Adım ${i}/${n}`,
     welcomeTitle: 'Yakala’ya hoş geldin',
-    welcomeText: 'Gördüğün videoyu orijinal kalitesinde, tek tıkla indir.',
+    welcomeText: 'İnternetten ne istersen tek tıkla indir: dosyalar hızlı, videolar orijinal kalitesinde.',
     features: [
       { title: 'Orijinal kalite', text: 'Yeniden kodlama yok, kayıp yok.' },
       { title: 'Tek tık', text: 'Linki yapıştır, en uygun kalite zaten seçili.' },

@@ -528,6 +528,8 @@ Sunucuları kendi bilgisayarında başlatıp araç listesini okuyan dizinlere Ya
 
 ## Sürüm geçmişi
 
+- **1.0.8:**
+  - **İndirme yöneticisi:** Uygulama, eklenti, site ve GitHub sayfası Yakala'yı önce indirme yöneticisi olarak tanıtıyor: dosyalar birkaç bağlantıyla hızlı, videolar orijinal kalitesinde. Link kutusu "Linki yapıştır…" diyor; Hakkında, hoş geldin ekranı ve eklentinin açıklaması sekiz dilde buna göre (`src/renderer/src/i18n/`, `extension/_locales/`). Eklenti 1.3.1.
 - **1.0.7:**
   - **Sekiz dil:** Uygulama, tarayıcı eklentisi, site ve yapay zekâ paketi Almanca, İspanyolca, İtalyanca, Portekizce (Brezilya), Rusça ve Endonezce de konuşuyor (`src/renderer/src/i18n/`, `extension/_locales/`, `site/text/`, `src/shared/languages.ts`). Yakala ilk açılışta Windows'un dilini seçiyor, Ayarlar'da dil artık bir liste. Çevirileri her dil için ayrı bir gözden geçirme düzeltti, ama ana dili olan biri okumadı: neye bakılacağı `docs/translations.md` dosyasında.
   - **Güncelleme dosyasındaki yenilikler:** Türkçe ve İngilizceden başka diller isteğe bağlı (`MORE_NOTES`, `src/main/update/manifest.ts`). 1.0.6 yalnızca o ikisini okuduğu için 1.0.7'nin dosyasını da kabul ediyor.
