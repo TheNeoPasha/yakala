@@ -4,20 +4,20 @@ export default {
   name: 'English',
   locale: 'en_US',
   meta: {
-    title: 'Yakala: free, open-source video downloader for Windows',
+    title: 'Yakala: free, open-source download manager for Windows',
     description:
-      'Paste a link and save the video to your Windows PC in its original quality. Works on YouTube, Instagram, X, TikTok and many more sites. No ads, no account.',
-    ogTitle: 'Yakala: see a video, catch it',
-    ogDescription: 'A free, open-source video downloader for Windows. It works with a link, with a button in your browser, or through your AI app.',
+      'Download files faster over several connections, pause and resume. Save videos from YouTube, Instagram, X, TikTok and hundreds of sites in original quality.',
+    ogTitle: 'Yakala: anything on the web, catch it',
+    ogDescription: 'A free, open-source download manager for Windows. Files come faster, videos in their original quality.',
     ogAlt: 'The Yakala window with sample videos downloading in their original quality',
-    card: 'A free, open-source video downloader for Windows'
+    card: 'A free, open-source download manager for Windows'
   },
   skip: 'Skip to content',
   nav: { label: 'Page', demo: 'Live demo', ai: 'AI apps', safe: 'Is it safe?', source: 'GitHub', languages: 'Language' },
   hero: {
-    line1: 'See a video,',
+    line1: 'Anything on the web,',
     line2: 'catch it',
-    lead: 'Paste a link, or press Download next to a video in your browser. Yakala (Turkish for “catch it”) saves the video to your Windows PC in the original quality the site offers.',
+    lead: 'Yakala (Turkish for “catch it”) is a free download manager for Windows. Files come faster over several connections, videos from hundreds of sites in their original quality.',
     facts: ['Free', 'No ads', 'No account', 'Open source'],
     demo: 'Try it without installing'
   },

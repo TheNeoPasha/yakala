@@ -10,21 +10,21 @@ export default {
   name: 'Türkçe',
   locale: 'tr_TR',
   meta: {
-    title: 'Yakala: Windows için ücretsiz video indirme programı',
+    title: 'Yakala: Windows için ücretsiz indirme yöneticisi',
     description:
-      'Linki yapıştır, videoyu orijinal kalitede bilgisayarına kaydet. YouTube, Instagram, X, TikTok ve başka birçok sitede çalışır. Ücretsiz, reklamsız, açık kaynak.',
-    ogTitle: 'Yakala: gördüğün videoyu yakala',
-    ogDescription: 'Windows için ücretsiz ve açık kaynak video indirici. Linkle, tarayıcıdaki düğmeyle ya da yapay zekâ uygulamanla çalışır.',
+      'Dosyaları birkaç bağlantıyla hızlı indir, duraklat ve sürdür. Videoları YouTube, Instagram, X, TikTok ve yüzlerce siteden orijinal kalitede kaydet. Ücretsiz.',
+    ogTitle: 'Yakala: internetten ne istersen yakala',
+    ogDescription: 'Windows için ücretsiz, açık kaynak indirme yöneticisi. Dosyalar hızlı, videolar orijinal kalitesinde iner.',
     ogAlt: 'Yakala’nın penceresinde örnek videolar orijinal kalitede iniyor',
     // Under the headline in the picture a shared link shows (scripts/site-pictures.mjs).
-    card: 'Windows için ücretsiz, açık kaynak video indirici'
+    card: 'Windows için ücretsiz, açık kaynak indirme yöneticisi'
   },
   skip: 'İçeriğe geç',
   nav: { label: 'Sayfa', demo: 'Canlı demo', ai: 'Yapay zekâ', safe: 'Güvenli mi?', source: 'GitHub', languages: 'Dil' },
   hero: {
-    line1: 'Gördüğün videoyu',
+    line1: 'İnternetten ne istersen',
     line2: 'yakala',
-    lead: 'Linki yapıştır ya da tarayıcıda videonun yanındaki İndir düğmesine bas. Yakala videoyu, sitenin sunduğu orijinal kalitede Windows bilgisayarına kaydeder.',
+    lead: 'Windows için ücretsiz bir indirme yöneticisi. Dosyaları birkaç bağlantıyla hızlı indirir, videoları yüzlerce siteden orijinal kalitesinde kaydeder.',
     facts: ['Ücretsiz', 'Reklam yok', 'Hesap yok', 'Açık kaynak'],
     demo: 'Kurmadan dene'
   },

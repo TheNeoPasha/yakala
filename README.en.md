@@ -7,7 +7,7 @@
 
 # Yakala
 
-**Paste a link and save the video to your Windows PC in its original quality.** Free, no ads, open source. The name is Turkish for “catch it”.
+**A download manager for Windows: files come faster over several connections, videos in their original quality.** Free, no ads, open source. The name is Turkish for “catch it”.
 
 <a href="https://github.com/TheNeoPasha/yakala/releases/latest/download/Yakala-Setup.exe"><img src="site/img/dugme-en.png" width="284" alt="Download for Windows"></a>
 
@@ -19,6 +19,7 @@ This is the short English version. Every detail is in the Turkish part: [Türkç
 
 ## What it does
 
+- **Any kind of file.** Programs, documents, archives, not only videos. The extension can hand your browser's downloads over to Yakala.
 - **Lossless.** Yakala downloads the original streams a site offers and joins them. Nothing is re-encoded, except when you choose MP3, and that option says so.
 - **Three ways in.** Paste a link in the app, press **Download** next to a video in your browser, or ask the AI app on your computer.
 - **A version for other devices.** “Most compatible” gives you H.264 + AAC in MP4, which phones, TVs, messaging apps and editing programs open without converting.

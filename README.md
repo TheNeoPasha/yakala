@@ -7,7 +7,7 @@
 
 # Yakala
 
-**Paste a link and save the video to your Windows PC in its original quality.** Free, no ads, open source. The name is Turkish for “catch it”.
+**A download manager for Windows: files come faster over several connections, videos in their original quality.** Free, no ads, open source. The name is Turkish for “catch it”.
 
 <a href="https://github.com/TheNeoPasha/yakala/releases/latest/download/Yakala-Setup.exe"><img src="site/img/dugme-en.png" width="284" alt="Download for Windows"></a>
 
@@ -19,6 +19,7 @@ This is the short English version. Every detail is in the Turkish part: [Türkç
 
 ## What it does
 
+- **Any kind of file.** Programs, documents, archives, not only videos. The extension can hand your browser's downloads over to Yakala.
 - **Lossless.** Yakala downloads the original streams a site offers and joins them. Nothing is re-encoded, except when you choose MP3, and that option says so.
 - **Three ways in.** Paste a link in the app, press **Download** next to a video in your browser, or ask the AI app on your computer.
 - **A version for other devices.** “Most compatible” gives you H.264 + AAC in MP4, which phones, TVs, messaging apps and editing programs open without converting.
@@ -123,7 +124,7 @@ Yakala is not connected with the sites and apps named on this page. The names be
   </picture>
 </p>
 
-**Linki yapıştır, videoyu orijinal kalitesinde Windows bilgisayarına kaydet.** Ücretsiz, reklamsız, açık kaynak.
+**Windows için indirme yöneticisi: dosyalar birkaç bağlantıyla hızlı, videolar orijinal kalitesinde iner.** Ücretsiz, reklamsız, açık kaynak.
 
 <a href="https://github.com/TheNeoPasha/yakala/releases/latest/download/Yakala-Setup.exe"><img src="site/img/dugme-tr.png" width="252" alt="Windows için indir"></a>
 
@@ -131,6 +132,7 @@ Windows 10 ve 11 (64 bit), yaklaşık 220 MB · [Kurmadan dene](https://theneopa
 
 Videoyu üç yoldan indirebilirsin. Linkini Yakala'ya yapıştırırsın, tarayıcıda videonun yanında çıkan **İndir** düğmesine basarsın ya da bilgisayarındaki yapay zekâ uygulamasından istersin.
 
+- **Her türlü dosya:** Yalnızca video değil; program, belge, arşiv, ne olursa indirir. Tarayıcı eklentisi tarayıcının indirmelerini de Yakala'ya devredebilir.
 - **Kayıpsız:** Video sitenin verdiği görüntü ve sesle iner, yeniden kodlanmaz. Tek istisna, üzerinde "Dönüştürülür" yazan MP3 seçeneğidir.
 - **Yüzlerce site:** YouTube, Instagram, X, TikTok, Facebook, Vimeo, Dailymotion, Twitch, SoundCloud, Reddit ve Yakala'nın kullandığı açık kaynak video motorunun (yt-dlp) desteklediği yüzlerce site daha. Desteklenmeyen bir sayfada tarayıcı eklentisi, sayfanın oynattığı videoyu yakalamayı dener.
 - **En uyumlu sürüm:** Telefonlar, televizyonlar, mesajlaşma uygulamaları, DaVinci Resolve ve Premiere gibi kurgu programları bu seçeneği dönüştürmeden açar. H.264 görüntülü, AAC sesli bir MP4 dosyasıdır.

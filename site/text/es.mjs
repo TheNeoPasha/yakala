@@ -4,20 +4,20 @@ export default {
   name: 'Español',
   locale: 'es_ES',
   meta: {
-    title: 'Yakala: descargador de vídeos gratuito para Windows',
+    title: 'Yakala: gestor de descargas gratuito para Windows',
     description:
-      'Pega un enlace y guarda el vídeo en tu PC con Windows en calidad original. Funciona en YouTube, Instagram, X, TikTok y muchos más. Sin anuncios ni registro.',
-    ogTitle: 'Yakala: ¿ves un vídeo? Atrápalo',
-    ogDescription: 'Descargador de vídeos gratuito y de código abierto para Windows. Funciona con un enlace, un botón en tu navegador o tu app de IA.',
+      'Descarga archivos más rápido con varias conexiones, pausa y reanuda. Guarda vídeos de YouTube, Instagram, TikTok y cientos de sitios en su calidad original.',
+    ogTitle: 'Yakala: ¿algo de internet? Atrápalo',
+    ogDescription: 'Un gestor de descargas gratuito y de código abierto para Windows. Archivos más rápido, vídeos en calidad original.',
     ogAlt: 'La ventana de Yakala con vídeos de ejemplo descargándose en su calidad original',
-    card: 'Un descargador de vídeos gratuito y de código abierto para Windows'
+    card: 'Un gestor de descargas gratuito y de código abierto para Windows'
   },
   skip: 'Saltar al contenido',
   nav: { label: 'Página', demo: 'Demo interactiva', ai: 'Apps de IA', safe: '¿Es seguro?', source: 'GitHub', languages: 'Idioma' },
   hero: {
-    line1: '¿Ves un vídeo?',
+    line1: '¿Algo de internet?',
     line2: 'Atrápalo',
-    lead: 'Pega un enlace o haz clic en Descargar junto a un vídeo en tu navegador. Yakala («atrápalo» en turco) guarda el vídeo en tu PC con Windows en la calidad original que ofrece el sitio.',
+    lead: 'Yakala («atrápalo» en turco) es un gestor de descargas gratuito para Windows. Descarga archivos más rápido con varias conexiones y guarda vídeos en su calidad original.',
     facts: ['Gratis', 'Sin anuncios', 'Sin registro', 'Código abierto'],
     demo: 'Pruébalo sin instalar'
   },

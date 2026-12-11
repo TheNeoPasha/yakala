@@ -4,20 +4,20 @@ export default {
   name: 'Português (Brasil)',
   locale: 'pt_BR',
   meta: {
-    title: 'Yakala: programa gratuito para baixar vídeos no Windows',
+    title: 'Yakala: gerenciador de downloads gratuito para Windows',
     description:
-      'Cole um link e salve o vídeo no seu PC na qualidade original. Funciona no YouTube, Instagram, X, TikTok e em muitos outros sites. Sem anúncios, sem conta.',
-    ogTitle: 'Yakala: viu um vídeo? É só pegar',
-    ogDescription: 'Programa gratuito e de código aberto para baixar vídeos no Windows. Use um link, um botão no navegador ou o seu app de IA.',
+      'Baixe arquivos mais rápido com várias conexões, pause e continue. Salve vídeos do YouTube, Instagram, TikTok e centenas de sites na qualidade original.',
+    ogTitle: 'Yakala: viu na internet? É só pegar',
+    ogDescription: 'Um gerenciador de downloads gratuito e de código aberto para Windows. Arquivos mais rápidos, vídeos na qualidade original.',
     ogAlt: 'A janela do Yakala com vídeos de exemplo sendo baixados na qualidade original',
-    card: 'Programa gratuito e de código aberto para baixar vídeos no Windows'
+    card: 'Gerenciador de downloads gratuito e de código aberto para Windows'
   },
   skip: 'Pular para o conteúdo',
   nav: { label: 'Página', demo: 'Demo ao vivo', ai: 'Apps de IA', safe: 'É seguro?', source: 'GitHub', languages: 'Idioma' },
   hero: {
-    line1: 'Viu um vídeo?',
+    line1: 'Viu na internet?',
     line2: 'É só pegar',
-    lead: 'Cole um link ou clique em Baixar ao lado de um vídeo no navegador. O Yakala (“pega!” em turco) salva o vídeo no seu PC com Windows, na qualidade original que o site oferece.',
+    lead: 'O Yakala (“pega!” em turco) é um gerenciador de downloads gratuito para Windows. Baixa arquivos mais rápido com várias conexões e salva vídeos na qualidade original.',
     facts: ['Gratuito', 'Sem anúncios', 'Sem conta', 'Código aberto'],
     demo: 'Experimente sem instalar'
   },

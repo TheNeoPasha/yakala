@@ -4,20 +4,20 @@ export default {
   name: 'Deutsch',
   locale: 'de_DE',
   meta: {
-    title: 'Yakala: kostenloser Open-Source-Video-Downloader für Windows',
+    title: 'Yakala: kostenloser Download-Manager für Windows',
     description:
-      'Link einfügen, Video in Originalqualität auf dem Windows-PC speichern. Für YouTube, Instagram, X, TikTok und viele weitere Websites. Ohne Werbung und Konto.',
-    ogTitle: 'Yakala: Video gesehen? Fang es ein',
-    ogDescription: 'Kostenloser Open-Source-Video-Downloader für Windows. Per Link, per Schaltfläche im Browser oder über deine KI-App.',
+      'Lade Dateien über mehrere Verbindungen schneller herunter, pausiere und setze fort. Speichere Videos von YouTube, Instagram und mehr in Originalqualität.',
+    ogTitle: 'Yakala: aus dem Netz? Fang es ein',
+    ogDescription: 'Ein kostenloser Open-Source-Download-Manager für Windows. Dateien kommen schneller, Videos in Originalqualität.',
     ogAlt: 'Das Yakala-Fenster mit Beispielvideos, die in Originalqualität heruntergeladen werden',
-    card: 'Ein kostenloser Open-Source-Video-Downloader für Windows'
+    card: 'Ein kostenloser Open-Source-Download-Manager für Windows'
   },
   skip: 'Zum Inhalt springen',
   nav: { label: 'Seite', demo: 'Live-Demo', ai: 'KI-Apps', safe: 'Ist es sicher?', source: 'GitHub', languages: 'Sprache' },
   hero: {
-    line1: 'Video gesehen?',
+    line1: 'Aus dem Netz?',
     line2: 'Fang es ein',
-    lead: 'Füge einen Link ein oder klicke im Browser neben einem Video auf „Herunterladen“. Yakala (türkisch für „fang es ein“) speichert das Video in Originalqualität auf deinem Windows-PC.',
+    lead: 'Yakala (türkisch für „fang es ein“) ist ein kostenloser Download-Manager für Windows. Dateien kommen über mehrere Verbindungen schneller, Videos in Originalqualität.',
     facts: ['Kostenlos', 'Keine Werbung', 'Kein Konto', 'Open Source'],
     demo: 'Ohne Installation ausprobieren'
   },

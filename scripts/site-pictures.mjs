@@ -291,7 +291,7 @@ p{margin-top:22px;font-size:27px;line-height:1.4;color:#a1a1aa}.w{position:absol
   const text = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
   for (const t of TEXTS.filter((x) => LANGS.includes(x.lang))) {
     // The headline of the page in two lines (the Turkish one breaks after its first word), and the line under it.
-    const title = t.lang === 'tr' ? 'Gördüğün<br>videoyu yakala' : `${text(t.hero.line1)}<br>${text(t.hero.line2)}`
+    const title = t.lang === 'tr' ? 'İnternetten<br>ne istersen yakala' : `${text(t.hero.line1)}<br>${text(t.hero.line2)}`
     await draw({ width: 1200, height: 630, css, body: card(title, text(t.meta.card), t.lang), file: join(root, 'site', `og-${slugOf(t.lang)}.png`) })
     // The buttons are the READMEs', which are in Turkish and English.
     if (t.lang !== 'tr' && t.lang !== 'en') continue
@@ -307,12 +307,13 @@ p{margin-top:22px;font-size:27px;line-height:1.4;color:#a1a1aa}.w{position:absol
       file: join(img, `dugme-${t.lang}.png`)
     })
   }
-  if (!LANGS.includes('tr')) return
+  if (!LANGS.includes('en')) return
   await draw({
     width: 1280,
     height: 640,
     css: css.replace('width:1072px', 'width:1152px'),
-    body: card('Gördüğün<br>videoyu yakala', 'Windows için ücretsiz video indirici · A free video downloader for Windows', 'tr'),
+    // GitHub's page opens in English: so does the picture a shared link to it shows.
+    body: card('Anything on the web,<br>catch it', 'A free, open-source download manager for Windows', 'en'),
     file: join(root, 'site', 'github.png')
   })
 }

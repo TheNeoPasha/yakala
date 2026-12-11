@@ -4,20 +4,20 @@ export default {
   name: 'Bahasa Indonesia',
   locale: 'id_ID',
   meta: {
-    title: 'Yakala: pengunduh video gratis dan open source untuk Windows',
+    title: 'Yakala: pengelola unduhan gratis untuk Windows',
     description:
-      'Tempel link dan simpan video ke PC Windows Anda dalam kualitas asli. Berfungsi di YouTube, Instagram, X, TikTok, dan banyak situs lain. Tanpa iklan, tanpa akun.',
-    ogTitle: 'Yakala: lihat video, langsung tangkap',
-    ogDescription: 'Pengunduh video gratis dan open source untuk Windows. Berfungsi lewat link, tombol di browser, atau aplikasi AI Anda.',
+      'Unduh file lebih cepat lewat beberapa koneksi, jeda dan lanjutkan. Simpan video dari YouTube, Instagram, TikTok, dan ratusan situs dalam kualitas asli. Gratis.',
+    ogTitle: 'Yakala: ada di internet? Langsung tangkap',
+    ogDescription: 'Pengelola unduhan gratis dan open source untuk Windows. File lebih cepat, video dalam kualitas asli.',
     ogAlt: 'Jendela Yakala dengan video contoh yang sedang diunduh dalam kualitas aslinya',
-    card: 'Pengunduh video gratis dan open source untuk Windows'
+    card: 'Pengelola unduhan gratis dan open source untuk Windows'
   },
   skip: 'Langsung ke konten',
   nav: { label: 'Halaman', demo: 'Demo langsung', ai: 'Aplikasi AI', safe: 'Apakah aman?', source: 'GitHub', languages: 'Bahasa' },
   hero: {
-    line1: 'Lihat video,',
+    line1: 'Ada di internet?',
     line2: 'langsung tangkap',
-    lead: 'Tempel link, atau tekan Unduh di samping video di browser Anda. Yakala (bahasa Turki untuk “tangkap”) menyimpan video ke PC Windows Anda dalam kualitas asli dari situsnya.',
+    lead: 'Yakala (bahasa Turki untuk “tangkap”) adalah pengelola unduhan gratis untuk Windows. File terunduh lebih cepat lewat beberapa koneksi, video dalam kualitas asli.',
     facts: ['Gratis', 'Tanpa iklan', 'Tanpa akun', 'Open source'],
     demo: 'Coba tanpa menginstal'
   },

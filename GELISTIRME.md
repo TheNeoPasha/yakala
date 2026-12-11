@@ -458,7 +458,7 @@ Bir kez yapılacaklar (GitHub'da, depo sahibinin hesabıyla):
 
 1. **Settings → Pages → Build and deployment → Source:** `GitHub Actions`. Sonra **Settings → Environments → github-pages → Deployment branches and tags** altında yalnızca `main` yazdığına bak. GitHub bunu Pages açılınca kendisi ayarlar.
 2. Deponun ana sayfasında **About**'un yanındaki çark:
-   - **Description:** `Free, open-source video downloader for Windows. Paste a link and save the video in its original quality from YouTube, Instagram, TikTok, X and hundreds of other sites. Comes with a browser extension and an MCP server for AI apps. In 8 languages.`
+   - **Description:** `Free, open-source download manager for Windows: download any file faster with several connections, pause and resume, and save videos in their original quality from YouTube, Instagram, TikTok, X and hundreds of other sites. Browser extension, MCP server for AI apps, 8 languages.`
    - **Website:** `https://theneopasha.github.io/yakala/`
    - **Topics:** `video-downloader` `youtube-downloader` `yt-dlp` `yt-dlp-gui` `download-manager` `ffmpeg` `windows` `windows-app` `desktop-app` `electron` `typescript` `browser-extension` `chrome-extension` `mcp` `mcp-server` `model-context-protocol` `turkish` `turkce`
 3. **Settings → General → Social preview → Edit → Upload an image:** `site/github.png`.
